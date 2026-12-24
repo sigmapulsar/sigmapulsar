@@ -72,7 +72,7 @@ static char* next_field(char** cur) {
     return start;
 }
 
-// Request line: out\twidth\theight\tsteps\tcfg\tseed\tsampler\tref_path\tprompt
+// Request line: out\twidth\theight\tsteps\tcfg\tseed\tsampler\tref_path\tnegative_prompt\tprompt
 // ref_path is empty for text-to-image; when set, the image is passed as a
 // reference image (native image editing on models such as FLUX.3 Klein).
 static int handle_line(sd_ctx_t* ctx, char* line) {
@@ -85,8 +85,9 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
     char* zs = next_field(&cur);
     char* ms = next_field(&cur);
     char* ref = next_field(&cur);
+    char* neg = next_field(&cur);
     char* prompt = cur;
-    if (!out || !ws || !hs || !ss || !cs || !zs || !ms || !ms[0] || !ref || !prompt || !prompt[0]) {
+    if (!out || !ws || !hs || !ss || !cs || !zs || !ms || !ms[0] || !ref || !neg || !prompt || !prompt[0]) {
         reply("ERR parse\n");
         return 0;
     }
@@ -117,6 +118,7 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
     }
     if (!opt ||
         sd_opt_set_string(opt, "prompt", prompt) != SD_STATUS_OK ||
+        (neg[0] && sd_opt_set_string(opt, "negative_prompt", neg) != SD_STATUS_OK) ||
         sd_opt_set_int(opt, "width", atoi(ws)) != SD_STATUS_OK ||
         sd_opt_set_int(opt, "height", atoi(hs)) != SD_STATUS_OK ||
         sd_opt_set_int(opt, "sample.steps", atoi(ss)) != SD_STATUS_OK ||
