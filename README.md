@@ -4,11 +4,11 @@
 
 # sigmapulsar
 
-**sigmapulsar `v0.0.1`** is a minimal, self-contained local image studio for the Linux terminal. It is a Pure-Omega static x86-64 Linux ELF CLI (`2,973` lines, `83,995` bytes, zero Python, zero libc, zero `.sh` scripts, zero dotfiles) that wraps a static Vulkan warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) worker over stdin/stdout pipes. It generates and edits images, with an inline preview in Konsole, Kitty, Ghostty, or WezTerm. 100% offline, local, and SRCL-1.3 licensed — zero API calls, zero telemetry, zero network sockets.
+**sigmapulsar** is a minimal, self-contained local image studio for Linux (terminal CLI + optional SDL3/Dear ImGui desktop UI). The core is a Pure-Omega static x86-64 Linux ELF CLI (`3,914` lines, `102,743` bytes, zero Python, zero libc, zero `.sh` scripts, zero dotfiles) that wraps a static Vulkan warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) worker over stdin/stdout pipes. It generates and edits images, with inline previews in Konsole, Kitty, Ghostty, or WezTerm, or in `./sigmapulsar-ui`. 100% offline, local, and SRCL-1.3 licensed — zero API calls, zero telemetry, zero network sockets.
 
-Pinned stack for `v0.0.1`:
+Pinned stack:
 
-- **Pure Omega `v1.6.0`** (`omc-x86_64`, Drake Stapleton's [`drakestapleton/omega-mv` v1.6.0](https://github.com/drakestapleton/omega-mv/tree/v1.6.0)), SHA-256 `a3af1fb6656b6653a81adce457d509b43318770600c21bb42accc6d5e12e67a4`
+- **Pure Omega `v1.7.1`** (`omc-x86_64`, Drake Stapleton's [`drakestapleton/omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)), SHA-256 `c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b`
 - **[`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) commit `d47b15f`**, built with Vulkan and linked statically into `bin/sd-worker`
 - **Models:** FLUX.3 Image Klein (`flux3-image-klein-Q8_0.gguf` + `Qwen3VL-4B-Instruct-Q4_K_M.gguf` + `flux2-vae.safetensors`) and SDXL Turbo 1.0 fp16 (`sd_xl_turbo_1.0_fp16.safetensors`)
 
@@ -41,13 +41,13 @@ Two text-to-image renders made locally with sigmapulsar. Settings and prompts ar
 
 ## How it works in 3 ideas
 
-1. **Pure-Omega static ELF CLI.** `src/main.om` is compiled with Drake Stapleton's [`omega-mv` v1.6.0](https://github.com/drakestapleton/omega-mv/tree/v1.6.0) into one static x86-64 Linux binary.
+1. **Pure-Omega static ELF CLI.** `src/main.om` is compiled with Drake Stapleton's [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1) into one static x86-64 Linux binary.
 2. **Warm-VRAM `sd-worker` over plain pipes.** The CLI starts `./bin/sd-worker` once and talks to it over stdin/stdout. The model stays loaded in VRAM between prompts. There are no HTTP ports and no background daemons; `:q` stops the worker and frees VRAM immediately.
 3. **One self-contained folder.** Code, worker, models, images, and the `recipes.tsv` ledger live in one folder.
 
 ## Benchmarks
 
-RTX 4090 (24 GB), Vulkan, `stable-diffusion.cpp` commit `d47b15f`, NVIDIA driver `620.85.02`. "Warm" is the time for an image after the model is loaded; "cold" includes starting the worker and loading the model.
+Measured on a 24 GB Vulkan GPU with `stable-diffusion.cpp` commit `d47b15f`. "Warm" is the time for an image after the model is loaded; "cold" includes starting the worker and loading the model.
 
 | Model | Mode | Resolution | Steps | Time |
 |---|---|---|---:|---:|
@@ -99,7 +99,7 @@ FLUX.3 Klein weights:
 ## Usage
 
 ```
-Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--ref <image>] ["<prompt>"]
+Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--neg <text>] [--lora <name[:weight]>] [--ref <image>] ["<prompt>"]
 ```
 
 With a prompt, sigmapulsar makes one image, prints `out/NNNN.png (X.XXs)`, and exits `0`. Without a prompt, it starts interactive mode. An invalid option or value prints an error and exits `1`.
@@ -116,6 +116,7 @@ With a prompt, sigmapulsar makes one image, prints `out/NNNN.png (X.XXs)`, and e
 | `--neg <text>` | Negative prompt (takes effect when `--cfg` > `1.0`). |
 | `--lora <name[:weight]>` | Apply one LoRA (weight defaults to `1.0`). A bare name loads `models/lora/<name>`, trying `.safetensors` then `.gguf` if needed; a path with `/` is used as given. |
 | `--ref <image>` | One-shot only: edit this image, with the prompt as the instruction. Needs a model with native image editing, such as FLUX.3 Klein. In interactive mode use `:edit`. |
+| `--pipe` | Machine-readable stdin/stdout mode used by `./sigmapulsar-ui` (`READY`, `OK\t<id>\t<path>\t<ms>\t<seed>`, `ERR <msg>`). |
 
 Interactive mode prints one hint line, then a status bar and a `> ` prompt before each input:
 
@@ -146,17 +147,17 @@ Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each succes
 git clone https://github.com/sigmapulsar/sigmapulsar.git && cd sigmapulsar
 ```
 
-Compile with Pure Omega v1.6.0 from [`drakestapleton/omega-compiler`](https://github.com/drakestapleton/omega-compiler/releases/tag/v1.6.0) (or `seed/out/omc-x86_64` from [`drakestapleton/omega-mv`](https://github.com/drakestapleton/omega-mv/tree/v1.6.0)):
+Compile with Pure Omega `v1.7.1` (`omc-x86_64` from [`drakestapleton/omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/releases/tag/v1.7.1)):
 
 ```
-SHA-256 0f6708fa473e031bfa8027e70bae60167e48d0aaf7621a630fec346cfbdfa8db  omega-compiler-1.6.0-linux-x86_64.tar.gz
-SHA-256 a3af1fb6656b6653a81adce457d509b43318770600c21bb42accc6d5e12e67a4  omc-x86_64
+SHA-256 c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b  omc-x86_64
 ```
 
 ```bash
-curl -fsSLO https://github.com/drakestapleton/omega-compiler/releases/download/v1.6.0/omega-compiler-1.6.0-linux-x86_64.tar.gz
-tar -xzf omega-compiler-1.6.0-linux-x86_64.tar.gz
-./omega-compiler-1.6.0-linux-x86_64/omc < src/main.om > sigmapulsar && chmod +x sigmapulsar
+curl -fsSLO https://github.com/drakestapleton/omega-mv/releases/download/v1.7.1/omc-x86_64
+echo "c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b  omc-x86_64" | sha256sum -c
+chmod +x omc-x86_64
+./omc-x86_64 < src/main.om > sigmapulsar && chmod +x sigmapulsar
 ```
 
 On Arch Linux, build [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) at commit `d47b15f` with Vulkan, then the worker:
@@ -177,7 +178,7 @@ cp worker/build/sd-worker bin/sd-worker
 
 #### Optional zero-C++ CPU worker (`bin/omega-sd-worker`)
 
-If you want a CPU-only SDXL Turbo worker with no C++ toolchain or Vulkan driver, you can optionally build the Pure-Omega `omega-sd-worker` from [`drakestapleton/omega-mv` (`apps/omega-diffusion`)](https://github.com/drakestapleton/omega-mv/tree/main/apps/omega-diffusion) (requires Omega `v1.7.1+`, separately licensed under `LicenseRef-SRCL-1.3`) and place it at `bin/omega-sd-worker` (or pass `--worker <path>`):
+If you want a CPU-only SDXL Turbo worker with no C++ toolchain or Vulkan driver, you can optionally build the Pure-Omega `omega-sd-worker` from [`drakestapleton/omega-mv` (`apps/omega-diffusion`)](https://github.com/drakestapleton/omega-mv/tree/main/apps/omega-diffusion) (requires Omega `v1.7.1+` and `omega-mv` `main`, licensed under `LicenseRef-SRCL-1.3`) and place it at `bin/omega-sd-worker` (or pass `--worker <path>`):
 
 ```bash
 # Inside a checkout of drakestapleton/omega-mv (x86-64 Linux; use a64 / a64linux / seed/out/omc for ARM64):
@@ -225,26 +226,27 @@ sigmapulsar/
   sigmapulsar           compiled CLI binary
 ```
 
-For each image, the CLI sends `sd-worker` one 9-column tab-separated line:
+For each image, the CLI sends the worker one 9-column tab-separated line (or 11 columns when `--neg` or `--lora` is set; `sd-worker` accepts both):
 
 ```
 out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<prompt>
+out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	<prompt>	<lora>
 ```
 
-`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 12-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; `<ref_path>` is empty for text-to-image):
+`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 14-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty):
 
 ```
-<NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>
+<NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>	<neg>	<lora>
 ```
 
 ## Honest scope: what is not done yet
 
-- Linux x86-64 + Vulkan only, tested on Arch Linux with KDE Konsole. No macOS or Windows builds.
-- `sd-worker` is a 266-line C++ wrapper around `stable-diffusion.cpp`, not pure-Omega GPU kernels.
+- Linux x86-64 + Vulkan only. No macOS or Windows builds.
+- `sd-worker` is a 284-line C++ wrapper around `stable-diffusion.cpp`, not pure-Omega GPU kernels.
 - A cold FLUX.3 Klein start takes about 15.5 s; about 13.1 s of that is the FLUX.2 VAE upload on Vulkan.
 
 ## License
 
 sigmapulsar is licensed under the Sovereign Resource Commons License 1.3 (`LicenseRef-SRCL-1.3`). See [LICENSE](LICENSE).
 
-`stable-diffusion.cpp` is MIT licensed. The optional `omega-sd-worker` in `drakestapleton/omega-mv` (`apps/omega-diffusion`) is separately licensed under `LicenseRef-SRCL-1.3`. Downloaded model weights are governed by each model's own license.
+`stable-diffusion.cpp` and Dear ImGui are MIT licensed; SDL3 is zlib licensed. The optional `omega-sd-worker` in `drakestapleton/omega-mv` (`apps/omega-diffusion`) is also licensed under `LicenseRef-SRCL-1.3`. Downloaded model weights are governed by each model's own license.
