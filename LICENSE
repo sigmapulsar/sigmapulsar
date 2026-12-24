@@ -1,21 +1,356 @@
-MIT License
+# Sovereign Resource Commons License 1.3
 
-Copyright (c) 2026 sigmapulsar
+**Permission to use this license text.** Anyone may copy, publish, redistribute and apply this text unchanged, for any purpose, without charge, registration, affiliation or approval. Anyone may also translate or adapt the text. Identify faithful translations and their source. Give substantively modified licenses a distinct name and identifier, describe the changes and do not imply endorsement. This permission is perpetual, worldwide and irrevocable.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Each project identifies its own rights holders, community and contact details separately. No central organization owns anyone else's work by virtue of adoption.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+## A call to humanity
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Intelligence belongs to all humanity. No country, company, institution, or generation has built it alone.
+
+Every one of us inherits the work of people we will never meet. Someone taught us to count. Someone worked out how to represent a number in a machine. Someone designed the circuit, wrote the compiler, found the error in the proof, or stayed late to make the machine work. Much of what we can accomplish today was made possible by people who chose to share what they knew.
+
+We owe the people who come after us that same opportunity.
+
+**Sovereign.** Intelligence you own. Intelligence you can run on hardware you own, inspect down to the instructions the machine executes, and verify for yourself. Intelligence that remains yours when the network goes down, when a company changes hands, or when you can no longer afford a subscription.
+
+**Individual freedom.** You decide what your agent learns, what it remembers, whom it communicates with, and what authority it has. You can question it, correct it, change it, or turn it off.
+
+To the builders, students, teachers, researchers, hardware makers, and companies of every size, this Work is here for you to use. Learn from it. Build a business with it. Manufacture a device. Sell a service. Earn a living from your craft. Keep your independent application source code private. You owe no share of your revenue for exercising those freedoms.
+
+People can work together without surrendering their independence. Anyone can start a project, keep it alive through a fork, or help govern the commons. We ask two things in return.
+
+If you improve the core runtime and deploy it in a public or commercial network service, share those improvements within 30 days of deployment.
+
+If you train on this Work, even one line, share the entire training dataset or the complete model materials within the 30 days specified in Section 12. For qualifying public weights, show exactly how to use them with every change you made.
+
+Imagine a child born today who can one day examine our work on an ordinary computer, find the mistakes we missed and carry it further.
+
+That is the future this Work is meant to leave behind.
+
+## 1. Definitions
+
+**(a) License** means Sections 1 through 16 of the Sovereign Resource Commons License 1.3 (SRCL-1.3), including the Compiled Runtime Linking Exception following Section 9. The preamble explains purpose. The operative terms control. Permission to use the license text stands separately.
+
+**(b) Licensor** means the owner or authorized licensing representative identified in the applicable release, acting only within its authority. If no representative is named, each rights holder acts for its own material. A project contact is a person or channel designated to receive notices. The role itself conveys no rights.
+
+**(c) Legal Entity** means a single organization with separate legal personality. Ownership, common control or affiliation alone does not combine organizations for this License.
+
+**(d) You or Your** refers to the individual or Legal Entity exercising permissions or accepting a contract. You are responsible for acts undertaken on Your behalf within actual authority, acts You direct or ratify, and acts otherwise attributable to You by law. Section 12(d) covers coordinated training.
+
+**(e) Source** means the preferred form for modification, including code, text, proofs, data definitions, configuration and build instructions.
+
+**(f) Object** means a form produced by mechanical transformation of Source, including binaries, intermediate representations and generated documentation.
+
+**(g) Work** means material expressly identified by an authorized rights holder as offered under this License, in Source or Object form. It may include software, papers, preprints, proofs, specifications, reasoning traces, documentation, tests, benchmarks, prompts, figures, tables and datasets. Separately licensed content retains its own terms. Mere inclusion in a repository or archive does not override them.
+
+**(h) Derivative Works** means original adaptations of the Work within applicable copyright law. Mere linking, communication or aggregation does not bring Independent Modules within this definition.
+
+**(i) Contribution** means the original Work or material intentionally submitted by its owner or an authorized person for inclusion in the Work. Material clearly marked “Not a Contribution” is excluded.
+
+**(j) Contributor** means the Licensor and each person or Legal Entity whose authorized Contribution is incorporated into the Work, each to the extent of its rights.
+
+**(k) Independent Module** means independently developed material that incorporates no protected expression from the Work except as permitted by the Compiled Runtime Linking Exception.
+
+**(l) Core Runtime** means the execution components identified under Section 11(b), including covered adaptations wherever located.
+
+**(m) Public Release** means the public distribution described in Section 12(g), subject only to the specific upstream exception in Section 12(b).
+
+**(n) Day** means a calendar day. Counting starts the day after the specified event and ends at 23:59:59 UTC on the last day. Event dates use UTC.
+
+## 2. Grant of copyright license
+
+Subject to Section 10, each Contributor grants You a perpetual, worldwide, nonexclusive, royalty-free, no-charge copyright license to use, reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense and distribute the Work and Derivative Works in Source or Object form.
+
+This grant is irrevocable except as specified in Section 12(e). Sublicenses must preserve these conditions for the Work. Each recipient receives a direct grant from the applicable Contributors on these terms and is responsible for its own compliance.
+
+To the extent a Contributor controls database rights needed to exercise these permissions, it also grants You the right to extract and reuse the corresponding contents on the same terms.
+
+## 3. Grant of patent license
+
+Each Contributor grants You a perpetual, worldwide, nonexclusive, no-charge, royalty-free patent license to make, have made, use, offer to sell, sell, import and otherwise transfer the Work. This grant extends only to patent claims licensable by that Contributor necessarily infringed by its Contribution alone or by its combination with the Work to which it was submitted.
+
+If You file patent litigation against any person alleging that the Work or a Contribution incorporated into it directly or contributorily infringes a patent, including by crossclaim or counterclaim, the patent grants to You for that Work terminate on filing. This is the only termination of patent rights under this License. It does not terminate copyright permissions.
+
+## 4. Redistribution
+
+When distributing the Work or Derivative Works in any medium, with or without modifications, You must meet these conditions.
+
+**(a)** Give each recipient a complete, unaltered copy of this License.
+
+**(b)** Prominently mark changed files or, where the format prevents this, identify the changed files in an accompanying notice.
+
+**(c)** Keep applicable copyright, patent, trademark and attribution notices in distributed Source. Omit only those relating solely to absent material.
+
+**(d)** Reproduce applicable attributions from any NOTICE file in a readable notice file, accompanying Source or documentation, or a customary attribution display. NOTICE is informational. You may add accurate credits.
+
+**(e)** Preserve applicable rights reservations as provided in Section 13(d).
+
+**(f)** You may add terms for Your own modifications or a composite product if they preserve these rights in the Work and the required Public Releases. No agreement or technical measure imposed by You may prevent recipients from exercising those rights. Distribution alone does not require publication of Source.
+
+## 5. Contributions and self-government
+
+You offer intentional Contributions on these terms unless You specify otherwise in writing beforehand. You represent that You have authority to submit and grant the rights offered. Separate written contribution agreements control any conflict. Ownership stays with each contributor absent a separate transfer.
+
+Anyone may fork, choose stewards and publish on these terms. Project rules govern local participation only. No vote or role confers power to revoke grants, relicense others’ work or bind independent projects.
+
+## 6. Trademarks
+
+You may identify origin and compatibility accurately and reproduce required notices. No general trademark license is granted. Do not imply endorsement, certification or sponsorship without authority.
+
+## 7. Disclaimer of warranty
+
+**TO THE EXTENT PERMITTED BY LAW, EACH CONTRIBUTOR PROVIDES ITS MATERIAL “AS IS” AND “AS AVAILABLE”, WITHOUT EXPRESS OR IMPLIED WARRANTIES, INCLUDING TITLE, NON-INFRINGEMENT, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, ACCURACY, RELIABILITY, SECURITY OR CORRECTNESS.** You bear the risks of use. Separate written warranties bind only their makers.
+
+## 8. Limitation of liability
+
+**TO THE EXTENT PERMITTED BY LAW, NO CONTRIBUTOR IS LIABLE TO YOU FOR DIRECT, INDIRECT, SPECIAL, INCIDENTAL, EXEMPLARY, PUNITIVE OR CONSEQUENTIAL DAMAGES ARISING FROM PROVIDING THE WORK OR FROM YOUR USE OR INABILITY TO USE IT**, including lost profits, loss of data, computational errors or equipment failure, under any theory of liability, even if advised of the possibility.
+
+This preserves nonexcludable liabilities, separate written commitments and duties You incur as a licensee.
+
+## 9. Accepting warranty or additional liability
+
+Offer support, warranties or indemnities only on Your own behalf and at Your risk. Under Section 10(c), reimburse the contracting Licensor for third-party liabilities finally adjudged against it solely because of Your additional promises. Section 14 governs litigation costs.
+
+## Compiled Runtime Linking Exception
+
+You may compile, link statically or dynamically, embed Object code and distribute the resulting application, device or binary on Your terms, subject to Section 4 for distributed portions of the Work. This covers ordinary compiler-inserted startup code, runtime routines, required interface material and inlined code.
+
+You may keep Independent Modules private, including when shipped as a single binary. Compiler use alone places no conditions on independently created output. You may extend this exception to Your modifications and may not withdraw it from unmodified portions. Sections 11 and 12 still apply to their respective activities.
+
+## 10. License conditions and contractual assent
+
+### (a) Conditions on permission
+
+You may rely on Section 2 without entering a separate contract. The following conditions apply only when and to the extent the act requires permission under a right granted by Section 2.
+
+**Distribution.** Permission to distribute covered material is conditioned on Section 4, including the applicable reservation notices in Section 13(d).
+
+**Runtime services.** Permission to copy or adapt the Core Runtime for a deployment described in Section 11(c) is conditioned on the corresponding release and availability duties in Sections 11(c), 11(d), 12(g) and 12(h).
+
+**Training.** Permission to copy, adapt, extract or reuse covered material for AI Training is conditioned on satisfying the applicable requirements in Section 12, including release, verification and preservation.
+
+If performance is due later, permission is effective during the allowed period. Section 12(e) exclusively governs the effect of noncompliance on existing grants, including cure and termination. A breach of a separate promise does not by itself establish infringement.
+
+### (b) Independent authority
+
+Conduct outside these permissions requires another legal basis where the law requires authorization. Nothing here enlarges an exclusive right. A person relying on another valid grant, fair use or another applicable limitation or exception need not rely on this License for the acts it independently permits. Section 10(c) addresses separately accepted obligations.
+
+### (c) Affirmative agreement
+
+A separate contract arises under this Section only if the Licensor offers it and You expressly accept by signature or an affirmative electronic act clearly indicating agreement, after conspicuous notice and an opportunity to read, save and decline this version. The offer must identify the parties, covered release or defined set of releases, consideration and terms. A representative must have authority to bind the identified entity.
+
+In exchange for the access, permissions or other consideration specified in that offer, You promise the Licensor to perform Sections 4, 9 and 11 through 13 as applicable. Sections 1 through 16 govern the agreement. The release, verification, preservation and cooperation promises apply to covered activities even if a particular act requires no copyright permission, to the extent enforceable under applicable law.
+
+A public posting, link, crawl, download, use or automated request alone does not constitute contractual acceptance. A distributor cannot accept on behalf of unrelated recipients.
+
+### (d) Limits
+
+This License claims no exclusive right to facts, ideas, principles, methods or mathematics as such. It overrides no nonwaivable right or defense. Contract formation, preemption and enforceability remain questions of applicable law. No term presumes that a model or dataset is a Derivative Work.
+
+## 11. Swarm Covenant
+
+### (a) Commercial freedom
+
+You may build, sell, license, support or host products and services, manufacture hardware and serve customers of Your choice without revenue caps, funding thresholds, royalties or profit sharing. The Compiled Runtime Linking Exception protects Independent Modules, including proprietary business logic, firmware and service code.
+
+### (b) Identifying the Core Runtime
+
+The Licensor may designate covered Source in CORE-RUNTIME or an equivalent release schedule by revision and paths or named portions of files. It may identify only execution components of the Work of the kinds described below. If provided, that schedule is exhaustive for that release. Later schedules cannot change the scope of inherited coverage.
+
+Without such a schedule, only the portions of the Work that directly implement the execution engine, runtime libraries, memory allocation, runtime scheduling, computational primitives or execution backends are Core Runtime. The same rule follows adaptations of covered code through renaming, splitting, translation, movement or combination.
+
+An independently written accelerator driver, compiler pass, scheduler plug-in or backend using an interface remains independent. A patch to the covered scheduler or an adaptation of a covered execution kernel is a Core Runtime change. In a mixed file only the covered portions and their modifications fall within this duty. Configuration choices alone and independent reimplementations using no protected expression are outside it.
+
+### (c) Covered deployment
+
+If You modify the Core Runtime, or have it modified for You, and deploy that version to provide a network service to the public or to external customers for commercial consideration, make a Public Release of Your Core Runtime changes within 30 Days after first such deployment. This includes a paid private API and a service bundled with a paid product. Deployment through an intermediary acting for You counts.
+
+Internal operations solely for Your personnel and contractors, private testing, device sales alone and hosting an unchanged runtime do not trigger this Section. Each newly deployed change has its own deadline. Withdrawal of a service does not cancel an accrued duty.
+
+### (d) What to publish
+
+Provide the modified Core Runtime Source or a complete machine-applicable patch against a precisely identified, publicly obtainable upstream revision. Include the revision, build instructions, settings and interface details needed to reconstruct the changes. Publish a stable public link in the service documentation or interface identifying the deployed revision. Maintain access under Section 12(g).
+
+Exclude independent components, credentials, customer data, operational records and unrelated infrastructure. Supply interface descriptions or substitutes where needed to rebuild the changes independently.
+
+### (e) Separate duties
+
+Use of the Work for AI Training is governed independently by Section 12. Neither release substitutes for the other.
+
+## 12. One Team Covenant
+
+### (a) AI Training, participants and runs
+
+**AI Training** means using content from the Work or its covered adaptations, directly or through a transformation, as examples, targets, supervision, rewards or other learning signals to train or change learned model parameters. It also includes generating, labeling, transforming or assembling a dataset from such content specifically for that purpose, even before parameters change.
+
+This includes pretraining, continued training, fine-tuning, LoRA, QLoRA, other parameter-efficient methods, learned prompts, preference optimization, RLHF, RLAIF, RLVR, DPO, GRPO, PPO, reward modeling, teacher-student distillation and merging learned parameters developed through such use. It includes synthetic rewrites, translations, reasoning traces, critiques, preference pairs, tests used to supply training rewards and model-generated supervision derived from the Work.
+
+One line, proof step, figure, example, record or excerpt can qualify. No minimum percentage or measurable model effect is required under an accepted contract. Section 10 limits the legal basis for these obligations. Mere possession, resemblance, an idea learned by a person or the independent occurrence of the same fact does not establish use.
+
+A **Training Entity** is an individual or Legal Entity that conducts, directs, commissions or procures covered AI Training, or knowingly arranges or funds it for its own benefit. Providing general-purpose computing capacity, connectivity, storage or funding alone, without directing, selecting or undertaking the covered training, does not qualify.
+
+A **Training Run** is the coordinated work to create or change one or more models or training datasets. It includes related preparation, distributed jobs, parameter updates, restarts, intermediate checkpoints, merges and coordinated follow-on stages. Dividing that work across time, organizations or systems does not split a single run or postpone an existing deadline.
+
+An independently completed earlier run does not become part of the current run solely because its model is used as an input. Option B still covers the actual input checkpoints specified there. A contrived separation of coordinated stages has no effect.
+
+### (b) Reciprocal release obligation
+
+Subject to the accidental intake rule in Section 12(e), before beginning covered AI Training, secure the rights and practical means to complete at least one of the options below. If neither is lawful and feasible, this License gives no training permission and any agreement under Section 10(c) prohibits proceeding on that basis. You may seek separate written permission from the necessary rights holders.
+
+No exception depends on size, revenue, geography, academic status, private use or nonprofit purpose. Nothing here requires unlawful publication or authorizes disclosure of another person's data, secrets or rights.
+
+### 12(b) Release deadline and options
+
+Except for qualifying accidental intake under Section 12(e), each Training Entity must complete one entire option and Section 12(f) within 30 Days after the earliest of the following events for the Training Run or a result of that run.
+
+**(i)** Completion, abandonment, cessation or suspension without a scheduled resumption.
+
+**(ii)** First commercial availability or first internal production use of a resulting model, dataset, product or service.
+
+**(iii)** First public release, external deployment, license, provision or transfer of a result, except a transfer solely between participants necessary to complete that run.
+
+For continuing work, any checkpoint or dataset used outside the active training process separately triggers the deadline. Each release covers the run through the triggering event. Include later additions within 30 Days of their next applicable event, including final completion. A prior complete release may be incorporated by stable reference. Continued training never resets a deadline.
+
+### Option A. Entire training dataset
+
+Make a Public Release of the entire corpus used in the Training Run. Include every raw and processed record used in preparation, training, validation, evaluation, alignment, reinforcement, preference learning, reward modeling, distillation and synthetic generation, including records unrelated to the Work.
+
+Include provenance, manifests, hashes, preparation code, filters, deduplication, tokenization, partitions, mixing weights, sampling schedules, applicable seeds, configurations and instructions sufficient to reconstruct the corpus and processing. A sample, index, links or just the records drawn from the Work is insufficient. If any required record cannot lawfully be released on these terms, Option A is unavailable.
+
+### Option B. Complete model materials
+
+Make a Public Release of the full weights of each resulting model and each base, parent, teacher, reward, generator or other source model actually used in the run. Include initial checkpoints, final checkpoints, and any intermediate checkpoints retained after the Training Run, used for external evaluation or deployment, or used to branch downstream runs, in their full available training precision. Routine automated rotation or pruning of transient crash-recovery checkpoints during active training is not evasion under Section 12(d). Include all learned components, including embeddings, routing weights, experts, biases, adapters, prompts, heads and parameters outside adapters.
+
+Include architecture, vocabulary, tokenizers, model and adapter configurations, tensor mappings, required inference components, versions, loading instructions and runnable reconstruction and inference recipes. Recipients must be able to reconstruct, inspect and run each result locally without private services, undisclosed parameters or separate negotiation. A reduced-precision substitute, endpoint or different model is insufficient.
+
+Only the public input exception below permits omission of otherwise required weights. A partial dataset and partial weights cannot be combined to satisfy either option.
+
+### 12(b) Public input exception to Option B
+
+**Qualifying inputs.** You may reference an unmodified, pre-existing input checkpoint and its unchanged supporting files under their original terms if, before the run, anyone could lawfully download the complete exact files without payment, registration, approval or private access. Published terms must permit local inspection, use and adaptation and allow recipients to reconstruct and use the result with the released changes. The exception applies separately to each qualifying input, including a teacher or parent. It never covers a checkpoint created in the coordinated run.
+
+**What to release.** Give the publisher, original terms and notices, immutable revision, public download locations, file sizes and SHA-256 hashes. Supply precise environment, preparation, quantization, application order, merge and loading instructions, plus a verification example with expected results and any numerical tolerances. Clearly distinguish upstream files under upstream terms from Your Public Release under SRCL-1.3.
+
+For a full fine-tune, release the complete fine-tuned weights for every required checkpoint. Where training leaves the qualifying input frozen, release every adapter, delta and other changed or added component for each required checkpoint at full available precision. This suffices only if the exact resulting state can be reconstructed from the referenced input and released files. Include changes to tokenizers, embeddings and non-adapter layers. Deterministic local conversion of a frozen input, including quantization, qualifies if the exact converted state can be reconstructed.
+
+**Continuity.** Verify availability at release and maintain usable references under Section 12(g). If access disappears, restore an equivalent lawful public source for the identical files under qualifying terms, publish the missing materials with permission or complete Option A. Section 12(e) governs good-faith failures. No upstream license is displaced.
+
+**Closed inputs.** For each nonqualifying input, including a proprietary, gated or API-only base, Option B requires actual Public Release of the complete required materials under this License with all necessary permissions. A reference, recipe or adapter cannot substitute. If that is impossible, use Option A or obtain separate permission before proceeding.
+
+**Synthetic-only runs.** If no model is created or modified, Option B requires all generating, transforming, supervising and distilling models as above, plus the complete generation and selection recipe, including prompts, settings, seeds where applicable and scripts sufficient to reproduce the process. References alone never suffice. If there is no such model, only Option A is available under this License.
+
+### 12(c) Ordinary use, retrieval and inference
+
+Reading, study, installation, human analysis, debugging, ordinary compilation, linking, testing and execution do not constitute AI Training. Neither does using the Work as a compiler, runtime, compute engine or other general-purpose tool to train on independent content.
+
+Inference, search, indexing, embeddings for retrieval, retrieval-augmented generation (RAG) and evaluation are outside AI Training when they neither update learned parameters using the Work nor prepare materials derived from the Work for training. For example, reporting a benchmark score is ordinary evaluation. Feeding benchmark responses back as rewards for learning is training.
+
+If someone later repurposes retrieved content, prompts, logs, traces or outputs derived from the Work for training, Section 12 applies to that later use by the responsible participants. It does not retroactively convert the original independent use into training.
+
+### 12(d) Coordinated activity and evasion
+
+You may not evade a duty by splitting jobs or ownership, outsourcing, using a related company, labeling training as evaluation, routing the Work through a teacher, paraphrasing or re-encoding it, using synthetic intermediaries, transferring results, concealing provenance or deliberately failing to preserve the materials necessary for the chosen release. Routine automated rotation or pruning of transient crash-recovery checkpoints during active training, where not retained after the Training Run, used for external evaluation or deployment, or used to branch downstream runs, is not evasion under this Section.
+
+You remain responsible for activity within Section 1(d). Each participant is responsible for its own covered activity. A parent, customer, affiliate, funder or infrastructure provider does not lose permissions solely because of another person's conduct.
+
+Before engaging another person to conduct covered training for You or transferring covered material specifically for coordinated training, provide conspicuous notice and secure a written commitment to perform its assigned release, preservation and verification duties. This does not require an agreement from ordinary recipients downloading a Public Release.
+
+A single complete Public Release may satisfy all identified participants for the same run. Each must ensure that the release covers its duties and meets its deadlines. An intermediary's promise alone does not discharge them.
+
+A sale, restructuring, assignment or transfer does not discharge accrued duties. If You transfer control of materials needed for performance, retain the practical ability to comply or require the transferee to assume the outstanding duties in writing. You remain responsible unless released by those entitled to performance.
+
+### 12(e) Notice, cure and limited termination
+
+**Scope.** This Section governs material violations of Sections 4, 11, 12 and 13(d). Only the responsible person's Section 2 permissions for the affected Work and activity are at stake. A training violation affects training permissions for that Work. It leaves ordinary use, linking, unrelated services, other projects, patent grants and compliant recipients' rights intact. Section 3 alone governs patent termination.
+
+**Good-faith errors.** Upon discovering a nonwillful violation, promptly contain it, prevent recurrence and begin correction. Pause new affected training and further distribution or production use of noncompliant training results while correcting it. Stop any other continuing violation as soon as reasonably practicable. Preserve relevant records lawfully.
+
+A rights holder or authorized representative may give written notice identifying the Work, provision, material facts, requested correction and response address. Deliver it to the responsible party or its designated contact. A public accusation alone is insufficient. The 30-Day cure period begins on actual receipt of sufficiently specific notice. You may correct earlier. Knowingly continuing the violation or deliberately refusing correction after discovery is willful.
+
+**Correction.** Complete all overdue performance, restore access and notices, and provide reasonable evidence of correction to the notifier within that period. Timely cure preserves permissions without interruption. Correction before notice has the same effect. No duplicative notice restarts the period. Except as provided for accidental intake below, a missed release remains due.
+
+**Accidental intake.** If the Work was inadvertently included despite reasonable safeguards and no affected result has entered production or left the coordinated run, the following correction satisfies Sections 12(b) and 12(f) for that intake, including the advance permissions rule. Promptly isolate it, discard all affected examples, checkpoints and dependent results, and restart only from a demonstrably unaffected state. Retain a dated record of removal and prevention, observe preservation duties and isolate any legally required evidence from further use. Complete this within 30 Days after discovery. This route is unavailable for intentional intake or if any resulting benefit is retained for training or deployment.
+
+**Termination.** If a material violation remains uncured at the end of the cure period, the affected permissions terminate prospectively. A willful material violation terminates them immediately. Only if a court finds deliberate concealment or circumvention to defeat Section 12 may it give termination retroactive effect, solely for the affected run from the first deliberate evasive act and to the extent lawful. Otherwise termination is prospective. An error or isolated missed deadline alone does not show intent.
+
+Stop acts requiring terminated permission. Accrued duties and lawful claims survive. After termination, reinstatement requires written authorization from the relevant rights holders. No community vote or allegation alone establishes a violation.
+
+### 12(f) Public verification notice
+
+By the release deadline publish a stable public notice identifying responsible Training Entities, run, dates, results, identifiable Work revisions, nature of use, chosen option and direct download links. Include a machine-readable inventory with file names, sizes, versions, SHA-256 hashes, applicable terms, any referenced inputs and verification instructions. Identify what is licensed under SRCL-1.3. Material omissions or misstatements must be corrected.
+
+Send the link to the project contact specified for each Work. If none is reachable, link the notice conspicuously from Your public release page and record any failed delivery. No central registry, acceptance, fee or approval is required. A community mirror may host the release.
+
+### 12(g) Public access and preservation
+
+For Sections 11 and 12, make the required materials complete, usable and independently verifiable, available for public download worldwide without charge, login, approval, private agreement, additional restriction or reliance on a hosted interface. Include this License and applicable notices. A promise of access or a demonstration is insufficient.
+
+Maintain public access throughout distribution, operation, licensing or use of the corresponding runtime, dataset, model or service. Thereafter preserve access through a durable public archive or equivalent public repository. If a host or link fails, restore access promptly and update notices and contacts. Permanent redistribution rights already granted remain subject to the recipients' own compliance.
+
+Keep sufficient contemporaneous records to establish compliance, including release dates, manifests, hashes, applicable checkpoint inventories and notices. Preserve only what is lawful and necessary. This does not require publishing private records outside the selected option or giving anyone direct access to systems.
+
+### 12(h) Rights in releases
+
+Each required Public Release is itself a Work. As a Contributor, You grant recipients the rights in Sections 2 and 3 on these same terms and must secure corresponding permissions for included material. No narrower or substitute license satisfies the duty. Section 12(b) leaves qualifying referenced upstream inputs under their original terms. Each subsequent covered training use is assessed independently. No release transfers ownership to the project, a steward or the author of this License.
+
+### 12(i) Prospective effect
+
+This version applies only to material expressly offered under SRCL-1.3 and conduct governed by that grant or an applicable agreement. It does not revoke, relicense or add conditions to an earlier grant. A person using material under an independent prior grant may continue on its terms. New material governed by this version remains subject to it.
+
+## 13. Remedies and rights reservation
+
+### (a) Infringement
+
+A rights holder may seek only relief available under applicable law upon proof of its claim. Where available, this may include actual damages and additional profits attributable to infringement, or eligible statutory damages in the alternative, and appropriate injunctive relief. Registration requirements, defenses, elections and judicial discretion remain intact. A line, token, copy, record or iteration is not deemed a separate work or a separate award.
+
+### (b) Contract remedies
+
+For breach of a binding agreement formed under Section 10(c), a party may seek loss proved with reasonable certainty and recoverable under applicable law. Subject to proof of causation, foreseeability and mitigation, evidence may include contemporaneous, genuinely comparable negotiated license rates, adjusted for the content used, purpose, duration, scale, exclusivity and rights actually withheld.
+
+No minimum, predetermined sum, revenue share, unilateral price list or presumption of loss applies. Payment does not buy permission, discharge an unperformed release duty or reinstate terminated rights.
+
+### (c) Other relief and evidence
+
+A party with standing may seek lawful declaratory or equitable relief, including specific performance, preservation or an accounting, subject to the standards for each remedy. Parties to a Section 10(c) agreement must preserve relevant records as required by law and cooperate with lawful, proportionate discovery subject to privilege, confidentiality and privacy protections. This License creates no unilateral audit right. No one may recover twice for the same injury.
+
+### (d) Text and data mining
+
+Rights holders expressly reserve text and data mining rights where permitted, including under Article 4(3) of Directive (EU) 2019/790 as implemented by applicable law. The following field expresses that reservation.
+
+`TDM-Reservation: 1`
+
+When publishing covered resources online, preserve the reservation in this License and send the field with covered resources where You control HTTP response headers. Otherwise use supported machine-readable resource metadata or an equivalent mechanism where available. If neither is supported, retain the declaration with the distributed material. Do not purport to reserve rights in separately licensed material.
+
+```json
+{
+  "tdm-reservation": 1, "license": "LicenseRef-SRCL-1.3",
+  "aiTraining": "conditional", "releaseDeadlineDays": 30
+}
+```
+
+This reservation leaves express permissions, including Sections 11 and 12, and mandatory exceptions intact, including applicable scientific research exceptions under Article 3 of that Directive. A reservation is not contractual acceptance.
+
+## 14. Fees and costs
+
+Each party bears its own attorney fees, expert fees and litigation expenses unless applicable law or a court order provides otherwise. This License creates no contractual entitlement to recover those costs by prevailing. It preserves statutory discretion, costs and sanctions available under law. Section 9 applies only to separate obligations undertaken for third parties.
+
+## 15. Severability, stewardship and versions
+
+**(a) Severability.** If a provision or application is invalid or unenforceable, a court may narrow it to the minimum extent lawful or sever it. The remaining provisions and valid applications continue to the extent they can operate independently. Loss of a remedy does not itself invalidate an obligation. Copyright conditions and contract promises stand or fall on their own legal grounds.
+
+**(b) Waiver and survival.** Delay alone is no waiver. An express waiver must come from the applicable rights holder in writing and applies only as stated, subject to law. Accrued claims, applicable notices, outstanding release, verification and preservation duties, disclaimers, limitations and dispute terms survive as necessary to give them effect.
+
+**(c) Community stewardship.** Anyone may propose, discuss, translate or maintain improvements to this text under the permission at its beginning. Each project may choose an open community process to review proposals, appoint or replace maintainers, resolve disagreements and select versions for future contributions. No central steward, organization, registration, dues, contributor assignment or separate governance instrument is required.
+
+Project charters, votes, notices, FAQs and external policies cannot add conditions to these grants. No project has authority over another's independent releases or forks. A community decision can authorize project action only within the authority actually delegated to it.
+
+**(d) Fixed version.** Anyone may keep using this edition. No future revision applies automatically. Adoption of a later version requires independent authority for the material concerned. Neither a project majority nor the publication of another license version changes existing grants, alters prior contributions or waives a third party's rights. Sections 4 and 12(h) still govern materials that must remain on these terms.
+
+## 16. Governing law and forum
+
+Applicable law, including the forum's choice-of-law rules, determines governing law. Proceedings may be brought in any court with subject-matter jurisdiction, personal jurisdiction and proper venue. This License selects no exclusive forum and creates no consent to jurisdiction.
+
+Parties to a separate signed agreement may select governing law and forum for their relationship to the extent lawful. Such a choice binds only those parties and preserves mandatory jurisdictional rules and protections.
+
+**End of terms and conditions**
