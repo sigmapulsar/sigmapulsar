@@ -138,14 +138,17 @@ Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each succes
 git clone https://github.com/sigmapulsar/sigmapulsar.git && cd sigmapulsar
 ```
 
-Compile with Pure Omega `omc-x86_64` v1.6.0 from [`drakestapleton/omega-mv`](https://github.com/drakestapleton/omega-mv/tree/v1.6.0):
+Compile with Pure Omega v1.6.0 from [`drakestapleton/omega-compiler`](https://github.com/drakestapleton/omega-compiler/releases/tag/v1.6.0) (or `seed/out/omc-x86_64` from [`drakestapleton/omega-mv`](https://github.com/drakestapleton/omega-mv/tree/v1.6.0)):
 
 ```
+SHA-256 0f6708fa473e031bfa8027e70bae60167e48d0aaf7621a630fec346cfbdfa8db  omega-compiler-1.6.0-linux-x86_64.tar.gz
 SHA-256 a3af1fb6656b6653a81adce457d509b43318770600c21bb42accc6d5e12e67a4  omc-x86_64
 ```
 
 ```bash
-<path-to-omega-mv>/seed/out/omc-x86_64 < src/main.om > sigmapulsar && chmod +x sigmapulsar
+curl -fsSLO https://github.com/drakestapleton/omega-compiler/releases/download/v1.6.0/omega-compiler-1.6.0-linux-x86_64.tar.gz
+tar -xzf omega-compiler-1.6.0-linux-x86_64.tar.gz
+./omega-compiler-1.6.0-linux-x86_64/omc < src/main.om > sigmapulsar && chmod +x sigmapulsar
 ```
 
 On Arch Linux, build [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) at commit `d47b15f` with Vulkan, then the worker:
@@ -173,6 +176,7 @@ sigmapulsar/
   bin/sd-worker   static Vulkan worker
   models/         checkpoints, .tsv presets, and diffusion/, llm/, vae/ for split models
   out/            generated PNG files (out/0001.png, …)
+  cache/          local Vulkan shader cache
   recipes.tsv     one tab-separated row per successful run
   sigmapulsar     compiled CLI binary
 ```
