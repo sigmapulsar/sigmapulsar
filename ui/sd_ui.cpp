@@ -300,6 +300,18 @@ int main() {
   TexCache cache{ren};
   PickerState picker;
   std::mt19937 rng(std::random_device{}());
+  float sidebar_w = 340.0f;
+  auto apply_recipe = [&](const Recipe& r) {
+    std::snprintf(prompt, sizeof(prompt), "%s", r.prompt.c_str());
+    std::snprintf(neg, sizeof(neg), "%s", r.neg.c_str());
+    std::snprintf(lora, sizeof(lora), "%s", r.lora.c_str());
+    width = r.w; height = r.h; steps = r.steps; cfg = r.cfg;
+    seed = static_cast<int>(r.seed); seed_locked = true; ref_path = r.ref;
+    for (int i = 0; i < static_cast<int>(presets.size()); ++i)
+      if (presets[i].name == r.model && i != model_idx && !busy) {
+        model_idx = i; worker.send(":model " + presets[i].name);
+      }
+  };
   const SDL_DialogFileFilter img_filters[] = {{"Images", "png;jpg;jpeg;webp"}};
 
   auto trigger_generate = [&]() {
@@ -370,8 +382,10 @@ int main() {
       ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
       ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus);
 
+    const Recipe* cur = (selected >= 0 && selected < static_cast<int>(recipes.size())) ? &recipes[selected] : nullptr;
     if (!full_canvas) {
-      ImGui::BeginChild("##sidebar", ImVec2(310, 0), ImGuiChildFlags_Borders);
+      sidebar_w = std::clamp(sidebar_w, 260.0f, std::max(260.0f, io.DisplaySize.x * 0.55f));
+      ImGui::BeginChild("##sidebar", ImVec2(sidebar_w, 0), ImGuiChildFlags_Borders);
       ImGui::TextDisabled("MODEL");
       ImGui::SetNextItemWidth(-1);
       const char* cur_m = presets.empty() ? "default" : presets[model_idx].name.c_str();
@@ -389,30 +403,53 @@ int main() {
 
       ImGui::Spacing();
       ImGui::TextDisabled("PROMPT  (Ctrl+Enter)");
-      ImGui::InputTextMultiline("##prompt", prompt, sizeof(prompt), ImVec2(-1, 130));
+      ImGui::InputTextMultiline("##prompt", prompt, sizeof(prompt), ImVec2(-1, 120));
       if (ImGui::IsItemFocused() && io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Enter)) trigger_generate();
 
       ImGui::Spacing();
-      ImGui::TextDisabled("REFERENCE");
-      std::string ref_lbl = ref_path.empty() ? "Drop image or Pick" : fs::path(ref_path).filename().string();
-      ImGui::TextUnformatted(ref_lbl.c_str());
-      if (ImGui::Button("Pick", ImVec2(ref_path.empty() ? -1.0f : 136.0f, 0)))
-        SDL_ShowOpenFileDialog(on_file_picked, &picker, win, img_filters, 1, nullptr, false);
-      if (!ref_path.empty()) { ImGui::SameLine(); if (ImGui::Button("Clear", ImVec2(-1, 0))) ref_path.clear(); }
+      ImGui::TextDisabled("REF & LOCK");
+      if (!ref_path.empty()) {
+        if (TexEntry* te = cache.get(ref_path)) {
+          ImGui::Image(reinterpret_cast<ImTextureID>(te->tex), ImVec2(44, 44));
+          ImGui::SameLine();
+        }
+        ImGui::BeginGroup();
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(fs::path(ref_path).filename().string().c_str());
+        ImGui::PopTextWrapPos();
+        if (ImGui::SmallButton("Clear")) ref_path.clear();
+        ImGui::EndGroup();
+      }
+      float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+      ImGui::BeginDisabled(!cur);
+      if (ImGui::Button("Use Current", ImVec2(half, 0))) ref_path = cur->path;
+      ImGui::EndDisabled();
+      ImGui::SameLine();
+      if (ImGui::Button("File", ImVec2(-1, 0))) {
+        std::string def = fs::exists("out") ? fs::absolute("out").string() : "";
+        SDL_ShowOpenFileDialog(on_file_picked, &picker, win, img_filters, 1, def.empty() ? nullptr : def.c_str(), false);
+      }
+      ImGui::Checkbox("Lock seed", &seed_locked);
+      ImGui::SameLine();
+      float rnd_w = ImGui::CalcTextSize("Rnd").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+      ImGui::SetNextItemWidth(std::max(40.0f, ImGui::GetContentRegionAvail().x - rnd_w - ImGui::GetStyle().ItemSpacing.x));
+      ImGui::InputInt("##seed", &seed, 0, 0);
+      ImGui::SameLine();
+      if (ImGui::Button("Rnd", ImVec2(-1, 0))) seed = static_cast<int>(rng() & 0x7fffffff);
 
       ImGui::Spacing();
       ImGui::BeginDisabled(!ready || busy || !prompt[0]);
       ImGui::PushStyleColor(ImGuiCol_Button,        ImVec4(0.227f, 0.478f, 0.996f, 1.0f));
       ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.300f, 0.540f, 1.000f, 1.0f));
       ImGui::PushStyleColor(ImGuiCol_ButtonActive,  ImVec4(0.180f, 0.410f, 0.900f, 1.0f));
-      if (ImGui::Button(!ready ? "Loading model..." : (busy ? "Generating..." : "Generate"), ImVec2(-1, 38)))
+      if (ImGui::Button(!ready ? "Loading model..." : (busy ? (ref_path.empty() ? "Generating..." : "Editing...")
+                                                   : (ref_path.empty() ? "Generate" : "Edit")), ImVec2(-1, 38)))
         trigger_generate();
       ImGui::PopStyleColor(3);
       ImGui::EndDisabled();
 
       std::string locks;
       auto add_lock = [&](const std::string& s) { if (!locks.empty()) locks += "  ·  "; locks += s; };
-      if (seed_locked) add_lock("locked seed " + std::to_string(seed));
       if (neg[0]) add_lock("neg");
       if (batch_n > 1) add_lock("n " + std::to_string(batch_n));
       if (lora[0]) add_lock("lora");
@@ -420,46 +457,54 @@ int main() {
 
       ImGui::Spacing();
       if (ImGui::CollapsingHeader("Tuning")) {
-        if (ImGui::Button("1:1", ImVec2(88, 0)))  { width = 512;  height = 512;  } ImGui::SameLine();
-        if (ImGui::Button("16:9", ImVec2(88, 0))) { width = 1024; height = 576;  } ImGui::SameLine();
+        float bw = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
+        if (ImGui::Button("1:1", ImVec2(bw, 0)))  { width = 512;  height = 512;  } ImGui::SameLine();
+        if (ImGui::Button("16:9", ImVec2(bw, 0))) { width = 1024; height = 576;  } ImGui::SameLine();
         if (ImGui::Button("9:16", ImVec2(-1, 0))) { width = 576;  height = 1024; }
-        ImGui::SetNextItemWidth(130); ImGui::InputInt("W", &width, 64, 128); ImGui::SameLine();
-        ImGui::SetNextItemWidth(-1);  ImGui::InputInt("H", &height, 64, 128);
-        ImGui::SetNextItemWidth(130); ImGui::InputInt("Steps", &steps, 1, 4); ImGui::SameLine();
-        ImGui::SetNextItemWidth(-1);  ImGui::InputFloat("CFG", &cfg, 0.5f, 1.0f, "%.1f");
-        ImGui::SetNextItemWidth(130); ImGui::InputInt("Seed", &seed, 0, 0); ImGui::SameLine();
-        ImGui::Checkbox("Lock", &seed_locked); ImGui::SameLine();
-        if (ImGui::Button("Rnd", ImVec2(-1, 0))) seed = static_cast<int>(rng() & 0x7fffffff);
-        ImGui::SetNextItemWidth(-1); ImGui::SliderInt("Batch N", &batch_n, 1, 16);
-        ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##neg", "Negative prompt", neg, sizeof(neg));
-        ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##lora", "LoRA name[:weight]", lora, sizeof(lora));
+        if (ImGui::BeginTable("##tuning", 2, ImGuiTableFlags_SizingStretchProp)) {
+          ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthStretch);
+          auto row = [](const char* label) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(label);
+            ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1);
+          };
+          row("Width");    ImGui::InputInt("##w", &width, 64, 128);
+          row("Height");   ImGui::InputInt("##h", &height, 64, 128);
+          row("Steps");    ImGui::InputInt("##steps", &steps, 1, 4);
+          row("CFG");      ImGui::InputFloat("##cfg", &cfg, 0.5f, 1.0f, "%.1f");
+          row("Batch");    ImGui::SliderInt("##batch", &batch_n, 1, 16);
+          row("Negative"); ImGui::InputTextWithHint("##neg", "Optional", neg, sizeof(neg));
+          row("LoRA");     ImGui::InputTextWithHint("##lora", "name[:weight]", lora, sizeof(lora));
+          ImGui::EndTable();
+        }
       }
       if (!last_err.empty()) { ImGui::Spacing(); ImGui::TextColored(ImVec4(0.98f, 0.45f, 0.45f, 1.0f), "%s", last_err.c_str()); }
       else if (!status_msg.empty()) { ImGui::Spacing(); ImGui::TextDisabled("%s", status_msg.c_str()); }
       ImGui::EndChild();
-      ImGui::SameLine();
+      ImGui::SameLine(0, 0);
+      ImGui::InvisibleButton("##splitter", ImVec2(6.0f, -1.0f));
+      if (ImGui::IsItemHovered() || ImGui::IsItemActive()) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        ImGui::GetWindowDrawList()->AddLine(ImVec2((a.x + b.x) * 0.5f, a.y), ImVec2((a.x + b.x) * 0.5f, b.y),
+                                            ImGui::GetColorU32(ImGuiCol_SeparatorHovered), 2.0f);
+      }
+      if (ImGui::IsItemActive()) sidebar_w += io.MouseDelta.x;
+      ImGui::SameLine(0, 0);
     }
 
     ImGui::BeginGroup();
-    const Recipe* cur = (selected >= 0 && selected < static_cast<int>(recipes.size())) ? &recipes[selected] : nullptr;
     if (!full_canvas) {
       if (cur) {
         ImGui::AlignTextToFramePadding();
         ImGui::Text("#%s  ·  %s  ·  %dx%d  ·  seed %lld  ·  %.2fs",
                     cur->id.c_str(), cur->model.c_str(), cur->w, cur->h, cur->seed, cur->ms / 1000.0);
-        float rx = ImGui::GetWindowContentRegionMax().x - 205.0f;
+        const ImGuiStyle& st = ImGui::GetStyle();
+        float rx = ImGui::GetWindowContentRegionMax().x - (ImGui::CalcTextSize("Load Recipe").x +
+                   ImGui::CalcTextSize("Use as Ref").x + st.FramePadding.x * 4.0f + st.ItemSpacing.x);
         ImGui::SameLine(rx > ImGui::GetCursorPosX() ? rx : 0.0f);
-        if (ImGui::Button("Load Recipe")) {
-          std::snprintf(prompt, sizeof(prompt), "%s", cur->prompt.c_str());
-          std::snprintf(neg, sizeof(neg), "%s", cur->neg.c_str());
-          std::snprintf(lora, sizeof(lora), "%s", cur->lora.c_str());
-          width = cur->w; height = cur->h; steps = cur->steps; cfg = cur->cfg;
-          seed = static_cast<int>(cur->seed); seed_locked = true; ref_path = cur->ref;
-          for (int i = 0; i < static_cast<int>(presets.size()); ++i)
-            if (presets[i].name == cur->model && i != model_idx && !busy) {
-              model_idx = i; worker.send(":model " + presets[i].name);
-            }
-        }
+        if (ImGui::Button("Load Recipe")) apply_recipe(*cur);
         ImGui::SameLine();
         if (ImGui::Button("Use as Ref")) ref_path = cur->path;
       } else {
@@ -504,7 +549,11 @@ int main() {
                           : ImGui::Button(r.id.c_str(), tsz);
         if (clicked) { selected = i; zoom = 1.0f; }
         if (is_sel) { ImGui::PopStyleColor(); ImGui::PopStyleVar(); }
-        if (ImGui::IsItemHovered())
+        if (ImGui::BeginPopupContextItem()) {
+          if (ImGui::MenuItem("Use as Ref")) ref_path = r.path;
+          if (ImGui::MenuItem("Load Recipe")) apply_recipe(r);
+          ImGui::EndPopup();
+        } else if (ImGui::IsItemHovered())
           ImGui::SetTooltip("#%s (%s)\n%.80s", r.id.c_str(), r.model.c_str(), r.prompt.c_str());
         ImGui::PopID();
         if (i > 0) ImGui::SameLine();
