@@ -14,7 +14,6 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
-#include <random>
 #include <string>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -286,10 +285,10 @@ int main() {
   for (size_t i = 0; i < presets.size(); ++i)
     if (presets[i].name == "sdxl-turbo") model_idx = static_cast<int>(i);
 
-  int width = 512, height = 512, steps = presets.empty() ? 4 : presets[model_idx].steps, batch_n = 1, seed = 42;
+  int width = 512, height = 512, steps = presets.empty() ? 4 : presets[model_idx].steps, batch_n = 1;
   float cfg = presets.empty() ? 1.0f : presets[model_idx].cfg, zoom = 1.0f;
-  bool seed_locked = false, ready = false, busy = false, full_canvas = false, running = true;
-  char prompt[4096] = "", neg[1024] = "", lora[512] = "";
+  bool ready = false, busy = false, full_canvas = false, running = true;
+  char prompt[4096] = "", neg[1024] = "", lora[512] = "", seed_buf[32] = "";
   std::string ref_path, status_msg = "Loading model...", last_err;
   int pending_jobs = 0;
 
@@ -299,14 +298,13 @@ int main() {
   int selected = recipes.empty() ? -1 : static_cast<int>(recipes.size()) - 1;
   TexCache cache{ren};
   PickerState picker;
-  std::mt19937 rng(std::random_device{}());
   float sidebar_w = 340.0f;
   auto apply_recipe = [&](const Recipe& r) {
     std::snprintf(prompt, sizeof(prompt), "%s", r.prompt.c_str());
     std::snprintf(neg, sizeof(neg), "%s", r.neg.c_str());
     std::snprintf(lora, sizeof(lora), "%s", r.lora.c_str());
     width = r.w; height = r.h; steps = r.steps; cfg = r.cfg;
-    seed = static_cast<int>(r.seed); seed_locked = true; ref_path = r.ref;
+    std::snprintf(seed_buf, sizeof(seed_buf), "%lld", r.seed); ref_path = r.ref;
     for (int i = 0; i < static_cast<int>(presets.size()); ++i)
       if (presets[i].name == r.model && i != model_idx && !busy) {
         model_idx = i; worker.send(":model " + presets[i].name);
@@ -328,7 +326,7 @@ int main() {
     std::snprintf(b, sizeof(b), ":size %dx%d", width, height); worker.send(b);
     std::snprintf(b, sizeof(b), ":steps %d", steps); worker.send(b);
     std::snprintf(b, sizeof(b), ":cfg %.2f", cfg); worker.send(b);
-    if (seed_locked) { std::snprintf(b, sizeof(b), ":seed %d", std::max(0, seed)); worker.send(b); }
+    if (seed_buf[0]) { std::snprintf(b, sizeof(b), ":seed %lld", std::max(0LL, std::strtoll(seed_buf, nullptr, 10))); worker.send(b); }
     else worker.send(":seed random");
     std::snprintf(b, sizeof(b), ":n %d", batch_n); worker.send(b);
     worker.send(std::string(":neg ") + neg);
@@ -407,7 +405,7 @@ int main() {
       if (ImGui::IsItemFocused() && io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Enter)) trigger_generate();
 
       ImGui::Spacing();
-      ImGui::TextDisabled("REF & LOCK");
+      ImGui::TextDisabled("REFERENCE");
       if (!ref_path.empty()) {
         if (TexEntry* te = cache.get(ref_path)) {
           ImGui::Image(reinterpret_cast<ImTextureID>(te->tex), ImVec2(44, 44));
@@ -429,13 +427,9 @@ int main() {
         std::string def = fs::exists("out") ? fs::absolute("out").string() : "";
         SDL_ShowOpenFileDialog(on_file_picked, &picker, win, img_filters, 1, def.empty() ? nullptr : def.c_str(), false);
       }
-      ImGui::Checkbox("Lock seed", &seed_locked);
-      ImGui::SameLine();
-      float rnd_w = ImGui::CalcTextSize("Rnd").x + ImGui::GetStyle().FramePadding.x * 2.0f;
-      ImGui::SetNextItemWidth(std::max(40.0f, ImGui::GetContentRegionAvail().x - rnd_w - ImGui::GetStyle().ItemSpacing.x));
-      ImGui::InputInt("##seed", &seed, 0, 0);
-      ImGui::SameLine();
-      if (ImGui::Button("Rnd", ImVec2(-1, 0))) seed = static_cast<int>(rng() & 0x7fffffff);
+      if (seed_buf[0]) {
+        ImGui::TextColored(ImVec4(0.55f, 0.74f, 1.0f, 1.0f), "Seed %s", seed_buf); ImGui::SameLine();
+        if (ImGui::SmallButton("x##clrseed")) seed_buf[0] = '\0'; }
 
       ImGui::Spacing();
       ImGui::BeginDisabled(!ready || busy || !prompt[0]);
@@ -465,14 +459,14 @@ int main() {
           ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthFixed);
           ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthStretch);
           auto row = [](const char* label) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(label);
+            ImGui::TableNextRow(); ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(label);
             ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1);
           };
           row("Width");    ImGui::InputInt("##w", &width, 64, 128);
           row("Height");   ImGui::InputInt("##h", &height, 64, 128);
           row("Steps");    ImGui::InputInt("##steps", &steps, 1, 4);
           row("CFG");      ImGui::InputFloat("##cfg", &cfg, 0.5f, 1.0f, "%.1f");
+          row("Seed");     ImGui::InputTextWithHint("##seed", "Random seed", seed_buf, sizeof(seed_buf), ImGuiInputTextFlags_CharsDecimal);
           row("Batch");    ImGui::SliderInt("##batch", &batch_n, 1, 16);
           row("Negative"); ImGui::InputTextWithHint("##neg", "Optional", neg, sizeof(neg));
           row("LoRA");     ImGui::InputTextWithHint("##lora", "name[:weight]", lora, sizeof(lora));
@@ -498,8 +492,13 @@ int main() {
     if (!full_canvas) {
       if (cur) {
         ImGui::AlignTextToFramePadding();
-        ImGui::Text("#%s  ·  %s  ·  %dx%d  ·  seed %lld  ·  %.2fs",
-                    cur->id.c_str(), cur->model.c_str(), cur->w, cur->h, cur->seed, cur->ms / 1000.0);
+        ImGui::Text("#%s  ·  %s  ·  %dx%d  · ", cur->id.c_str(), cur->model.c_str(), cur->w, cur->h); ImGui::SameLine(0, 0);
+        char sl[40]; std::snprintf(sl, sizeof(sl), "seed %lld", cur->seed);
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0)); ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.74f, 1.0f, 1.0f));
+        if (ImGui::Button(sl)) std::snprintf(seed_buf, sizeof(seed_buf), "%lld", cur->seed);
+        ImGui::PopStyleColor(2);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Click to lock seed");
+        ImGui::SameLine(0, 0); ImGui::Text(" ·  %.2fs", cur->ms / 1000.0);
         const ImGuiStyle& st = ImGui::GetStyle();
         float rx = ImGui::GetWindowContentRegionMax().x - (ImGui::CalcTextSize("Load Recipe").x +
                    ImGui::CalcTextSize("Use as Ref").x + st.FramePadding.x * 4.0f + st.ItemSpacing.x);
