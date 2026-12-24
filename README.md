@@ -202,6 +202,12 @@ cp ../sigmapulsar-ui-build/sigmapulsar-ui ./sigmapulsar-ui
 
 Shortcuts: `Ctrl+Enter` generates, `Tab` toggles full-screen canvas, scroll zooms (`0.5x–4.0x`), double-click resets zoom, and dropping an image sets the reference.
 
+![Desktop UI, default view, showing #0105, a red fox sitting in fresh snow](docs/ui-main.png)
+
+| Desktop UI (Tuning expanded) | Desktop UI (full-screen canvas, Tab) |
+|---|---|
+| ![Desktop UI with the Tuning menu expanded](docs/ui-tuning.png) | ![Desktop UI in full-screen canvas mode](docs/ui-fullscreen.png) |
+
 ### Internals
 
 ```
