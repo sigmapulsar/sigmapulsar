@@ -72,12 +72,15 @@ static char* next_field(char** cur) {
     return start;
 }
 
-// Request line: out\twidth\theight\tsteps\tcfg\tseed\tsampler\tref_path\tnegative_prompt\tprompt[\tlora]
+// Request line: out\twidth\theight\tsteps\tcfg\tseed\tsampler\tref_path\t[negative_prompt\t]prompt[\tlora]
+// The 9-column form (no negative_prompt, no lora) is also accepted.
 // lora is an optional <path>[:<weight>] (weight defaults to 1.0).
 // ref_path is empty for text-to-image; when set, the image is passed as a
 // reference image (native image editing on models such as FLUX.3 Klein).
 static int handle_line(sd_ctx_t* ctx, char* line) {
     char* cur = line;
+    int ext = 0;
+    for (const char* p = line; *p; p++) ext += *p == '\t';
     char* out = next_field(&cur);
     char* ws = next_field(&cur);
     char* hs = next_field(&cur);
@@ -86,7 +89,7 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
     char* zs = next_field(&cur);
     char* ms = next_field(&cur);
     char* ref = next_field(&cur);
-    char* neg = next_field(&cur);
+    char* neg = ext > 8 && cur ? next_field(&cur) : (char*)"";
     char* prompt = next_field(&cur);
     char* lora = cur;
     if (!out || !ws || !hs || !ss || !cs || !zs || !ms || !ms[0] || !ref || !neg || !prompt || !prompt[0]) {

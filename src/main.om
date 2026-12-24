@@ -1913,6 +1913,7 @@ buf_putc 1 get g_m add M_REF i
 i = add i 1
 end
 buf_text 1 t_tab
+if gt add get g_negn 0 get g_loran 0 0
 i = 0
 n = get g_negn 0
 while lt i n bound 4096
@@ -1920,12 +1921,14 @@ buf_putc 1 get g_neg i
 i = add i 1
 end
 buf_text 1 t_tab
+end
 i = 0
 n = get g_plen 0
 while lt i n bound 8192
 buf_putc 1 get g_m add M_PROMPT i
 i = add i 1
 end
+if gt add get g_negn 0 get g_loran 0 0
 buf_text 1 t_tab
 if gt get g_loran 0 0
 lora_resolve
@@ -1933,6 +1936,7 @@ i = 0
 while lt i get g_lresn 0 bound 4128
 buf_putc 1 get g_lres i
 i = add i 1
+end
 end
 end
 buf_putc 1 10
