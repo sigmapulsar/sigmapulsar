@@ -216,6 +216,7 @@ sigmapulsar/
   cache/                local Vulkan shader cache
   recipes.tsv           one tab-separated row per successful run
   sigmapulsar           compiled CLI binary
+  sigmapulsar-ui        optional compiled desktop UI binary
 ```
 
 For each image, the CLI sends the worker one 9-column tab-separated line (or 11 columns when `--neg` or `--lora` is set; `sd-worker` accepts both):
@@ -225,7 +226,7 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<promp
 out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	<prompt>	<lora>
 ```
 
-`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 15-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty):
+`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 15-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty; `<ts>` is UTC ISO `YYYY-MM-DDTHH:MM:SSZ`):
 
 ```
 <NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>	<neg>	<lora>	<ts>
@@ -233,7 +234,7 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	
 
 ## Honest scope: what is not done yet
 
-- Linux x86-64 + Vulkan only. No macOS or Windows builds.
+- Linux x86-64 only (Vulkan GPU via `sd-worker`, or CPU-only SDXL Turbo via `omega-sd-worker`). No macOS or Windows builds.
 - `sd-worker` is a 284-line C++ wrapper around `stable-diffusion.cpp`, not pure-Omega GPU kernels.
 - A cold FLUX.3 Klein start takes about 15.5 s; about 13.1 s of that is the FLUX.2 VAE upload on Vulkan.
 
