@@ -4,7 +4,7 @@
 
 # sigmapulsar
 
-**sigmapulsar `v0.0.1` (codename Sigma Pulsar)** is a minimal, self-contained local image studio for the Linux terminal. It is a Pure-Omega static x86-64 Linux ELF CLI (`2,973` lines, `83,995` bytes, zero Python, zero libc, zero `.sh` scripts, zero dotfiles) that wraps a static Vulkan warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) worker over stdin/stdout pipes. It generates and edits images, with an inline preview in Konsole, Kitty, Ghostty, or WezTerm. 100% offline, local, and MIT open source — zero API calls, zero telemetry, zero network sockets.
+**sigmapulsar `v0.0.1`** is a minimal, self-contained local image studio for the Linux terminal. It is a Pure-Omega static x86-64 Linux ELF CLI (`2,973` lines, `83,995` bytes, zero Python, zero libc, zero `.sh` scripts, zero dotfiles) that wraps a static Vulkan warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) worker over stdin/stdout pipes. It generates and edits images, with an inline preview in Konsole, Kitty, Ghostty, or WezTerm. 100% offline, local, and MIT open source — zero API calls, zero telemetry, zero network sockets.
 
 Pinned stack for `v0.0.1`:
 

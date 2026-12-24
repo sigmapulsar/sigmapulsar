@@ -201,8 +201,9 @@ global g_obn ulong 1
 global g_envfn ulong 1
 global g_pwdn ulong 1
 global g_absn ulong 1
-global g_hist uchar 4194304
+global g_hist uchar 131072
 global g_histn ulong 1
+global g_hist_min ulong 1
 global g_bk_modeln ulong 1
 global g_bk_mbasen ulong 1
 global g_bk_slotn ulong 9
@@ -2291,6 +2292,7 @@ text t_unknown "unknown command (try :help)\n"
 text t_usage2 "usage: "
 text t_noimg "no image generated yet\n"
 text t_nohist "no history yet\n"
+text t_ehist "sigmapulsar: could not read recipes.tsv\n"
 text t_switched "model: "
 text t_eopen "sigmapulsar: failed to start /usr/bin/xdg-open\n"
 text t_xdg "/usr/bin/xdg-open"
@@ -2532,23 +2534,43 @@ buf_putc 2 10
 o_flush
 end
 
-note :history reads recipes.tsv into a run-time pool and prints the last 10 rows.
+note :history reads the last 128 KiB of recipes.tsv via fseek and prints up to 10 complete rows.
 fn hist_read to int
+put g_histn 0 0
+put g_hist_min 0 0
 fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
 if eq fdl ENOENT
-put g_histn 0 0
 ret 0
 end
 if lt fdl 0
 ret 1
 end
 fd = int fdl
-tot = ulong 0
-while true bound 1000000
-if gt add tot 65536 4194304
+fsize = fseek fd long 0 int 2
+if lt fsize 0
+ign = fclose fd
 ret 1
 end
-k = read fd g_hist tot 65536
+if eq fsize 0
+ign = fclose fd
+ret 0
+end
+start = long 0
+if gt fsize 131072
+start = sub fsize 131072
+end
+sk = fseek fd start int 0
+if lt sk 0
+ign = fclose fd
+ret 1
+end
+tot = ulong 0
+while lt tot 131072 bound 1000000
+want = sub 131072 tot
+if gt want 65536
+want = 65536
+end
+k = read fd g_hist tot want
 if eq k -4
 continue
 end
@@ -2562,7 +2584,22 @@ end
 tot = add tot ulong k
 end
 ign = fclose fd
+hmin = ulong 0
+if gt start 0
+j = ulong 0
+while lt j tot bound 131072
+if eq get g_hist j 10
+hmin = add j 1
+break
+end
+j = add j 1
+end
+if eq hmin 0
+hmin = tot
+end
+end
 put g_histn 0 tot
+put g_hist_min 0 hmin
 ret 0
 end
 
@@ -2638,29 +2675,30 @@ end
 fn show_history to void
 hr = hist_read
 if ne hr 0
-ign = write 2 t_nohist 0 0
+ign = write 2 t_ehist 0 len t_ehist
 ret
 end
 tot = get g_histn 0
+hmin = get g_hist_min 0
 endpos = tot
-while gt endpos 0 bound 100000000
+while gt endpos hmin bound 131072
 if eq get g_hist sub endpos 1 10
 endpos = sub endpos 1
 else
 break
 end
 end
-if eq endpos 0
+if le endpos hmin
 ign = write 1 t_nohist 0 len t_nohist
 ret
 end
 starts = new ulong 10 0
 cnt = ulong 0
 p = endpos
-while gt p 0 bound 100000000
-ls = ulong 0
+while gt p hmin bound 131072
+ls = hmin
 q = p
-while gt q 0 bound 100000000
+while gt q hmin bound 131072
 if eq get g_hist sub q 1 10
 ls = q
 break
@@ -2673,10 +2711,10 @@ if ge cnt 10
 break
 end
 p = ls
-if gt p 0
+if gt p hmin
 p = sub p 1
 end
-if eq ls 0
+if le ls hmin
 break
 end
 end
