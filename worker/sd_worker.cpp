@@ -72,7 +72,8 @@ static char* next_field(char** cur) {
     return start;
 }
 
-// Request line: out\twidth\theight\tsteps\tcfg\tseed\tsampler\tref_path\tnegative_prompt\tprompt
+// Request line: out\twidth\theight\tsteps\tcfg\tseed\tsampler\tref_path\tnegative_prompt\tprompt[\tlora]
+// lora is an optional <path>[:<weight>] (weight defaults to 1.0).
 // ref_path is empty for text-to-image; when set, the image is passed as a
 // reference image (native image editing on models such as FLUX.3 Klein).
 static int handle_line(sd_ctx_t* ctx, char* line) {
@@ -86,7 +87,8 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
     char* ms = next_field(&cur);
     char* ref = next_field(&cur);
     char* neg = next_field(&cur);
-    char* prompt = cur;
+    char* prompt = next_field(&cur);
+    char* lora = cur;
     if (!out || !ws || !hs || !ss || !cs || !zs || !ms || !ms[0] || !ref || !neg || !prompt || !prompt[0]) {
         reply("ERR parse\n");
         return 0;
@@ -116,7 +118,18 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
             return 0;
         }
     }
+    sd_lora_t lora_item{false, 1.0f, lora};
+    if (lora && lora[0]) {
+        char* colon = strrchr(lora, ':');
+        char* end = NULL;
+        float w = colon ? strtof(colon + 1, &end) : 0.0f;
+        if (colon && colon != lora && end != colon + 1 && !*end) {
+            *colon = 0;
+            lora_item.multiplier = w;
+        }
+    }
     if (!opt ||
+        (lora && lora[0] && sd_opt_set_loras(opt, "loras", &lora_item, 1) != SD_STATUS_OK) ||
         sd_opt_set_string(opt, "prompt", prompt) != SD_STATUS_OK ||
         (neg[0] && sd_opt_set_string(opt, "negative_prompt", neg) != SD_STATUS_OK) ||
         sd_opt_set_int(opt, "width", atoi(ws)) != SD_STATUS_OK ||

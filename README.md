@@ -113,11 +113,12 @@ With a prompt, sigmapulsar makes one image, prints `out/NNNN.png (X.XXs)`, and e
 | `--seed N` | Fixed seed, 0 to 2147483647. Without it, each image gets a new random seed from `/dev/urandom`. |
 | `--n N` | Images per prompt, 1 to 16 (default `1`; sequential seeds if `--seed` is set). |
 | `--neg <text>` | Negative prompt (takes effect when `--cfg` > `1.0`). |
+| `--lora <name[:weight]>` | Apply one LoRA (weight defaults to `1.0`). A bare name loads `models/lora/<name>`, trying `.safetensors` then `.gguf` if needed; a path with `/` is used as given. |
 | `--ref <image>` | One-shot only: edit this image, with the prompt as the instruction. Needs a model with native image editing, such as FLUX.3 Klein. In interactive mode use `:edit`. |
 
 Interactive mode prints one hint line, then a status bar and a `> ` prompt before each input:
 
-`type a prompt, or :size :steps :cfg :seed :n :neg :model :edit :replay :history :open :help :q`, then e.g. `sigmapulsar · flux3-klein · 1024x576 · 16 steps · cfg 1.0 · seed random` above each `> `.
+`type a prompt, or :size :steps :cfg :seed :n :neg :lora :model :edit :replay :history :open :help :q`, then e.g. `sigmapulsar · flux3-klein · 1024x576 · 16 steps · cfg 1.0 · seed random` above each `> `.
 
 Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each success prints `  out/NNNN.png (X.XXs · seed N)`, followed by an inline preview when the terminal supports it. A line starting with `:` is a command:
 
@@ -129,6 +130,7 @@ Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each succes
 | `:seed N` / `:seed random` | Lock a seed, or go back to a new random seed per image. |
 | `:n N` | Images per prompt (1 to 16; sequential seeds if locked). |
 | `:neg [text]` | Set negative prompt (omit text to clear; takes effect when `cfg` > `1.0`). |
+| `:lora [name[:weight]]` | Set the LoRA (same lookup as `--lora`); omit the name to clear it. `:replay` restores it. |
 | `:model <name-or-path>` | Switch model or preset. An invalid model is rejected and the current warm worker stays loaded. |
 | `:edit <path\|last> <instruction>` | Edit an image with the current model. `last` is the last image made in this session. |
 | `:replay <id>` | Re-run a recipe from `recipes.tsv` with its exact settings (model, size, steps, cfg, seed, ref, prompt). |
@@ -179,7 +181,7 @@ sigmapulsar/
   src/main.om     Pure Omega CLI source
   worker/         sd_worker.cpp, CMakeLists.txt
   bin/sd-worker   static Vulkan worker
-  models/         checkpoints, .tsv presets, and diffusion/, llm/, vae/ for split models
+  models/         checkpoints, .tsv presets, and diffusion/, llm/, vae/ for split models, lora/ for LoRAs
   out/            generated PNG files (out/0001.png, …)
   cache/          local Vulkan shader cache
   recipes.tsv     one tab-separated row per successful run
