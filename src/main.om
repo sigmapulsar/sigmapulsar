@@ -1048,6 +1048,10 @@ buf_text 0 t_tab
 buf_add 0 M_DURTXT get g_durn 0
 buf_text 0 t_tab
 buf_add 0 M_PROMPT get g_plen 0
+buf_text 0 t_tab
+buf_add 0 M_REF get g_refn 0
+buf_text 0 t_tab
+buf_add 0 M_SAMP get g_sampn 0
 buf_text 0 t_nl
 end
 
@@ -2605,7 +2609,14 @@ buf_text 2 t_ind
 h_add_field ls lend 8
 buf_text 2 t_ind
 s = h_field ls lend 9
-plen = sub lend s
+pe = s
+while lt pe lend bound 100000000
+if eq get g_hist pe 9
+break
+end
+pe = add pe 1
+end
+plen = sub pe s
 lim = plen
 if gt plen 60
 lim = 57

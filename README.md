@@ -183,10 +183,10 @@ For each image, the CLI sends `sd-worker` one 9-column tab-separated line:
 out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<prompt>
 ```
 
-`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 10-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name):
+`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 12-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; `<ref_path>` is empty for text-to-image):
 
 ```
-<NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>
+<NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>
 ```
 
 ## Honest scope: what is not done yet
@@ -195,7 +195,6 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<promp
 - `sd-worker` is a 266-line C++ wrapper around `stable-diffusion.cpp`, not pure-Omega GPU kernels.
 - A cold FLUX.3 Klein start takes about 15.5 s; about 13.1 s of that is the FLUX.2 VAE upload on Vulkan.
 - The Vulkan shader cache uses the system default location (`~/.cache`) instead of `./cache`.
-- `recipes.tsv` does not record `--ref` / `:edit` source image paths yet.
 
 ## License
 
