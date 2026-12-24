@@ -4,3 +4,4 @@ models/
 out/
 recipes.tsv
 worker/build/
+cache/

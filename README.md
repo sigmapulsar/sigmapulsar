@@ -194,7 +194,6 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<promp
 - Linux x86-64 + Vulkan only, tested on Arch Linux with KDE Konsole. No macOS or Windows builds.
 - `sd-worker` is a 266-line C++ wrapper around `stable-diffusion.cpp`, not pure-Omega GPU kernels.
 - A cold FLUX.3 Klein start takes about 15.5 s; about 13.1 s of that is the FLUX.2 VAE upload on Vulkan.
-- The Vulkan shader cache uses the system default location (`~/.cache`) instead of `./cache`.
 
 ## License
 

@@ -1085,7 +1085,10 @@ note they are never crowded out; other entries follow while they fit, and entrie
 note are skipped.
 text t_envhome "HOME="
 text t_envcache "XDG_CACHE_HOME="
+text t_envnv "__GL_SHADER_DISK_CACHE_PATH="
 text t_envrun "XDG_RUNTIME_DIR="
+text t_cache "cache"
+text t_scache "/cache"
 global g_envpos ulong 1
 global g_envnum ulong 1
 global g_envonen ulong 1
@@ -1151,6 +1154,15 @@ put g_envonen 0 ulong k
 p = env_is_prio
 if eq which 1
 p = oenv_prio
+else
+if eq env_key_eq t_envcache 1
+i = add i 1
+continue
+end
+if eq env_key_eq t_envnv 1
+i = add i 1
+continue
+end
 end
 if eq p want
 env_put which
@@ -1160,11 +1172,39 @@ i = add i 1
 end
 end
 
+fn env_put_cache k view uchar * pn ulong to void
+kn = len k
+sn = len t_scache
+if gt add add kn pn sn 4096
+ret
+end
+i = ulong 0
+while lt i kn bound 64
+put g_m add M_ENVONE i get k i
+i = add i 1
+end
+copy_bytes M_PWD (add M_ENVONE kn) pn
+i = ulong 0
+while lt i sn bound 16
+put g_m add M_ENVONE add add kn pn i get t_scache i
+i = add i 1
+end
+put g_envonen 0 add add kn pn sn
+env_put 0
+end
+
 fn env_build which ulong to ulong
 base = M_ENV
 if eq which 0
 put g_envpos 0 2
 put g_envnum 0 0
+cr = cwd g_m M_PWD 4096
+if gt cr 1
+pn = sub ulong cr 1
+ign = makedir t_cache 0 len t_cache MODE_0755
+env_put_cache t_envcache pn
+env_put_cache t_envnv pn
+end
 else
 base = M_OENV
 put g_oenvpos 0 2
