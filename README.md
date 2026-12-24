@@ -174,12 +174,28 @@ cp worker/build/sd-worker bin/sd-worker
 
 `sd-worker` links `stable-diffusion.cpp` and ggml statically.
 
+### Native GUI (`./sigmapulsar-ui`)
+
+Optional minimal SDL3 + Dear ImGui studio frontend talking to `./sigmapulsar --pipe` over stdin/stdout (zero browser, zero HTTP, zero `imgui.ini`, shaders cached in `./cache`):
+
+```bash
+sudo pacman -S --needed sdl3
+git clone --depth 1 --branch v1.92.9b https://github.com/ocornut/imgui.git
+cmake -S ui -B ui/build -DCMAKE_BUILD_TYPE=Release -DIMGUI_ROOT="$PWD/imgui" -DSD_CPP_ROOT="$PWD/stable-diffusion.cpp"
+cmake --build ui/build -j
+cp ui/build/sigmapulsar-ui ./sigmapulsar-ui
+./sigmapulsar-ui
+```
+
+Shortcuts: `Ctrl+Enter` generates, `Tab` toggles full-screen canvas, scroll zooms (`0.5x–4.0x`), double-click resets zoom, and dropping an image sets the reference.
+
 ### Internals
 
 ```
 sigmapulsar/
   src/main.om     Pure Omega CLI source
   worker/         sd_worker.cpp, CMakeLists.txt
+  ui/             sd_ui.cpp, CMakeLists.txt (optional SDL3 + Dear ImGui frontend)
   bin/sd-worker   static Vulkan worker
   models/         checkpoints, .tsv presets, and diffusion/, llm/, vae/ for split models, lora/ for LoRAs
   out/            generated PNG files (out/0001.png, …)
