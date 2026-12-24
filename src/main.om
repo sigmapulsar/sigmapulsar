@@ -61,7 +61,7 @@ const SIGKILL int 9
 const NS_50MS long 50000000
 const NS_1MS long 1000000
 
-text t_usage "Usage: ./sigmapulsar [--model <name-or-path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--ref <image>] [\"<prompt>\"]\n"
+text t_usage "Usage: ./sigmapulsar [--model <name-or-path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--ref <image>] [\"<prompt>\"]\n"
 text t_eopt "sigmapulsar: unknown option\n"
 text t_emiss "sigmapulsar: missing value for option\n"
 text t_esize "sigmapulsar: invalid --size (WxH, W and H 64..2048, multiples of 64)\n"
@@ -73,7 +73,7 @@ text t_ecfg "sigmapulsar: invalid --cfg (number 0.0..30.0, for example 1, 1.0, 7
 text t_fmodel "--model"
 text t_fcfg "--cfg"
 text t_fref "--ref"
-text t_hint "type a prompt, or :size :steps :cfg :seed :model :edit :replay :history :open :help :q\n"
+text t_hint "type a prompt, or :size :steps :cfg :seed :n :model :edit :replay :history :open :help :q\n"
 text t_c_edit ":edit"
 text t_edituse "usage: :edit <path|last> <instruction>\n"
 text t_editbad "sigmapulsar: reference image not found or not readable: "
@@ -86,6 +86,10 @@ text t_erand "sigmapulsar: failed to read a random seed\n"
 text t_fsize "--size"
 text t_fsteps "--steps"
 text t_fseed "--seed"
+text t_fn "--n"
+text t_en "sigmapulsar: --n must be an integer 1..16\n"
+text t_c_n ":n"
+text t_sbn "n "
 text t_urandom "/dev/urandom"
 text t_recipes "recipes.tsv"
 text t_out "out"
@@ -184,6 +188,7 @@ global g_ch ulong 1
 global g_cs ulong 1
 global g_cz ulong 1
 global g_fixed ulong 1
+global g_cn ulong 1
 global g_npos ulong 1
 global g_twn ulong 1
 global g_thn ulong 1
@@ -765,6 +770,7 @@ put g_ch 0 512
 put g_cs 0 4
 put g_cz 0 0
 put g_fixed 0 0
+put g_cn 0 1
 put g_npos 0 0
 put g_plen 0 0
 model_default
@@ -783,6 +789,7 @@ is_seed = arg_eq t_fseed
 is_model = arg_eq t_fmodel
 is_cfg = arg_eq t_fcfg
 is_ref = arg_eq t_fref
+is_n = arg_eq t_fn
 if eq is_model 1
 if ge add i 1 cnt
 ret fail_usage t_emiss
@@ -858,6 +865,27 @@ end
 put g_cz 0 get g_num 0
 put g_fixed 0 1
 else
+if eq is_n 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 0
+ret fail_usage t_en
+end
+ok = parse_num 1 0 get g_valn 0
+if eq ok 0
+ret fail_usage t_en
+end
+if lt get g_num 0 1
+ret fail_usage t_en
+end
+if gt get g_num 0 16
+ret fail_usage t_en
+end
+put g_cn 0 get g_num 0
+else
 dash = int 0
 if ge get g_argn 0 2
 if eq get g_m add M_ARG 0 45
@@ -900,6 +928,7 @@ put g_npos 0 1
 pn = get g_argn 0
 copy_bytes M_ARG M_PROMPT pn
 put g_plen 0 pn
+end
 end
 end
 end
@@ -1760,12 +1789,36 @@ stop_wrk
 ret 0
 end
 sanitize
-hp = handle_prompt
+hp = run_batch
 if ne hp 0
 ret hp
 end
 end
 stop_wrk
+ret 0
+end
+
+fn run_batch to int
+cnt = get g_cn 0
+base = get g_cz 0
+fix = get g_fixed 0
+bi = ulong 0
+while lt bi cnt bound 16
+if eq fix 1
+put g_cz 0 and add base bi 2147483647
+end
+hp = handle_prompt
+if ne hp 0
+if eq fix 1
+put g_cz 0 base
+end
+ret hp
+end
+bi = add bi 1
+end
+if eq fix 1
+put g_cz 0 base
+end
 ret 0
 end
 
@@ -1781,21 +1834,32 @@ if ne md EEXIST
 ret 1
 end
 end
-nid = next_id
-if ne nid 0
-ret 1
-end
-pr = prep_run
-if ne pr 0
-ret 1
-end
-t0 = monons
 sw = start_worker
 if ne sw 0
 ret 1
 end
+cnt = get g_cn 0
+base = get g_cz 0
+fix = get g_fixed 0
+bi = ulong 0
+while lt bi cnt bound 16
+if eq fix 1
+put g_cz 0 and add base bi 2147483647
+end
+nid = next_id
+if ne nid 0
+stop_wrk
+ret 1
+end
+pr = prep_run
+if ne pr 0
+stop_wrk
+ret 1
+end
+t0 = monons
 x = exchange
 if ne x 0
+stop_wrk
 ret 1
 end
 if eq rsp_is_ok 0
@@ -1809,13 +1873,20 @@ stop_wrk
 ret 1
 end
 dms = elapsed_ms t0
-stop_wrk
 ar = append_irow
 if lt ar 0
+stop_wrk
 ret 1
 end
 po = print_ok dms
+if ne po 0
+stop_wrk
 ret po
+end
+bi = add bi 1
+end
+stop_wrk
+ret 0
 end
 
 note Model presets: --model <name> loads models/<name>.tsv when that file exists, and
@@ -2329,7 +2400,7 @@ text t_c_steps ":steps"
 text t_c_cfg ":cfg"
 text t_c_seed ":seed"
 text t_c_model ":model"
-text t_help1 "  :size WxH        change size (64..2048, multiples of 64)\n  :steps N         change steps (1..100)\n  :cfg F           change cfg (0.0..30.0)\n  :seed N|random   lock a seed or use a new random seed per image\n  :model NAME      switch model or preset (keeps the current one if invalid)\n"
+text t_help1 "  :size WxH        change size (64..2048, multiples of 64)\n  :steps N         change steps (1..100)\n  :cfg F           change cfg (0.0..30.0)\n  :seed N|random   lock a seed or use a new random seed per image\n  :n N             images per prompt (1..16; sequential seeds if locked)\n  :model NAME      switch model or preset (keeps the current one if invalid)\n"
 text t_help2 "  :replay ID       re-run a recipe from recipes.tsv with its exact settings\n  :history         show the last 10 runs from recipes.tsv\n  :open            open the last image in the desktop image viewer\n  :help            show this list\n  :quit  :q        unload the model and exit (also quit, exit, Ctrl+D)\n"
 text t_unknown "unknown command (try :help)\n"
 text t_usage2 "usage: "
@@ -2420,6 +2491,11 @@ if eq get g_fixed 0 1
 o_num get g_cz 0
 else
 buf_text 2 t_random
+end
+if gt get g_cn 0 1
+buf_text 2 t_dotsep
+buf_text 2 t_sbn
+o_num get g_cn 0
 end
 buf_text 2 t_reset
 buf_text 2 t_nl
@@ -2977,7 +3053,7 @@ j = add j 1
 k = add k 1
 end
 put g_plen 0 j
-hp = handle_prompt
+hp = run_batch
 put g_refn 0 0
 ret hp
 end
@@ -3216,6 +3292,20 @@ put g_fixed 0 1
 else
 ign = write 2 t_e_seed 0 len t_e_seed
 end
+ret 0
+end
+if eq cmd_eq t_c_n 1
+arg2_to_val
+ok = parse_num 1 0 get g_valn 0
+if eq ok 1
+if ge get g_num 0 1
+if le get g_num 0 16
+put g_cn 0 get g_num 0
+ret 0
+end
+end
+end
+ign = write 2 t_en 0 len t_en
 ret 0
 end
 if eq cmd_eq t_c_edit 1
