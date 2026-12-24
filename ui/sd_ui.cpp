@@ -10,6 +10,8 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <cctype>
+#include <ctime>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -33,6 +35,7 @@ struct Recipe {
   int w = 512, h = 512, steps = 4;
   float cfg = 1.0f;
   long long seed = 0, ms = 0;
+  std::string ts;
 };
 struct TexEntry { SDL_Texture* tex = nullptr; int w = 0, h = 0; uint64_t tick = 0; };
 
@@ -163,7 +166,7 @@ static std::vector<Recipe> load_recipes() {
   std::vector<Recipe> out;
   std::ifstream f("recipes.tsv");
   for (std::string line; std::getline(f, line);) {
-    if (line.empty()) continue;
+    if (line.empty() || !std::isdigit(static_cast<unsigned char>(line[0]))) continue;
     std::vector<std::string> c;
     for (size_t s = 0;;) {
       auto t = line.find('\t', s);
@@ -182,10 +185,30 @@ static std::vector<Recipe> load_recipes() {
       if (c.size() > 11) r.sampler = c[11];
       if (c.size() > 12) r.neg = c[12];
       if (c.size() > 13) r.lora = c[13];
+      if (c.size() > 14) r.ts = c[14];
     }
     out.push_back(std::move(r));
   }
   return out;
+}
+
+static std::string file_time(const std::string& path) {
+  struct stat st{};
+  struct tm tm{};
+  char b[20] = "";
+  if (stat(path.c_str(), &st) == 0 && localtime_r(&st.st_mtime, &tm)) std::strftime(b, sizeof(b), "%Y-%m-%d %H:%M:%S", &tm);
+  return b;
+}
+
+static std::string recipe_time(const Recipe& r) {
+  struct tm tm{};
+  if (r.ts.size() == 20 && strptime(r.ts.c_str(), "%Y-%m-%dT%H:%M:%SZ", &tm)) {
+    time_t t = timegm(&tm);
+    struct tm lt{};
+    char b[20];
+    if (localtime_r(&t, &lt) && std::strftime(b, sizeof(b), "%Y-%m-%d %H:%M:%S", &lt)) return b;
+  }
+  return file_time(r.path);
 }
 
 static void apply_theme() {
@@ -289,7 +312,7 @@ int main() {
   float cfg = presets.empty() ? 1.0f : presets[model_idx].cfg, zoom = 1.0f;
   bool ready = false, busy = false, full_canvas = false, running = true;
   char prompt[4096] = "", neg[1024] = "", lora[512] = "", seed_buf[32] = "";
-  std::string ref_path, status_msg = "Loading model...", last_err;
+  std::string ref_path, status_msg = "Loading model...", last_err, time_path, time_str;
   int pending_jobs = 0;
 
   PipeWorker worker;
@@ -381,6 +404,7 @@ int main() {
       ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus);
 
     const Recipe* cur = (selected >= 0 && selected < static_cast<int>(recipes.size())) ? &recipes[selected] : nullptr;
+    if (cur && cur->path != time_path) { time_path = cur->path; time_str = recipe_time(*cur); }
     if (!full_canvas) {
       sidebar_w = std::clamp(sidebar_w, 260.0f, std::max(260.0f, io.DisplaySize.x * 0.55f));
       ImGui::BeginChild("##sidebar", ImVec2(sidebar_w, 0), ImGuiChildFlags_Borders);
@@ -401,7 +425,7 @@ int main() {
 
       ImGui::Spacing();
       ImGui::TextDisabled("PROMPT  (Ctrl+Enter)");
-      ImGui::InputTextMultiline("##prompt", prompt, sizeof(prompt), ImVec2(-1, 120));
+      ImGui::InputTextMultiline("##prompt", prompt, sizeof(prompt), ImVec2(-1, 120), ImGuiInputTextFlags_WordWrap);
       if (ImGui::IsItemFocused() && io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Enter)) trigger_generate();
 
       ImGui::Spacing();
@@ -499,6 +523,7 @@ int main() {
         ImGui::PopStyleColor(2);
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Click to lock seed");
         ImGui::SameLine(0, 0); ImGui::Text(" ·  %.2fs", cur->ms / 1000.0);
+        if (!time_str.empty()) { ImGui::SameLine(0, 0); ImGui::Text("  ·  %s", time_str.c_str()); }
         const ImGuiStyle& st = ImGui::GetStyle();
         float rx = ImGui::GetWindowContentRegionMax().x - (ImGui::CalcTextSize("Load Recipe").x +
                    ImGui::CalcTextSize("Use as Ref").x + st.FramePadding.x * 4.0f + st.ItemSpacing.x);
@@ -511,8 +536,16 @@ int main() {
       }
     }
 
+    const ImGuiStyle& sty = ImGui::GetStyle();
+    float foot_h = 0.0f;
+    if (!full_canvas && cur) {
+      float copy_w = ImGui::CalcTextSize("Copy").x + sty.FramePadding.x * 2.0f + sty.ItemSpacing.x;
+      float text_h = ImGui::CalcTextSize(cur->prompt.c_str(), nullptr, false, ImGui::GetContentRegionAvail().x - copy_w - sty.WindowPadding.x * 2.0f).y;
+      foot_h = std::clamp(text_h, ImGui::GetTextLineHeight(), ImGui::GetTextLineHeight() * 3.0f) + sty.WindowPadding.y * 2.0f;
+    }
+
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.055f, 0.055f, 0.063f, 1.0f));
-    ImGui::BeginChild("##canvas", ImVec2(0, full_canvas ? 0.0f : -106.0f), ImGuiChildFlags_Borders,
+    ImGui::BeginChild("##canvas", ImVec2(0, full_canvas ? 0.0f : -106.0f - (foot_h > 0.0f ? foot_h + sty.ItemSpacing.y : 0.0f)), ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_HorizontalScrollbar);
     if (ImGui::IsWindowHovered()) {
       if (io.MouseWheel != 0.0f) zoom = std::clamp(zoom * (io.MouseWheel > 0 ? 1.12f : 0.89f), 0.5f, 4.0f);
@@ -530,6 +563,19 @@ int main() {
     }
     ImGui::EndChild();
     ImGui::PopStyleColor();
+
+    if (foot_h > 0.0f) {
+      ImGui::BeginChild("##curprompt", ImVec2(0, foot_h), ImGuiChildFlags_Borders);
+      float copy_w = ImGui::CalcTextSize("Copy").x + sty.FramePadding.x * 2.0f, x0 = ImGui::GetCursorPosX(), y0 = ImGui::GetCursorPosY();
+      float avail_w = ImGui::GetContentRegionAvail().x;
+      ImGui::PushTextWrapPos(x0 + avail_w - copy_w - sty.ItemSpacing.x);
+      ImGui::TextUnformatted(cur->prompt.c_str());
+      ImGui::PopTextWrapPos();
+      ImGui::SameLine();
+      ImGui::SetCursorPos(ImVec2(x0 + avail_w - copy_w, y0));
+      if (ImGui::SmallButton("Copy")) ImGui::SetClipboardText(cur->prompt.c_str());
+      ImGui::EndChild();
+    }
 
     if (!full_canvas) {
       ImGui::BeginChild("##strip", ImVec2(0, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);

@@ -4,7 +4,7 @@
 
 # sigmapulsar
 
-**sigmapulsar** is a minimal, self-contained local image studio for Linux (terminal CLI + optional SDL3/Dear ImGui desktop UI). The core is a Pure-Omega static x86-64 Linux ELF CLI (`3,914` lines, `102,743` bytes, zero Python, zero libc, zero `.sh` scripts, zero dotfiles) that wraps a static Vulkan warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) worker over stdin/stdout pipes. It generates and edits images, with inline previews in Konsole, Kitty, Ghostty, or WezTerm, or in `./sigmapulsar-ui`. 100% offline, local, and SRCL-1.3 licensed — zero API calls, zero telemetry, zero network sockets.
+**sigmapulsar** is a minimal, self-contained local image studio for Linux (terminal CLI + optional SDL3/Dear ImGui desktop UI). The core is a Pure-Omega static x86-64 Linux ELF CLI (`3,975` lines, `107,302` bytes, zero Python, zero libc, zero `.sh` scripts, zero dotfiles) that wraps a static Vulkan warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) worker over stdin/stdout pipes. It generates and edits images, with inline previews in Konsole, Kitty, Ghostty, or WezTerm, or in `./sigmapulsar-ui`. 100% offline, local, and SRCL-1.3 licensed — zero API calls, zero telemetry, zero network sockets.
 
 Pinned stack:
 
@@ -57,7 +57,7 @@ Measured on a 24 GB Vulkan GPU with `stable-diffusion.cpp` commit `d47b15f`. "Wa
 | FLUX.3 Image Klein Q8_0 | one-shot `--ref` | 1024×576 | 16 | `8.66 s` |
 | FLUX.3 Image Klein Q8_0 | `:edit`, cold | 1024×576 | 16 | `32.90 s` (incl. `13.14 s` VAE upload) |
 
-Footprint: `src/main.om` (`2,973` lines) compiles to an `83,995`-byte static x86-64 ELF; `worker/sd_worker.cpp` is `266` lines.
+Footprint: `src/main.om` (`3,975` lines) compiles to a `107,302`-byte static x86-64 ELF; `worker/sd_worker.cpp` is `284` lines.
 
 ## Models and presets
 
@@ -143,45 +143,39 @@ Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each succes
 
 ## Build
 
-```bash
-git clone https://github.com/sigmapulsar/sigmapulsar.git && cd sigmapulsar
-```
+Neither worker is needed to **build** `./sigmapulsar` or `./sigmapulsar-ui`. You only need **one** worker in `bin/` at runtime (`bin/sd-worker` for GPU, `bin/omega-sd-worker` for CPU, or both with `--worker <path>`). Keep upstream clones and CMake build directories outside `sigmapulsar/` if you want the studio folder clean.
+
+### 1. Core CLI (`./sigmapulsar`)
 
 Compile with Pure Omega `v1.7.1` (`omc-x86_64` from [`drakestapleton/omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/releases/tag/v1.7.1)):
 
-```
-SHA-256 c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b  omc-x86_64
-```
-
 ```bash
+git clone https://github.com/sigmapulsar/sigmapulsar.git && cd sigmapulsar
 curl -fsSLO https://github.com/drakestapleton/omega-mv/releases/download/v1.7.1/omc-x86_64
 echo "c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b  omc-x86_64" | sha256sum -c
 chmod +x omc-x86_64
 ./omc-x86_64 < src/main.om > sigmapulsar && chmod +x sigmapulsar
 ```
 
-On Arch Linux, build [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) at commit `d47b15f` with Vulkan, then the worker:
+### 2. Runtime worker (pick GPU, CPU, or both)
+
+**Option A — GPU worker (`bin/sd-worker`, recommended):** Vulkan `stable-diffusion.cpp` (`d47b15f`), statically linked. Supports FLUX.3 Klein, SDXL Turbo, `--ref`/`:edit`, `--neg`, and `--lora`.
 
 ```bash
 sudo pacman -S --needed cmake gcc vulkan-headers vulkan-icd-loader shaderc
-git clone --recursive https://github.com/leejet/stable-diffusion.cpp.git
-git -C stable-diffusion.cpp checkout d47b15f && git -C stable-diffusion.cpp submodule update --init --recursive
-cmake -S stable-diffusion.cpp -B stable-diffusion.cpp/build -DSD_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build stable-diffusion.cpp/build -j
-cmake -S worker -B worker/build -DSD_CPP_ROOT="$PWD/stable-diffusion.cpp" -DSD_CPP_BUILD="$PWD/stable-diffusion.cpp/build" -DCMAKE_BUILD_TYPE=Release
-cmake --build worker/build -j
-mkdir -p bin
-cp worker/build/sd-worker bin/sd-worker
+git clone --recursive https://github.com/leejet/stable-diffusion.cpp.git ../stable-diffusion.cpp
+git -C ../stable-diffusion.cpp checkout d47b15f && git -C ../stable-diffusion.cpp submodule update --init --recursive
+cmake -S ../stable-diffusion.cpp -B ../sd-cpp-build -DSD_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build ../sd-cpp-build -j
+cmake -S worker -B ../sd-worker-build -DSD_CPP_ROOT="$PWD/../stable-diffusion.cpp" -DSD_CPP_BUILD="$PWD/../sd-cpp-build" -DCMAKE_BUILD_TYPE=Release
+cmake --build ../sd-worker-build -j
+mkdir -p bin && cp ../sd-worker-build/sd-worker bin/sd-worker
 ```
 
-`sd-worker` links `stable-diffusion.cpp` and ggml statically.
-
-#### Optional zero-C++ CPU worker (`bin/omega-sd-worker`)
-
-If you want a CPU-only SDXL Turbo worker with no C++ toolchain or Vulkan driver, you can optionally build the Pure-Omega `omega-sd-worker` from [`drakestapleton/omega-mv` (`apps/omega-diffusion`)](https://github.com/drakestapleton/omega-mv/tree/main/apps/omega-diffusion) (requires Omega `v1.7.1+` and `omega-mv` `main`, licensed under `LicenseRef-SRCL-1.3`) and place it at `bin/omega-sd-worker` (or pass `--worker <path>`):
+**Option B — CPU-only worker (`bin/omega-sd-worker`, zero C++/Vulkan):** Pure-Omega SDXL Turbo text-to-image worker from [`drakestapleton/omega-mv` `main` (`apps/omega-diffusion`)](https://github.com/drakestapleton/omega-mv/tree/main/apps/omega-diffusion). Auto-selected when `bin/sd-worker` is absent, or forced via `--worker ./bin/omega-sd-worker`. Requires `models/clip_bpe.bin` (`195,832` B packed OpenAI CLIP BPE merge table) next to the SDXL Turbo checkpoint.
 
 ```bash
-# Inside a checkout of drakestapleton/omega-mv (x86-64 Linux; use a64 / a64linux / seed/out/omc for ARM64):
+# Inside a checkout of drakestapleton/omega-mv (main, x86-64 Linux):
 { printf 'target x86linux\nom2\n'; grep -hv '^om2$' \
   apps/omega-diffusion/src/hot_bufs.om apps/omega-diffusion/src/png.om \
   apps/omega-diffusion/src/safetensors.om apps/omega-diffusion/src/vae_math.om \
@@ -190,21 +184,19 @@ If you want a CPU-only SDXL Turbo worker with no C++ toolchain or Vulkan driver,
   apps/omega-diffusion/src/unet_simd_x86.om apps/omega-diffusion/src/vae.om \
   apps/omega-diffusion/src/vae_simd_x86.om apps/omega-diffusion/src/sampler.om \
   apps/omega-diffusion/src/worker.om; } > omega-sd-worker.om
-./seed/out/omc-x86_64 < omega-sd-worker.om > bin/omega-sd-worker && chmod +x bin/omega-sd-worker
+omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sigmapulsar/bin/omega-sd-worker
 ```
 
-When `./bin/sd-worker` is present, sigmapulsar continues to use the Vulkan `stable-diffusion.cpp` worker by default unless `--worker` is specified. When only `./bin/omega-sd-worker` is present, sigmapulsar picks it up automatically. Note that `omega-sd-worker` supports SDXL Turbo 1.0 fp16 text-to-image on CPU (not FLUX.3 Klein or `--ref`/`:edit`).
+### 3. Optional Desktop UI (`./sigmapulsar-ui`)
 
-### Native GUI (`./sigmapulsar-ui`)
-
-Optional minimal SDL3 + Dear ImGui studio frontend talking to `./sigmapulsar --pipe` over stdin/stdout (zero browser, zero HTTP, zero `imgui.ini`, shaders cached in `./cache`):
+Minimal SDL3 + Dear ImGui frontend talking to `./sigmapulsar --pipe` (zero browser, zero HTTP, zero `imgui.ini`, shaders cached in `./cache`):
 
 ```bash
 sudo pacman -S --needed sdl3
-git clone --depth 1 --branch v1.92.9b https://github.com/ocornut/imgui.git
-cmake -S ui -B ui/build -DCMAKE_BUILD_TYPE=Release -DIMGUI_ROOT="$PWD/imgui" -DSD_CPP_ROOT="$PWD/stable-diffusion.cpp"
-cmake --build ui/build -j
-cp ui/build/sigmapulsar-ui ./sigmapulsar-ui
+git clone --depth 1 --branch v1.92.9b https://github.com/ocornut/imgui.git ../imgui
+cmake -S ui -B ../sigmapulsar-ui-build -DCMAKE_BUILD_TYPE=Release -DIMGUI_ROOT="$PWD/../imgui" -DSD_CPP_ROOT="$PWD/../stable-diffusion.cpp"
+cmake --build ../sigmapulsar-ui-build -j
+cp ../sigmapulsar-ui-build/sigmapulsar-ui ./sigmapulsar-ui
 ./sigmapulsar-ui
 ```
 
@@ -233,10 +225,10 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<promp
 out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	<prompt>	<lora>
 ```
 
-`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 14-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty):
+`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 15-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty):
 
 ```
-<NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>	<neg>	<lora>
+<NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>	<neg>	<lora>	<ts>
 ```
 
 ## Honest scope: what is not done yet

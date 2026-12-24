@@ -124,6 +124,7 @@ text t_outpre "out/"
 text t_png ".png"
 text t_tab "\t"
 text t_nl "\n"
+text t_ts_hdr "id\tmodel\twidth\theight\tsteps\tcfg\tseed\tpath\tduration_ms\tprompt\tref_path\tsampler\tneg\tlora\tts\n"
 text t_modelname "sd_xl_turbo_1.0_fp16.safetensors"
 text t_prompt "> "
 text t_ready "READY"
@@ -1422,6 +1423,47 @@ end
 end
 put g_lresn 0 k
 end
+note UTC wall-clock time as YYYY-MM-DDTHH:MM:SSZ (civil-from-days), appended as the 15th recipes column.
+fn buf_utc to void
+secs = div ulong realns 1000000000
+z = add div secs 86400 719468
+era = div z 146097
+doe = sub z mul era 146097
+yoe = div sub add sub doe div doe 1460 div doe 36524 div doe 146096 365
+y = add yoe mul era 400
+doy = sub doe sub add mul 365 yoe div yoe 4 div yoe 100
+mp = div add mul 5 doy 2 153
+d = add sub doy div add mul 153 mp 2 5 1
+mo = add mp 3
+if ge mp 10
+mo = sub mp 9
+end
+if le mo 2
+y = add y 1
+end
+sod = rem secs 86400
+buf_putc 0 uchar add 48 div y 1000
+buf_putc 0 uchar add 48 rem div y 100 10
+buf_putc 0 uchar add 48 rem div y 10 10
+buf_putc 0 uchar add 48 rem y 10
+buf_putc 0 45
+buf_putc 0 uchar add 48 div mo 10
+buf_putc 0 uchar add 48 rem mo 10
+buf_putc 0 45
+buf_putc 0 uchar add 48 div d 10
+buf_putc 0 uchar add 48 rem d 10
+buf_putc 0 84
+buf_putc 0 uchar add 48 div div sod 3600 10
+buf_putc 0 uchar add 48 rem div sod 3600 10
+buf_putc 0 58
+buf_putc 0 uchar add 48 div div rem sod 3600 60 10
+buf_putc 0 uchar add 48 rem div rem sod 3600 60 10
+buf_putc 0 58
+buf_putc 0 uchar add 48 div rem sod 60 10
+buf_putc 0 uchar add 48 rem rem sod 60 10
+buf_putc 0 90
+end
+
 fn build_irow to void
 buf_setlen 0 0
 buf_add 0 M_ID 4
@@ -1460,17 +1502,31 @@ while lt ni get g_loran 0 bound 4096
 buf_putc 0 get g_lora ni
 ni = add ni 1
 end
+buf_text 0 t_tab
+buf_utc
 buf_text 0 t_nl
 end
 
 fn append_irow to long
 build_irow
+hdr_needed = ulong 1
+fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
+if ge fdl 0
+hdr_needed = 0
+if le fseek int fdl long 0 int 2 0
+hdr_needed = ulong 1
+end
+ign = fclose int fdl
+end
 flags = or O_WRONLY or O_CREAT O_APPEND
 fdl = fopen t_recipes 0 len t_recipes flags MODE_0644
 if lt fdl 0
 ret fdl
 end
 fd = int fdl
+if eq hdr_needed 1
+ign = write fd t_ts_hdr 0 len t_ts_hdr
+end
 w = write_g fd 0 get g_rown 0
 if ne w long get g_rown 0
 ign = fclose fd
@@ -3239,6 +3295,11 @@ end
 
 fn print_hist_line ls ulong lend ulong to void
 buf_setlen 2 0
+if lt ls lend
+if or lt get g_hist ls 48 gt get g_hist ls 57
+ret
+end
+end
 h_add_field ls lend 0
 buf_text 2 t_ind
 h_add_field ls lend 1
