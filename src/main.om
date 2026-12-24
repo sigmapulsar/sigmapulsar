@@ -92,6 +92,7 @@ text t_c_n ":n"
 text t_sbn "n "
 text t_urandom "/dev/urandom"
 text t_recipes "recipes.tsv"
+text t_ehist "sigmapulsar: could not read recipes.tsv\n"
 text t_out "out"
 text t_sdwrk "./bin/sd-worker"
 text t_model "models/sd_xl_turbo_1.0_fp16.safetensors"
@@ -1021,28 +1022,74 @@ if eq fdl ENOENT
 ret 0
 end
 if lt fdl 0
+ign = write 2 t_ehist 0 len t_ehist
 ret fdl
 end
 fd = int fdl
-while true bound 1000000
-n = read fd g_m add M_RDBUF 0 65536
-if lt n 0
+fsize = fseek fd long 0 int 2
+if le fsize 0
 ign = fclose fd
-ret n
+if lt fsize 0
+ign = write 2 t_ehist 0 len t_ehist
+ret fsize
 end
-if eq n 0
+ret 0
+end
+start = long 0
+if gt fsize 8192
+start = sub fsize 8192
+end
+sk = fseek fd start int 0
+if lt sk 0
+ign = fclose fd
+ign = write 2 t_ehist 0 len t_ehist
+ret sk
+end
+tot = ulong 0
+while lt tot 8192 bound 64
+k = read fd g_m add M_RDBUF tot sub 8192 tot
+if eq k -4
+continue
+end
+if le k 0
 break
 end
-i = ulong 0
-nn = ulong n
-while lt i nn bound 65536
-if eq get g_m add M_RDBUF i 10
-put g_nlines 0 add get g_nlines 0 1
-end
-i = add i 1
-end
+tot = add tot ulong k
 end
 ign = fclose fd
+while gt tot 0 bound 8192
+if eq get g_m add M_RDBUF sub tot 1 10
+tot = sub tot 1
+else
+break
+end
+end
+if eq tot 0
+ret 0
+end
+ls = tot
+while gt ls 0 bound 8192
+if eq get g_m add M_RDBUF sub ls 1 10
+break
+end
+ls = sub ls 1
+end
+v = ulong 0
+while lt ls tot bound 16
+b = get g_m add M_RDBUF ls
+if eq b 9
+break
+end
+if lt b 48
+break
+end
+if gt b 57
+break
+end
+v = add mul v 10 ulong sub b 48
+ls = add ls 1
+end
+put g_nlines 0 v
 ret 0
 end
 
@@ -2406,7 +2453,6 @@ text t_unknown "unknown command (try :help)\n"
 text t_usage2 "usage: "
 text t_noimg "no image generated yet\n"
 text t_nohist "no history yet\n"
-text t_ehist "sigmapulsar: could not read recipes.tsv\n"
 text t_switched "model: "
 text t_eopen "sigmapulsar: failed to start /usr/bin/xdg-open\n"
 text t_xdg "/usr/bin/xdg-open"
@@ -3123,51 +3169,66 @@ put g_m add M_VAL idn get g_m add M_ARG2 i
 idn = add idn 1
 i = add i 1
 end
-hr = hist_read
-if ne hr 0
+fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
+if eq fdl ENOENT
+ign = write 2 t_repnf 0 len t_repnf
+ret 0
+end
+if lt fdl 0
 ign = write 2 t_ehist 0 len t_ehist
 ret 0
 end
-tot = get g_histn 0
-p = get g_hist_min 0
+fd = int fdl
 fls = ulong 0
 flen = ulong 0
 found = int 0
-while lt p tot bound 131072
-lend = p
-while lt lend tot bound 131072
-if eq get g_hist lend 10
+ln = ulong 0
+while true bound 1000000
+k = read fd g_m add M_RDBUF 0 65536
+if eq k -4
+continue
+end
+if le k 0
 break
 end
-lend = add lend 1
-end
-if gt lend p
-cn = ulong 0
-while lt add p cn lend bound 64
-if eq get g_hist add p cn 9
-break
-end
-cn = add cn 1
-end
-if eq cn idn
+ci = ulong 0
+kn = ulong k
+while lt ci kn bound 65536
+b = get g_m add M_RDBUF ci
+if eq b 10
+if gt ln idn
+if eq get g_hist add 16384 idn 9
 ok = int 1
-k = ulong 0
-while lt k idn bound 64
-if ne get g_hist add p k get g_m add M_VAL k
+j = ulong 0
+while lt j idn bound 64
+if ne get g_hist add 16384 j get g_m add M_VAL j
 ok = 0
 break
 end
-k = add k 1
+j = add j 1
 end
 if eq ok 1
-fls = p
-flen = lend
+j = ulong 0
+while lt j ln bound 16384
+put g_hist j get g_hist add 16384 j
+j = add j 1
+end
+flen = ln
 found = 1
 end
 end
 end
-p = add lend 1
+ln = 0
+else
+if lt ln 16384
+put g_hist add 16384 ln b
+ln = add ln 1
 end
+end
+ci = add ci 1
+end
+end
+ign = fclose fd
 if eq found 0
 ign = write 2 t_repnf 0 len t_repnf
 ret 0
