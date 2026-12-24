@@ -1,0 +1,2973 @@
+target x86linux
+om2
+global g_m uchar 652448
+const M_MODEL ulong 0
+const M_MBASE ulong 8200
+const M_SLOTS ulong 16400
+const M_SAMP ulong 90200
+const M_CFGB ulong 90232
+const M_PPATH ulong 90264
+const M_BK_MODEL ulong 98474
+const M_BK_MBASE ulong 106674
+const M_BK_SLOTS ulong 114874
+const M_BK_SAMP ulong 188674
+const M_BK_CFG ulong 188706
+const M_BK_PPATH ulong 188738
+const M_PRE ulong 196948
+const M_CFGSAVE ulong 262484
+const M_PROMPT ulong 262516
+const M_PKT ulong 270708
+const M_RDBUF ulong 336244
+const M_ROW ulong 401780
+const M_OPATH ulong 418164
+const M_ID ulong 418180
+const M_LINE ulong 418184
+const M_RSP ulong 426376
+const M_REQ ulong 426888
+const M_DURTXT ulong 443272
+const M_ARG ulong 443296
+const M_VAL ulong 451488
+const M_TWT ulong 459680
+const M_THT ulong 459692
+const M_TST ulong 459704
+const M_TZT ulong 459716
+const M_RND ulong 459728
+const M_CMD ulong 459732
+const M_ARG2 ulong 459796
+const M_LAST ulong 467988
+const M_OBUF ulong 468000
+const M_ENVF ulong 484384
+const M_PWD ulong 549920
+const M_ABSPATH ulong 554016
+const M_OENV ulong 558216
+const M_REF ulong 566408
+const M_EDIT ulong 574600
+const M_ENV ulong 582792
+const M_ENVONE ulong 586888
+const M_DIG ulong 652424
+note sigmapulsar: Pure-Omega CLI; one-shot and interactive modes both run bin/sd-worker.
+
+const O_RDONLY int 0
+const O_WRONLY int 1
+const O_CREAT int 64
+const O_APPEND int 1024
+const MODE_0644 int 420
+const MODE_0755 int 493
+const EEXIST long -17
+const ENOENT long -2
+const PROMPT_CAP ulong 8192
+const WNOHANG int 1
+const SIGKILL int 9
+const NS_50MS long 50000000
+const NS_1MS long 1000000
+
+text t_usage "Usage: ./sigmapulsar [--model <name-or-path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--ref <image>] [\"<prompt>\"]\n"
+text t_eopt "sigmapulsar: unknown option\n"
+text t_emiss "sigmapulsar: missing value for option\n"
+text t_esize "sigmapulsar: invalid --size (WxH, W and H 64..2048, multiples of 64)\n"
+text t_esteps "sigmapulsar: invalid --steps (1..100)\n"
+text t_eseed "sigmapulsar: invalid --seed (non-negative integer, at most 2147483647)\n"
+text t_emodel "sigmapulsar: invalid --model (empty name)\n"
+text t_enomodel "sigmapulsar: model file not found or not readable: "
+text t_ecfg "sigmapulsar: invalid --cfg (number 0.0..30.0, for example 1, 1.0, 7.5)\n"
+text t_fmodel "--model"
+text t_fcfg "--cfg"
+text t_fref "--ref"
+text t_hint "type a prompt, or :size :steps :cfg :seed :model :edit :history :open :help :q\n"
+text t_c_edit ":edit"
+text t_edituse "usage: :edit <path|last> <instruction>\n"
+text t_editbad "sigmapulsar: reference image not found or not readable: "
+text t_help0 "  :edit <path|last> <instruction>   edit an image with the current model (FLUX.3 Klein); last = last image made in this session\n"
+text t_erefin "sigmapulsar: --ref works in one-shot mode only (in interactive mode use :edit <path|last> <instruction>)\n"
+text t_eref "sigmapulsar: reference image not found or not readable: "
+text t_mdir "models/"
+text t_eextra "sigmapulsar: too many arguments\n"
+text t_erand "sigmapulsar: failed to read a random seed\n"
+text t_fsize "--size"
+text t_fsteps "--steps"
+text t_fseed "--seed"
+text t_urandom "/dev/urandom"
+text t_recipes "recipes.tsv"
+text t_out "out"
+text t_sdwrk "./bin/sd-worker"
+text t_model "models/sd_xl_turbo_1.0_fp16.safetensors"
+text t_steps "4"
+text t_cfg "1.0"
+text t_outpre "out/"
+text t_png ".png"
+text t_tab "\t"
+text t_nl "\n"
+text t_modelname "sd_xl_turbo_1.0_fp16.safetensors"
+text t_prompt "> "
+text t_ready "READY"
+text t_ok "OK"
+text t_last "last"
+text t_err "ERR"
+text t_quit "quit"
+text t_exitw "exit"
+text t_sp " ("
+text t_ssec "s)\n"
+text t_dot "."
+text t_ework "sigmapulsar: failed to start ./bin/sd-worker\n"
+text t_eready "sigmapulsar: sd-worker exited before READY\n"
+text t_edead "sigmapulsar: sd-worker died\n"
+text t_eproto "sigmapulsar: unexpected worker response\n"
+text t_tsv ".tsv"
+text t_k_model "model_path"
+text t_k_diffusion "diffusion_model_path"
+text t_k_llm "llm_path"
+text t_k_llm_vision "llm_vision_path"
+text t_k_clip_l "clip_l_path"
+text t_k_clip_g "clip_g_path"
+text t_k_t5xxl "t5xxl_path"
+text t_k_vae "vae_path"
+text t_k_taesd "taesd_path"
+text t_p_model "model"
+text t_p_diffusion "diffusion"
+text t_p_llm "llm"
+text t_p_llm_vision "llm_vision"
+text t_p_clip_l "clip_l"
+text t_p_clip_g "clip_g"
+text t_p_t5xxl "t5xxl"
+text t_p_vae "vae"
+text t_p_taesd "taesd"
+text t_p_steps "steps"
+text t_p_cfg "cfg"
+text t_p_sampler "sampler"
+text t_sampler "euler_a"
+text t_epread "sigmapulsar: cannot read preset: "
+text t_epbad "sigmapulsar: invalid preset line "
+text t_epkey "sigmapulsar: unknown or duplicate preset key on line "
+text t_epsteps "sigmapulsar: invalid preset steps (1..100) on line "
+text t_epcfg "sigmapulsar: invalid preset cfg (0.0..30.0) on line "
+text t_epsamp "sigmapulsar: invalid preset sampler on line "
+text t_epnone "sigmapulsar: preset names no model weights: "
+text t_epfile "sigmapulsar: preset weight file not found or not readable: "
+text t_ein " in "
+
+global g_stepsset ulong 1
+global g_cfgset ulong 1
+global g_slash ulong 1
+global g_ispre ulong 1
+global g_ppathn ulong 1
+global g_pren ulong 1
+global g_ks ulong 1
+global g_ke ulong 1
+global g_vs ulong 1
+global g_ve ulong 1
+global g_lno ulong 1
+global g_slotn ulong 9
+global g_slotset ulong 9
+global g_sampn ulong 1
+
+global g_plen ulong 1
+global g_cur ulong 1
+global g_argc ulong 1
+global g_rown ulong 1
+global g_st uchar 4
+global g_nlines ulong 1
+global g_pin uchar 8
+global g_pout uchar 8
+global g_wfd int 1
+global g_rfd int 1
+global g_wpid long 1
+global g_llen ulong 1
+global g_rlen ulong 1
+global g_reqn ulong 1
+global g_dms ulong 1
+global g_durn ulong 1
+global g_eof ulong 1
+global g_argn ulong 1
+global g_valn ulong 1
+global g_cw ulong 1
+global g_ch ulong 1
+global g_cs ulong 1
+global g_cz ulong 1
+global g_fixed ulong 1
+global g_npos ulong 1
+global g_twn ulong 1
+global g_thn ulong 1
+global g_tsn ulong 1
+global g_tzn ulong 1
+global g_num ulong 1
+global g_modeln ulong 1
+global g_mbasen ulong 1
+global g_cfgn ulong 1
+
+global g_cmdn ulong 1
+global g_arg2n ulong 1
+global g_haveimg ulong 1
+global g_obn ulong 1
+global g_envfn ulong 1
+global g_pwdn ulong 1
+global g_absn ulong 1
+global g_hist uchar 4194304
+global g_histn ulong 1
+global g_bk_modeln ulong 1
+global g_bk_mbasen ulong 1
+global g_bk_slotn ulong 9
+global g_bk_slotset ulong 9
+global g_bk_sampn ulong 1
+global g_bk_ppathn ulong 1
+global g_bk_ispre ulong 1
+global g_bk_slash ulong 1
+global g_bk_cfgn ulong 1
+global g_bk_cs ulong 1
+global g_bk_stepsset ulong 1
+global g_bk_cfgset ulong 1
+global g_oenvpos ulong 1
+global g_oenvnum ulong 1
+global g_openst uchar 4
+
+note Image editing: g_ref holds the reference image path sent to sd-worker for the
+note next request (empty for text-to-image). g_edit is the :edit path token.
+global g_refn ulong 1
+global g_editn ulong 1
+
+note Byte arena. Every uchar buffer is a fixed region of g_m, so one copy routine moves bytes
+note between any two buffers. Regions keep their original capacities; appends that would run past
+note a trapping buffer trap 3 exactly as the old fixed arrays did, and the stdout buffer (2) drops
+note bytes past 16384 as o_putc always did.
+note Append buffers: 0 = recipes row, 1 = worker request, 2 = stdout buffer, 3..6 = decimal texts
+note of width, height, steps, seed, 7 = duration text.
+
+fn copy_bytes src ulong dst ulong n ulong to void
+i = ulong 0
+while lt i n bound 100000000
+put g_m add dst i get g_m add src i
+i = add i 1
+end
+end
+
+fn copy_text dst ulong t view uchar * to void
+i = ulong 0
+while lt i len t bound 65536
+put g_m add dst i get t i
+i = add i 1
+end
+end
+
+fn text_eq off ulong n ulong t view uchar * to int
+if ne n len t
+ret 0
+end
+i = ulong 0
+while lt i n bound 65536
+if ne get g_m add off i get t i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn text_prefix off ulong n ulong t view uchar * to int
+if lt n len t
+ret 0
+end
+i = ulong 0
+while lt i len t bound 64
+if ne get g_m add off i get t i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn buf_base d ulong to ulong
+if eq d 0
+ret M_ROW
+end
+if eq d 1
+ret M_REQ
+end
+if eq d 2
+ret M_OBUF
+end
+if le d 6
+ret add M_TWT mul sub d 3 12
+end
+ret M_DURTXT
+end
+
+fn buf_len d ulong to ulong
+if eq d 0
+ret get g_rown 0
+end
+if eq d 1
+ret get g_reqn 0
+end
+if eq d 2
+ret get g_obn 0
+end
+if eq d 3
+ret get g_twn 0
+end
+if eq d 4
+ret get g_thn 0
+end
+if eq d 5
+ret get g_tsn 0
+end
+if eq d 6
+ret get g_tzn 0
+end
+ret get g_durn 0
+end
+
+fn buf_setlen d ulong v ulong to void
+if eq d 0
+put g_rown 0 v
+end
+if eq d 1
+put g_reqn 0 v
+end
+if eq d 2
+put g_obn 0 v
+end
+if eq d 3
+put g_twn 0 v
+end
+if eq d 4
+put g_thn 0 v
+end
+if eq d 5
+put g_tsn 0 v
+end
+if eq d 6
+put g_tzn 0 v
+end
+if eq d 7
+put g_durn 0 v
+end
+end
+
+fn buf_putc d ulong b uchar to void
+p = buf_len d
+if eq d 2
+if ge p 16384
+ret
+end
+end
+if le d 6
+if ge d 3
+if ge p 12
+trap 3
+end
+end
+end
+if ge d 7
+if ge p 24
+trap 3
+end
+end
+if le d 1
+if ge p 16384
+trap 3
+end
+end
+put g_m add buf_base d p b
+buf_setlen d add p 1
+end
+
+fn buf_add d ulong src ulong n ulong to void
+i = ulong 0
+while lt i n bound 65536
+buf_putc d get g_m add src i
+i = add i 1
+end
+end
+
+fn buf_text d ulong t view uchar * to void
+i = ulong 0
+while lt i len t bound 8192
+buf_putc d get t i
+i = add i 1
+end
+end
+
+note Writes the decimal digits of v reversed into the scratch region and returns the digit count.
+fn digits_rev v ulong to ulong
+k = ulong 0
+if eq v 0
+put g_m M_DIG 48
+ret 1
+end
+n = v
+while gt n 0 bound 24
+put g_m add M_DIG k uchar add 48 uchar rem n 10
+n = div n 10
+k = add k 1
+end
+ret k
+end
+
+fn buf_num d ulong v ulong to void
+k = digits_rev v
+while gt k 0 bound 24
+k = sub k 1
+buf_putc d get g_m add M_DIG k
+end
+end
+
+
+note Whitespace scanning inside one arena region: base is the region start.
+fn is_blank b uchar to int
+if eq b 32
+ret 1
+end
+if eq b 9
+ret 1
+end
+ret 0
+end
+
+note First index in [p, e) whose byte is not space or tab.
+fn skip_blanks base ulong p ulong e ulong to ulong
+while lt p e bound 65536
+if eq is_blank get g_m add base p 0
+break
+end
+p = add p 1
+end
+ret p
+end
+
+note End of the run of blanks (and CR when cr is 1) that ends at e, not going below s.
+fn rtrim_blanks base ulong s ulong e ulong cr int to ulong
+while gt e s bound 65536
+c = get g_m add base sub e 1
+if eq is_blank c 1
+e = sub e 1
+else
+if eq c 13
+if ne cr 0
+e = sub e 1
+else
+break
+end
+else
+break
+end
+end
+end
+ret e
+end
+
+note First index in [p, e) holding a space or tab, or e if there is none.
+fn word_end base ulong p ulong e ulong to ulong
+while lt p e bound 8192
+if eq is_blank get g_m add base p 1
+break
+end
+p = add p 1
+end
+ret p
+end
+
+note Parses g_val as steps in 1..100 into g_num.
+fn steps_ok to int
+ok = parse_num 1 0 get g_valn 0
+if eq ok 0
+ret 0
+end
+v = get g_num 0
+if lt v 1
+ret 0
+end
+if gt v 100
+ret 0
+end
+ret 1
+end
+
+fn load_arg i ulong buf ulong to long
+if eq buf 0
+put g_argn 0 0
+n = argread i g_m add M_ARG 0 8192
+if gt n 0
+put g_argn 0 ulong n
+end
+ret n
+end
+put g_valn 0 0
+n = argread i g_m add M_VAL 0 8192
+if gt n 0
+put g_valn 0 ulong n
+end
+ret n
+end
+
+fn arg_eq t view uchar * to int
+ret text_eq M_ARG get g_argn 0 t
+end
+
+fn parse_num buf ulong a ulong b ulong to int
+put g_num 0 0
+if le b a
+ret 0
+end
+if gt sub b a 10
+ret 0
+end
+v = ulong 0
+i = a
+while lt i b bound 8192
+c = int 0
+if eq buf 0
+c = int get g_m add M_ARG i
+else
+c = int get g_m add M_VAL i
+end
+if lt c 48
+ret 0
+end
+if gt c 57
+ret 0
+end
+v = add mul v 10 ulong sub c 48
+if gt v 2147483647
+ret 0
+end
+i = add i 1
+end
+put g_num 0 v
+ret 1
+end
+
+fn dim_ok v ulong to int
+if lt v 64
+ret 0
+end
+if gt v 2048
+ret 0
+end
+if ne rem v 64 0
+ret 0
+end
+ret 1
+end
+
+fn parse_size to int
+n = get g_valn 0
+x = n
+i = ulong 0
+while lt i n bound 8192
+if eq get g_m add M_VAL i 120
+if eq x n
+x = i
+end
+end
+i = add i 1
+end
+if eq x n
+ret 0
+end
+ok = parse_num 1 0 x
+if eq ok 0
+ret 0
+end
+w = get g_num 0
+ok = parse_num 1 add x 1 n
+if eq ok 0
+ret 0
+end
+h = get g_num 0
+dw = dim_ok w
+dh = dim_ok h
+if eq dw 0
+ret 0
+end
+if eq dh 0
+ret 0
+end
+put g_cw 0 w
+put g_ch 0 h
+ret 1
+end
+
+
+
+fn fmt_num which int v ulong to void
+buf_setlen ulong add which 3 0
+buf_num ulong add which 3 v
+end
+
+
+
+
+fn prep_run to int
+if eq get g_fixed 0 0
+fdl = fopen t_urandom 0 len t_urandom O_RDONLY 0
+if lt fdl 0
+ign = write 2 t_erand 0 len t_erand
+ret 1
+end
+fd = int fdl
+got = ulong 0
+while lt got 4 bound 8
+k = read fd g_m add M_RND got sub 4 got
+if eq k -4
+continue
+end
+if le k 0
+ignc = fclose fd
+ign = write 2 t_erand 0 len t_erand
+ret 1
+end
+got = add got ulong k
+end
+ignc = fclose fd
+a = ulong get g_m add M_RND 0
+b = shl ulong get g_m add M_RND 1 8
+c = shl ulong get g_m add M_RND 2 16
+d = shl ulong get g_m add M_RND 3 24
+put g_cz 0 and or or a b or c d 2147483647
+end
+fmt_num 0 get g_cw 0
+fmt_num 1 get g_ch 0
+fmt_num 2 get g_cs 0
+fmt_num 3 get g_cz 0
+ret 0
+end
+
+fn fail_usage msg view uchar * to int
+ign = write 2 msg 0 len msg
+ign2 = write 2 t_usage 0 len t_usage
+ret 1
+end
+
+fn model_default to void
+copy_text M_MODEL t_model
+put g_modeln 0 len t_model
+copy_text M_MBASE t_modelname
+put g_mbasen 0 len t_modelname
+end
+
+fn cfg_default to void
+copy_text M_CFGB t_cfg
+put g_cfgn 0 len t_cfg
+end
+
+fn model_from_val to int
+n = get g_valn 0
+if eq n 0
+ret 0
+end
+if gt n 8192
+ret 0
+end
+slash = ulong n
+last = ulong n
+put g_slash 0 0
+i = ulong 0
+while lt i n bound 8192
+if eq get g_m add M_VAL i 47
+slash = i
+last = i
+put g_slash 0 1
+end
+i = add i 1
+end
+p = ulong 0
+if eq slash n
+copy_text M_MODEL t_mdir
+p = len t_mdir
+end
+copy_bytes M_VAL (add M_MODEL p) n
+p = add p n
+put g_modeln 0 p
+b = ulong 0
+if ne last n
+b = add last 1
+end
+if ge b n
+ret 0
+end
+copy_bytes (add M_VAL b) M_MBASE (sub n b)
+put g_mbasen 0 (sub n b)
+ret 1
+end
+
+
+fn parse_cfg to int
+n = get g_valn 0
+if eq n 0
+ret 0
+end
+if gt n 16
+ret 0
+end
+ip = ulong 0
+idot = ulong 0
+nd = ulong 0
+fd = ulong 0
+fhi = ulong 0
+i = ulong 0
+while lt i n bound 32
+c = int get g_m add M_VAL i
+if eq c 46
+if ne idot 0
+ret 0
+end
+if eq nd 0
+ret 0
+end
+idot = 1
+else
+if lt c 48
+ret 0
+end
+if gt c 57
+ret 0
+end
+if eq idot 0
+ip = add mul ip 10 ulong sub c 48
+if gt ip 30
+ret 0
+end
+nd = add nd 1
+else
+fd = add fd 1
+if gt ulong sub c 48 0
+fhi = 1
+end
+end
+end
+i = add i 1
+end
+if eq nd 0
+ret 0
+end
+if eq idot 1
+if eq fd 0
+ret 0
+end
+end
+if eq ip 30
+if eq fhi 1
+ret 0
+end
+end
+copy_bytes M_VAL M_CFGB n
+put g_cfgn 0 n
+ret 1
+end
+
+
+
+
+fn parse_args to int
+put g_cw 0 512
+put g_ch 0 512
+put g_cs 0 4
+put g_cz 0 0
+put g_fixed 0 0
+put g_npos 0 0
+put g_plen 0 0
+model_default
+cfg_default
+cnt = ulong argcnt
+i = ulong 1
+while lt i cnt bound 100000
+n = load_arg i 0
+if lt n 0
+ret fail_usage t_eextra
+end
+put g_argn 0 ulong n
+is_size = arg_eq t_fsize
+is_steps = arg_eq t_fsteps
+is_seed = arg_eq t_fseed
+is_model = arg_eq t_fmodel
+is_cfg = arg_eq t_fcfg
+is_ref = arg_eq t_fref
+if eq is_model 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 0
+ret fail_usage t_emodel
+end
+okm = model_from_val
+if eq okm 0
+ret fail_usage t_emodel
+end
+else
+if eq is_cfg 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 0
+ret fail_usage t_ecfg
+end
+okc = parse_cfg
+if eq okc 0
+ret fail_usage t_ecfg
+end
+put g_cfgset 0 1
+else
+if eq is_size 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 0
+ret fail_usage t_esize
+end
+ok = parse_size
+if eq ok 0
+ret fail_usage t_esize
+end
+else
+if eq is_steps 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 0
+ret fail_usage t_esteps
+end
+ok = steps_ok
+if eq ok 0
+ret fail_usage t_esteps
+end
+put g_cs 0 get g_num 0
+put g_stepsset 0 1
+else
+if eq is_seed 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 0
+ret fail_usage t_eseed
+end
+ok = parse_num 1 0 get g_valn 0
+if eq ok 0
+ret fail_usage t_eseed
+end
+put g_cz 0 get g_num 0
+put g_fixed 0 1
+else
+dash = int 0
+if ge get g_argn 0 2
+if eq get g_m add M_ARG 0 45
+if eq get g_m add M_ARG 1 45
+dash = 1
+end
+end
+end
+if eq dash 1
+if eq is_ref 0
+ret fail_usage t_eopt
+end
+end
+if eq is_ref 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 1
+ret fail_usage t_eref
+end
+if gt n 8191
+ret fail_usage t_eref
+end
+j = ulong 0
+while lt j ulong n bound 8192
+if eq get g_m add M_VAL j 9
+ret fail_usage t_eref
+end
+put g_m add M_REF j get g_m add M_VAL j
+j = add j 1
+end
+put g_refn 0 ulong n
+else
+if ge get g_npos 0 1
+ret fail_usage t_eextra
+end
+put g_npos 0 1
+pn = get g_argn 0
+copy_bytes M_ARG M_PROMPT pn
+put g_plen 0 pn
+end
+end
+end
+end
+end
+end
+i = add i 1
+end
+ret 0
+end
+
+fn check_run w int h int steps int to int
+requires ge w 64
+requires le w 2048
+requires eq rem w 64 0
+requires ge h 64
+requires le h 2048
+requires eq rem h 64 0
+requires ge steps 1
+requires le steps 100
+ret 0
+end
+
+fn write_g fd int off ulong n ulong to long
+done = ulong 0
+while lt done n bound 1000000
+k = write fd g_m add M_ROW add off done sub n done
+if le k 0
+ret k
+end
+done = add done ulong k
+end
+ret long n
+end
+
+fn write_all fd int buf_off ulong n ulong to long
+done = ulong 0
+while lt done n bound 1000000
+k = write fd g_m add M_REQ add buf_off done sub n done
+if lt k 0
+if eq k -4
+continue
+end
+ret k
+end
+if eq k 0
+ret -1
+end
+done = add done ulong k
+end
+ret long n
+end
+
+fn pkt_reset to void
+put g_cur 0 2
+put g_argc 0 0
+end
+
+fn pkt_add t view uchar * to void
+n = len t
+p = get g_cur 0
+put g_m add M_PKT p uchar and n 255
+put g_m add M_PKT add p 1 uchar and shr n 8 255
+copy_text (add M_PKT add p 2) t
+put g_cur 0 add add p 2 n
+put g_argc 0 add get g_argc 0 1
+end
+
+fn pkt_finish to ulong
+c = get g_argc 0
+put g_m add M_PKT 0 uchar and c 255
+put g_m add M_PKT 1 uchar and shr c 8 255
+ret get g_cur 0
+end
+
+fn format_id n ulong to void
+put g_m add M_ID 0 uchar add 48 uchar div n 1000
+put g_m add M_ID 1 uchar add 48 uchar rem div n 100 10
+put g_m add M_ID 2 uchar add 48 uchar rem div n 10 10
+put g_m add M_ID 3 uchar add 48 uchar rem n 10
+copy_text M_OPATH t_outpre
+copy_bytes M_ID add M_OPATH 4 4
+copy_text (add M_OPATH 8) t_png
+end
+
+fn count_recipes to long
+put g_nlines 0 0
+fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
+if eq fdl ENOENT
+ret 0
+end
+if lt fdl 0
+ret fdl
+end
+fd = int fdl
+while true bound 1000000
+n = read fd g_m add M_RDBUF 0 65536
+if lt n 0
+ign = fclose fd
+ret n
+end
+if eq n 0
+break
+end
+i = ulong 0
+nn = ulong n
+while lt i nn bound 65536
+if eq get g_m add M_RDBUF i 10
+put g_nlines 0 add get g_nlines 0 1
+end
+i = add i 1
+end
+end
+ign = fclose fd
+ret 0
+end
+
+
+
+
+
+
+fn format_dur ms ulong to void
+buf_setlen 7 0
+buf_num 7 ms
+end
+
+
+fn build_irow to void
+buf_setlen 0 0
+buf_add 0 M_ID 4
+buf_text 0 t_tab
+buf_add 0 M_MBASE get g_mbasen 0
+buf_text 0 t_tab
+buf_add 0 add M_TWT 0 buf_len 3
+buf_text 0 t_tab
+buf_add 0 add M_TWT 12 buf_len 4
+buf_text 0 t_tab
+buf_add 0 add M_TWT 24 buf_len 5
+buf_text 0 t_tab
+buf_add 0 M_CFGB get g_cfgn 0
+buf_text 0 t_tab
+buf_add 0 add M_TWT 36 buf_len 6
+buf_text 0 t_tab
+buf_add 0 M_OPATH 12
+buf_text 0 t_tab
+buf_add 0 M_DURTXT get g_durn 0
+buf_text 0 t_tab
+buf_add 0 M_PROMPT get g_plen 0
+buf_text 0 t_nl
+end
+
+fn append_irow to long
+build_irow
+flags = or O_WRONLY or O_CREAT O_APPEND
+fdl = fopen t_recipes 0 len t_recipes flags MODE_0644
+if lt fdl 0
+ret fdl
+end
+fd = int fdl
+w = write_g fd 0 get g_rown 0
+if ne w long get g_rown 0
+ign = fclose fd
+ret -1
+end
+sy = fsync fd
+if lt sy 0
+ign = fclose fd
+ret sy
+end
+cl = fclose fd
+ret cl
+end
+
+note Child environment: execprog gives the child an empty environment, which hides HOME and makes
+note the Vulkan driver miss its on-disk shader cache. Forward the parent environment through execenv
+note (at most 64 entries and 4096 bytes). HOME, XDG_CACHE_HOME and XDG_RUNTIME_DIR go in first so
+note they are never crowded out; other entries follow while they fit, and entries that do not fit
+note are skipped.
+text t_envhome "HOME="
+text t_envcache "XDG_CACHE_HOME="
+text t_envrun "XDG_RUNTIME_DIR="
+global g_envpos ulong 1
+global g_envnum ulong 1
+global g_envonen ulong 1
+
+fn env_key_eq t view uchar * to int
+ret text_prefix M_ENVONE get g_envonen 0 t
+end
+
+fn env_is_prio to int
+if eq env_key_eq t_envhome 1
+ret 1
+end
+if eq env_key_eq t_envcache 1
+ret 1
+end
+if eq env_key_eq t_envrun 1
+ret 1
+end
+ret 0
+end
+
+note which 0 builds the sd-worker environment in M_ENV (limit 4096 bytes), which 1 builds the
+note xdg-open environment in M_OENV (limit 8192 bytes). Both hold at most 64 entries.
+fn env_put which ulong to void
+n = get g_envonen 0
+p = get g_envpos 0
+base = M_ENV
+cap = ulong 4096
+if eq which 1
+p = get g_oenvpos 0
+base = M_OENV
+cap = 8192
+end
+if gt add add p 2 n cap
+ret
+end
+cnt = get g_envnum 0
+if eq which 1
+cnt = get g_oenvnum 0
+end
+if ge cnt 64
+ret
+end
+put g_m add base p uchar and n 255
+put g_m add base add p 1 uchar and shr n 8 255
+copy_bytes M_ENVONE (add base add p 2) n
+if eq which 0
+put g_envpos 0 add add p 2 n
+put g_envnum 0 add get g_envnum 0 1
+else
+put g_oenvpos 0 add add p 2 n
+put g_oenvnum 0 add get g_oenvnum 0 1
+end
+end
+
+fn env_scan which ulong want int to void
+c = envcnt
+i = ulong 0
+while lt long i c bound 1000000
+k = envread i g_m add M_ENVONE 0 65536
+if gt k 0
+put g_envonen 0 ulong k
+p = env_is_prio
+if eq which 1
+p = oenv_prio
+end
+if eq p want
+env_put which
+end
+end
+i = add i 1
+end
+end
+
+fn env_build which ulong to ulong
+base = M_ENV
+if eq which 0
+put g_envpos 0 2
+put g_envnum 0 0
+else
+base = M_OENV
+put g_oenvpos 0 2
+put g_oenvnum 0 0
+end
+env_scan which 1
+env_scan which 0
+c = get g_envnum 0
+if eq which 1
+c = get g_oenvnum 0
+end
+put g_m add base 0 uchar and c 255
+put g_m add base 1 uchar and shr c 8 255
+if eq which 1
+ret get g_oenvpos 0
+end
+ret get g_envpos 0
+end
+
+fn fd_le A view uchar 8 off ulong to int
+a = int get A off
+b = shl int get A add off 1 8
+c = shl int get A add off 2 16
+d = shl int get A add off 3 24
+ret or or a b or c d
+end
+
+
+
+
+
+fn close_if fd int to void
+if ge fd 0
+ign = fclose fd
+end
+end
+
+fn reap_pid pid long to void
+wr = waitpid int pid g_st 0 4 0
+while eq wr -4 bound 1000
+wr = waitpid int pid g_st 0 4 0
+end
+end
+
+fn child_stdio to int
+rd = fd_le g_pin 0
+wr = fd_le g_pout 4
+if ne rd 0
+d = dupfd rd 0 0
+if lt d 0
+ret 1
+end
+end
+if ne wr 1
+d2 = dupfd wr 1 0
+if lt d2 0
+ret 1
+end
+end
+fds = new int 4 0
+put fds 0 fd_le g_pin 0
+put fds 1 fd_le g_pin 4
+put fds 2 fd_le g_pout 0
+put fds 3 fd_le g_pout 4
+i = ulong 0
+while lt i 4 bound 8
+fd = get fds i
+if ne fd 0
+if ne fd 1
+close_if fd
+end
+end
+i = add i 1
+end
+ret 0
+end
+
+fn spawn_wrk to long
+p1 = pipefds g_pin 0 8 0
+if lt p1 0
+ret p1
+end
+p2 = pipefds g_pout 0 8 0
+if lt p2 0
+close_if fd_le g_pin 0
+close_if fd_le g_pin 4
+ret p2
+end
+pkt_reset
+pkt_add t_sdwrk
+sa = pkt_add_slots
+if ne sa 0
+close_if fd_le g_pin 0
+close_if fd_le g_pin 4
+close_if fd_le g_pout 0
+close_if fd_le g_pout 4
+ret -1
+end
+plen = pkt_finish
+elen = env_build 0
+pid = fork
+if lt pid 0
+close_if fd_le g_pin 0
+close_if fd_le g_pin 4
+close_if fd_le g_pout 0
+close_if fd_le g_pout 4
+ret pid
+end
+if eq pid 0
+ok = child_stdio
+if ne ok 0
+exit 127
+end
+if eq get g_envnum 0 0
+ex = execprog g_m add M_PKT 0 plen
+else
+ex = execenv g_m add M_PKT 0 plen g_m add M_ENV 0 elen
+end
+exit 127
+end
+close_if fd_le g_pin 0
+close_if fd_le g_pout 4
+put g_wfd 0 fd_le g_pin 4
+put g_rfd 0 fd_le g_pout 0
+put g_wpid 0 pid
+ret pid
+end
+
+fn read_byte fd int to long
+while true bound 1000000
+n = read fd g_m add M_RDBUF 0 1
+if eq n -4
+continue
+end
+ret n
+end
+ret 0
+end
+
+fn read_line fd int into_rsp ulong to long
+put g_eof 0 0
+n = ulong 0
+cap = ulong 8191
+if eq into_rsp 1
+cap = 511
+end
+while true bound 1000000
+k = read_byte fd
+if lt k 0
+ret k
+end
+if eq k 0
+put g_eof 0 1
+if eq n 0
+ret 0
+end
+break
+end
+b = get g_m add M_RDBUF 0
+if eq b 10
+break
+end
+if lt n cap
+if eq into_rsp 1
+put g_m add M_RSP n b
+else
+put g_m add M_LINE n b
+end
+n = add n 1
+end
+end
+if eq into_rsp 1
+put g_rlen 0 n
+else
+put g_llen 0 n
+end
+ret long n
+end
+
+fn wait_ready to int
+while true bound 1000000
+n = read_line get g_rfd 0 1
+if lt n 0
+ret 1
+end
+if eq get g_eof 0 1
+if eq n 0
+ret 1
+end
+end
+ln = get g_rlen 0
+if gt ln 0
+if eq get g_m add M_RSP sub ln 1 13
+put g_rlen 0 sub ln 1
+end
+end
+ln = get g_rlen 0
+if ne ln 5
+continue
+end
+ok = ulong 1
+i = ulong 0
+while lt i 5 bound 8
+if ne get g_m add M_RSP i get t_ready i
+ok = 0
+end
+i = add i 1
+end
+if eq ok 1
+ret 0
+end
+end
+ret 1
+end
+
+fn line_blank to int
+i = ulong 0
+n = get g_llen 0
+while lt i n bound 8192
+b = get g_m add M_LINE i
+if ne b 32
+if ne b 9
+if ne b 13
+ret 0
+end
+end
+end
+i = add i 1
+end
+ret 1
+end
+
+fn strip_line to void
+n = get g_llen 0
+while gt n 0 bound 8192
+b = get g_m add M_LINE sub n 1
+if eq b 13
+n = sub n 1
+put g_llen 0 n
+continue
+end
+if eq b 10
+n = sub n 1
+put g_llen 0 n
+continue
+end
+break
+end
+end
+
+fn word_eq t view uchar * to int
+ret text_eq M_LINE get g_llen 0 t
+end
+
+fn sanitize to void
+i = ulong 0
+n = get g_llen 0
+while lt i n bound 8192
+if eq get g_m add M_LINE i 9
+put g_m add M_LINE i 32
+end
+i = add i 1
+end
+put g_plen 0 n
+copy_bytes M_LINE M_PROMPT n
+end
+
+
+
+fn build_req to void
+buf_setlen 1 0
+i = ulong 0
+while lt i 12 bound 16
+buf_putc 1 get g_m add M_OPATH i
+i = add i 1
+end
+buf_text 1 t_tab
+buf_add 1 add M_TWT 0 buf_len 3
+buf_text 1 t_tab
+buf_add 1 add M_TWT 12 buf_len 4
+buf_text 1 t_tab
+buf_add 1 add M_TWT 24 buf_len 5
+buf_text 1 t_tab
+buf_add 1 M_CFGB get g_cfgn 0
+buf_text 1 t_tab
+buf_add 1 add M_TWT 36 buf_len 6
+buf_text 1 t_tab
+i = 0
+n = get g_sampn 0
+while lt i n bound 32
+buf_putc 1 get g_m add M_SAMP i
+i = add i 1
+end
+buf_text 1 t_tab
+i = 0
+n = get g_refn 0
+while lt i n bound 8192
+buf_putc 1 get g_m add M_REF i
+i = add i 1
+end
+buf_text 1 t_tab
+i = 0
+n = get g_plen 0
+while lt i n bound 8192
+buf_putc 1 get g_m add M_PROMPT i
+i = add i 1
+end
+buf_putc 1 10
+end
+
+fn rsp_is_ok to int
+ret text_eq M_RSP get g_rlen 0 t_ok
+end
+
+
+fn print_dur ms ulong to void
+secs = div ms 1000
+frac = rem ms 1000
+hund = div frac 10
+format_dur secs
+n = get g_durn 0
+copy_bytes M_DURTXT M_RDBUF n
+put g_m add M_RDBUF n 46
+put g_m add M_RDBUF add n 1 uchar add 48 uchar div hund 10
+put g_m add M_RDBUF add n 2 uchar add 48 uchar rem hund 10
+ign = write 1 g_m add M_RDBUF 0 add n 3
+end
+
+fn print_ok ms ulong to int
+wo = write 1 g_m add M_OPATH 0 12
+ws = write 1 t_sp 0 len t_sp
+print_dur ms
+we = write 1 t_ssec 0 len t_ssec
+if ne wo 12
+ret 1
+end
+if ne ws long len t_sp
+ret 1
+end
+if ne we long len t_ssec
+ret 1
+end
+ret 0
+end
+
+fn stop_wrk to void
+wfd = get g_wfd 0
+if ge wfd 0
+ign = fclose wfd
+put g_wfd 0 -1
+end
+pid = get g_wpid 0
+i = ulong 0
+while lt i 40 bound 64
+wr = waitpid int pid g_st 0 4 WNOHANG
+if eq wr pid
+put g_wpid 0 0
+rfd = get g_rfd 0
+if ge rfd 0
+ign2 = fclose rfd
+put g_rfd 0 -1
+end
+ret
+end
+if lt wr 0
+if ne wr -4
+break
+end
+end
+sl = sleepns NS_50MS
+i = add i 1
+end
+ignk = killpid int pid SIGKILL
+reap_pid pid
+put g_wpid 0 0
+rfd2 = get g_rfd 0
+if ge rfd2 0
+ign3 = fclose rfd2
+put g_rfd 0 -1
+end
+end
+
+fn next_id to int
+cr = count_recipes
+if lt cr 0
+ret 1
+end
+next = add get g_nlines 0 1
+if gt next 9999
+ret 1
+end
+format_id next
+ret 0
+end
+
+note Sends the built request to sd-worker and reads its reply line (trailing CR removed).
+note Returns 1 if the worker died; the error is already printed and the worker stopped.
+fn exchange to int
+build_req
+w = write_all get g_wfd 0 0 get g_reqn 0
+if ne w long get g_reqn 0
+ign = write 2 t_edead 0 len t_edead
+stop_wrk
+ret 1
+end
+n = read_line get g_rfd 0 1
+if lt n 0
+ign = write 2 t_edead 0 len t_edead
+stop_wrk
+ret 1
+end
+if eq get g_eof 0 1
+if eq n 0
+ign = write 2 t_edead 0 len t_edead
+stop_wrk
+ret 1
+end
+end
+ln = get g_rlen 0
+if gt ln 0
+if eq get g_m add M_RSP sub ln 1 13
+put g_rlen 0 sub ln 1
+end
+end
+ret 0
+end
+
+note Milliseconds since t0 (at least 1), stored in g_dms with its decimal text in the duration text.
+fn elapsed_ms t0 long to ulong
+t1 = monons
+dms = ulong 0
+if gt t1 t0
+dms = ulong div (sub t1 t0) NS_1MS
+end
+if eq dms 0
+dms = 1
+end
+put g_dms 0 dms
+format_dur dms
+ret dms
+end
+
+fn start_worker to int
+sp = spawn_wrk
+if lt sp 0
+ign = write 2 t_ework 0 len t_ework
+ret 1
+end
+rdy = wait_ready
+if ne rdy 0
+ign = write 2 t_eready 0 len t_eready
+stop_wrk
+ret 1
+end
+ret 0
+end
+
+fn handle_prompt to int
+nid = next_id
+if ne nid 0
+ret 1
+end
+pr = prep_run
+if ne pr 0
+ret 1
+end
+t0 = monons
+x = exchange
+if ne x 0
+ret 1
+end
+if eq rsp_is_ok 1
+dms = elapsed_ms t0
+ar = append_irow
+if lt ar 0
+ret 1
+end
+print_iok dms
+copy_bytes M_OPATH M_LAST 12
+put g_haveimg 0 1
+kitty_preview
+ret 0
+end
+if eq text_prefix M_RSP get g_rlen 0 t_err 1
+ignw = write 2 g_m add M_RSP 0 get g_rlen 0
+ignn = write 2 t_nl 0 1
+ret 0
+end
+ignp = write 2 t_eproto 0 len t_eproto
+if eq get g_eof 0 1
+stop_wrk
+ret 1
+end
+ret 0
+end
+
+fn interactive to int
+md = makedir t_out 0 len t_out MODE_0755
+if lt md 0
+if ne md EEXIST
+ret 1
+end
+end
+ignc = check_run int get g_cw 0 int get g_ch 0 int get g_cs 0
+sw = start_worker
+if ne sw 0
+ret 1
+end
+ignh = write 1 t_hint 0 len t_hint
+while true bound 999999
+status_bar
+pw = write 1 t_prompt 0 len t_prompt
+if ne pw long len t_prompt
+stop_wrk
+ret 1
+end
+n = read_line 0 0
+if lt n 0
+stop_wrk
+ret 1
+end
+if eq get g_eof 0 1
+if eq n 0
+stop_wrk
+ret 0
+end
+end
+strip_line
+trim_line
+bl = line_blank
+if eq bl 1
+continue
+end
+if eq get g_m add M_LINE 0 58
+hc = handle_cmd
+if eq hc 1
+stop_wrk
+ret 0
+end
+if eq hc 2
+ret 1
+end
+continue
+end
+q1 = word_eq t_quit
+q2 = word_eq t_exitw
+if eq q1 1
+stop_wrk
+ret 0
+end
+if eq q2 1
+stop_wrk
+ret 0
+end
+sanitize
+hp = handle_prompt
+if ne hp 0
+ret hp
+end
+end
+stop_wrk
+ret 0
+end
+
+fn oneshot to int
+if eq get g_plen 0 0
+ignu = write 2 t_usage 0 len t_usage
+ret 1
+end
+ignc = check_run int get g_cw 0 int get g_ch 0 int get g_cs 0
+md = makedir t_out 0 len t_out MODE_0755
+if lt md 0
+if ne md EEXIST
+ret 1
+end
+end
+nid = next_id
+if ne nid 0
+ret 1
+end
+pr = prep_run
+if ne pr 0
+ret 1
+end
+t0 = monons
+sw = start_worker
+if ne sw 0
+ret 1
+end
+x = exchange
+if ne x 0
+ret 1
+end
+if eq rsp_is_ok 0
+if eq text_prefix M_RSP get g_rlen 0 t_err 1
+ignw2 = write 2 g_m add M_RSP 0 get g_rlen 0
+ignn = write 2 t_nl 0 1
+else
+ignp = write 2 t_eproto 0 len t_eproto
+end
+stop_wrk
+ret 1
+end
+dms = elapsed_ms t0
+stop_wrk
+ar = append_irow
+if lt ar 0
+ret 1
+end
+po = print_ok dms
+ret po
+end
+
+note Model presets: --model <name> loads models/<name>.tsv when that file exists, and
+note --model <path>.tsv loads that preset. A preset lists key<TAB>value lines; blank lines
+note and lines starting with # are ignored. Path keys are model, diffusion, llm,
+note llm_vision, clip_l, clip_g, t5xxl, vae, and taesd. steps, cfg, and sampler set
+note defaults; --steps and --cfg on the command line override them.
+
+fn err_line msg view uchar * to void
+ign = write 2 msg 0 len msg
+format_dur get g_lno 0
+copy_bytes M_DURTXT M_RDBUF get g_durn 0
+ign2 = write 2 g_m add M_RDBUF 0 get g_durn 0
+ign3 = write 2 t_ein 0 len t_ein
+ign4 = write 2 g_m add M_PPATH 0 get g_ppathn 0
+ign5 = write 2 t_nl 0 1
+end
+
+fn err_path msg view uchar * buf ulong off ulong n ulong to void
+ign = write 2 msg 0 len msg
+pb = path_base buf
+patoff = add pb off
+ign2 = write 2 g_m patoff n
+ign5 = write 2 t_nl 0 1
+end
+
+fn sampler_default to void
+copy_text M_SAMP t_sampler
+put g_sampn 0 len t_sampler
+end
+
+fn slot_key_len k ulong to ulong
+if eq k 0
+ret len t_k_model
+end
+if eq k 1
+ret len t_k_diffusion
+end
+if eq k 2
+ret len t_k_llm
+end
+if eq k 3
+ret len t_k_llm_vision
+end
+if eq k 4
+ret len t_k_clip_l
+end
+if eq k 5
+ret len t_k_clip_g
+end
+if eq k 6
+ret len t_k_t5xxl
+end
+if eq k 7
+ret len t_k_vae
+end
+ret len t_k_taesd
+end
+
+fn slot_key_at k ulong i ulong to uchar
+if eq k 0
+ret get t_k_model i
+end
+if eq k 1
+ret get t_k_diffusion i
+end
+if eq k 2
+ret get t_k_llm i
+end
+if eq k 3
+ret get t_k_llm_vision i
+end
+if eq k 4
+ret get t_k_clip_l i
+end
+if eq k 5
+ret get t_k_clip_g i
+end
+if eq k 6
+ret get t_k_t5xxl i
+end
+if eq k 7
+ret get t_k_vae i
+end
+ret get t_k_taesd i
+end
+
+fn pkt_add_slots to int
+k = ulong 0
+while lt k 9 bound 16
+if eq get g_slotset k 1
+kl = slot_key_len k
+vn = get g_slotn k
+n = add add kl 1 vn
+if gt n 65535
+ret 1
+end
+p = get g_cur 0
+if gt add add p 2 n 65536
+ret 1
+end
+put g_m add M_PKT p uchar and n 255
+put g_m add M_PKT add p 1 uchar and shr n 8 255
+i = ulong 0
+while lt i kl bound 64
+put g_m add M_PKT add add p 2 i slot_key_at k i
+i = add i 1
+end
+put g_m add M_PKT add add p 2 kl 61
+copy_bytes (add M_SLOTS mul k 8200) (add M_PKT add add p 3 kl) vn
+put g_cur 0 add add p 2 n
+put g_argc 0 add get g_argc 0 1
+end
+k = add k 1
+end
+ret 0
+end
+
+fn path_base buf ulong to ulong
+if eq buf 1
+ret M_PPATH
+end
+if eq buf 2
+ret M_SLOTS
+end
+if eq buf 3
+ret M_REF
+end
+ret M_MODEL
+end
+
+fn readable buf ulong path ulong n ulong to int
+pb = path_base buf
+patoff = add pb path
+r = faccess g_m patoff n 4
+if ne r 0
+ret 0
+end
+f = fopen g_m patoff n O_RDONLY 0
+if lt f 0
+ret 0
+end
+k = read int f g_m add M_RND 0 1
+ign = fclose int f
+if lt k 0
+ret 0
+end
+ret 1
+end
+
+fn exists_pre to int
+f = fopen g_m add M_PPATH 0 get g_ppathn 0 O_RDONLY 0
+if lt f 0
+ret 0
+end
+ign = fclose int f
+ret 1
+end
+
+fn ends_tsv to int
+n = get g_modeln 0
+if lt n 4
+ret 0
+end
+ret text_eq (add M_MODEL sub n 4) 4 t_tsv
+end
+
+fn key_is t view uchar * to int
+ret text_eq (add M_PRE get g_ks 0) (sub get g_ke 0 get g_ks 0) t
+end
+
+fn path_slot to long
+if eq key_is t_p_model 1
+ret 0
+end
+if eq key_is t_p_diffusion 1
+ret 1
+end
+if eq key_is t_p_llm 1
+ret 2
+end
+if eq key_is t_p_llm_vision 1
+ret 3
+end
+if eq key_is t_p_clip_l 1
+ret 4
+end
+if eq key_is t_p_clip_g 1
+ret 5
+end
+if eq key_is t_p_t5xxl 1
+ret 6
+end
+if eq key_is t_p_vae 1
+ret 7
+end
+if eq key_is t_p_taesd 1
+ret 8
+end
+ret -1
+end
+
+fn val_to_gval to void
+n = sub get g_ve 0 get g_vs 0
+copy_bytes (add M_PRE get g_vs 0) M_VAL n
+put g_valn 0 n
+end
+
+fn parse_preset to int
+fdl = fopen g_m add M_PPATH 0 get g_ppathn 0 O_RDONLY 0
+if lt fdl 0
+err_path t_epread 1 0 get g_ppathn 0
+ret 1
+end
+fd = int fdl
+tot = ulong 0
+while true bound 100000
+k = read fd g_m add M_PRE tot sub 65536 tot
+if eq k -4
+continue
+end
+if lt k 0
+ign = fclose fd
+err_path t_epread 1 0 get g_ppathn 0
+ret 1
+end
+if eq k 0
+break
+end
+tot = add tot ulong k
+if ge tot 65536
+ign = fclose fd
+err_path t_epread 1 0 get g_ppathn 0
+ret 1
+end
+end
+ign = fclose fd
+put g_pren 0 tot
+put g_lno 0 0
+pos = ulong 0
+while lt pos tot bound 65536
+put g_lno 0 add get g_lno 0 1
+lstart = pos
+lend = pos
+while lt lend tot bound 65536
+if eq get g_m add M_PRE lend 10
+break
+end
+lend = add lend 1
+end
+pos = add lend 1
+lend = rtrim_blanks M_PRE lstart lend 2
+lstart = skip_blanks M_PRE lstart lend
+if eq lstart lend
+continue
+end
+if eq get g_m add M_PRE lstart 35
+continue
+end
+tab = lend
+i = lstart
+while lt i lend bound 65536
+if eq get g_m add M_PRE i 9
+if eq tab lend
+tab = i
+end
+end
+i = add i 1
+end
+if eq tab lend
+err_line t_epbad
+ret 1
+end
+ks = lstart
+ke = tab
+while gt ke ks bound 65536
+if eq get g_m add M_PRE sub ke 1 32
+ke = sub ke 1
+else
+break
+end
+end
+vs = skip_blanks M_PRE (add tab 1) lend
+ve = rtrim_blanks M_PRE vs lend 1
+put g_ks 0 ks
+put g_ke 0 ke
+put g_vs 0 vs
+put g_ve 0 ve
+if eq vs ve
+err_line t_epbad
+ret 1
+end
+if gt sub ve vs 8192
+err_line t_epbad
+ret 1
+end
+sl = path_slot
+if ge sl 0
+k = ulong sl
+if eq get g_slotset k 1
+err_line t_epkey
+ret 1
+end
+vn = sub ve vs
+copy_bytes (add M_PRE vs) (add M_SLOTS mul k 8200) vn
+put g_slotn k vn
+put g_slotset k 1
+continue
+end
+if eq key_is t_p_steps 1
+val_to_gval
+ok = steps_ok
+if eq ok 0
+err_line t_epsteps
+ret 1
+end
+if eq get g_stepsset 0 0
+put g_cs 0 get g_num 0
+end
+continue
+end
+if eq key_is t_p_cfg 1
+val_to_gval
+copy_bytes M_CFGB M_CFGSAVE get g_cfgn 0
+sn = get g_cfgn 0
+ok = parse_cfg
+if eq get g_cfgset 0 1
+copy_bytes M_CFGSAVE M_CFGB sn
+put g_cfgn 0 sn
+end
+if eq ok 0
+err_line t_epcfg
+ret 1
+end
+continue
+end
+if eq key_is t_p_sampler 1
+vn = sub ve vs
+if gt vn 31
+err_line t_epsamp
+ret 1
+end
+i = ulong 0
+while lt i vn bound 32
+c = get g_m add M_PRE add vs i
+if eq c 32
+err_line t_epsamp
+ret 1
+end
+put g_m add M_SAMP i c
+i = add i 1
+end
+put g_sampn 0 vn
+continue
+end
+err_line t_epkey
+ret 1
+end
+nslots = ulong 0
+k = ulong 0
+while lt k 9 bound 16
+if eq get g_slotset k 1
+nslots = 1
+end
+k = add k 1
+end
+if eq nslots 0
+err_path t_epnone 1 0 get g_ppathn 0
+ret 1
+end
+k = ulong 0
+while lt k 9 bound 16
+if eq get g_slotset k 1
+ok = readable 2 mul k 8200 get g_slotn k
+if eq ok 0
+ign = write 2 t_epfile 0 len t_epfile
+n = get g_slotn k
+copy_bytes (add M_SLOTS mul k 8200) M_RDBUF n
+ign2 = write 2 g_m add M_RDBUF 0 n
+ign3 = write 2 t_ein 0 len t_ein
+ign4 = write 2 g_m add M_PPATH 0 get g_ppathn 0
+ign5 = write 2 t_nl 0 1
+ret 1
+end
+end
+k = add k 1
+end
+ret 0
+end
+
+fn preset_name to void
+n = get g_ppathn 0
+b = ulong 0
+i = ulong 0
+while lt i n bound 8210
+if eq get g_m add M_PPATH i 47
+b = add i 1
+end
+i = add i 1
+end
+e = n
+if ge sub e b 4
+if eq text_eq (add M_PPATH sub e 4) 4 t_tsv 1
+e = sub e 4
+end
+end
+copy_bytes (add M_PPATH b) M_MBASE (sub e b)
+put g_mbasen 0 (sub e b)
+end
+
+fn resolve_model to int
+k = ulong 0
+while lt k 9 bound 16
+put g_slotset k 0
+put g_slotn k 0
+k = add k 1
+end
+sampler_default
+put g_ispre 0 0
+et = ends_tsv
+if eq et 1
+put g_ispre 0 1
+n = get g_modeln 0
+copy_bytes M_MODEL M_PPATH n
+put g_ppathn 0 n
+else
+if eq get g_slash 0 0
+copy_text M_PPATH t_mdir
+p = len t_mdir
+n = get g_mbasen 0
+copy_bytes M_MBASE (add M_PPATH p) n
+p = add p n
+copy_text (add M_PPATH p) t_tsv
+put g_ppathn 0 (add p 4)
+ex = exists_pre
+if eq ex 1
+put g_ispre 0 1
+end
+end
+end
+if eq get g_ispre 0 1
+pp = parse_preset
+if ne pp 0
+ret 1
+end
+preset_name
+ret 0
+end
+mr = readable 0 0 get g_modeln 0
+if eq mr 0
+err_path t_enomodel 0 0 get g_modeln 0
+ret 1
+end
+n = get g_modeln 0
+copy_bytes M_MODEL M_SLOTS n
+put g_slotn 0 n
+put g_slotset 0 1
+ret 0
+end
+
+fn main to int
+pa = parse_args
+if ne pa 0
+ret 1
+end
+mr = resolve_model
+if ne mr 0
+ret 1
+end
+if gt get g_refn 0 0
+if eq get g_npos 0 0
+ignr = write 2 t_erefin 0 len t_erefin
+ret 1
+end
+rr = readable 3 0 get g_refn 0
+if eq rr 0
+err_path t_eref 3 0 get g_refn 0
+ret 1
+end
+end
+if eq get g_npos 0 0
+ret interactive
+end
+ret oneshot
+end
+
+note Interactive Minimal REPL+: status bar, colon commands, result line with seed,
+note and an inline Kitty graphics preview when the terminal supports it.
+
+text t_dim "[2m"
+text t_cyan "[36m"
+text t_reset "[0m"
+text t_sbname "sigmapulsar"
+text t_dotsep " · "
+text t_sbsteps " steps"
+text t_sbcfg "cfg "
+text t_sbseed "seed "
+text t_random "random"
+text t_ind "  "
+text t_seedmid "s · seed "
+text t_c_help ":help"
+text t_c_hist ":history"
+text t_c_open ":open"
+text t_c_quit ":quit"
+text t_c_q ":q"
+text t_c_size ":size"
+text t_c_steps ":steps"
+text t_c_cfg ":cfg"
+text t_c_seed ":seed"
+text t_c_model ":model"
+text t_help1 "  :size WxH        change size (64..2048, multiples of 64)\n  :steps N         change steps (1..100)\n  :cfg F           change cfg (0.0..30.0)\n  :seed N|random   lock a seed or use a new random seed per image\n  :model NAME      switch model or preset (keeps the current one if invalid)\n"
+text t_help2 "  :history         show the last 10 runs from recipes.tsv\n  :open            open the last image in the desktop image viewer\n  :help            show this list\n  :quit  :q        unload the model and exit (also quit, exit, Ctrl+D)\n"
+text t_unknown "unknown command (try :help)\n"
+text t_usage2 "usage: "
+text t_noimg "no image generated yet\n"
+text t_nohist "no history yet\n"
+text t_switched "model: "
+text t_eopen "sigmapulsar: failed to start /usr/bin/xdg-open\n"
+text t_xdg "/usr/bin/xdg-open"
+text t_devnull "/dev/null"
+text t_e_size "sigmapulsar: invalid :size (WxH, W and H 64..2048, multiples of 64)\n"
+text t_e_steps "sigmapulsar: invalid :steps (1..100)\n"
+text t_e_cfg "sigmapulsar: invalid :cfg (number 0.0..30.0, for example 1, 1.0, 7.5)\n"
+text t_e_seed "sigmapulsar: invalid :seed (non-negative integer at most 2147483647, or random)\n"
+text t_e_model "sigmapulsar: invalid :model (empty name)\n"
+text t_kg1 "_Ga=T,f=100,t=f,q=2,c=60;"
+text t_kg2 "\\"
+text t_b64 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+text t_envpwd "PWD="
+text t_envdisp "DISPLAY="
+text t_envway "WAYLAND_DISPLAY="
+text t_envdbus "DBUS_SESSION_BUS_ADDRESS="
+text t_envpath "PATH="
+text t_k_kons "KONSOLE_VERSION="
+text t_k_kitt "KITTY_WINDOW_ID="
+text t_k_ghos "GHOSTTY_RESOURCES_DIR="
+text t_k_wez "WEZTERM_PANE="
+
+
+
+
+fn o_num v ulong to void
+buf_num 2 v
+end
+
+fn o_flush to void
+ign = write 1 g_m add M_OBUF 0 get g_obn 0
+buf_setlen 2 0
+end
+
+fn env_find t view uchar * to long
+c = envcnt
+i = ulong 0
+while lt long i c bound 1000000
+k = envread i g_m add M_ENVF 0 65536
+if gt k 0
+put g_envfn 0 ulong k
+if eq text_prefix M_ENVF ulong k t 1
+ret long i
+end
+end
+i = add i 1
+end
+ret -1
+end
+
+fn status_bar to void
+buf_setlen 2 0
+buf_text 2 t_dim
+buf_text 2 t_sbname
+buf_text 2 t_dotsep
+buf_text 2 t_reset
+buf_text 2 t_cyan
+i = ulong 0
+while lt i get g_mbasen 0 bound 8200
+buf_putc 2 get g_m add M_MBASE i
+i = add i 1
+end
+buf_text 2 t_reset
+buf_text 2 t_dim
+buf_text 2 t_dotsep
+o_num get g_cw 0
+buf_putc 2 120
+o_num get g_ch 0
+buf_text 2 t_dotsep
+o_num get g_cs 0
+buf_text 2 t_sbsteps
+buf_text 2 t_dotsep
+buf_text 2 t_sbcfg
+i = 0
+while lt i get g_cfgn 0 bound 32
+buf_putc 2 get g_m add M_CFGB i
+i = add i 1
+end
+buf_text 2 t_dotsep
+buf_text 2 t_sbseed
+if eq get g_fixed 0 1
+o_num get g_cz 0
+else
+buf_text 2 t_random
+end
+buf_text 2 t_reset
+buf_text 2 t_nl
+o_flush
+end
+
+fn print_iok ms ulong to void
+buf_setlen 2 0
+buf_text 2 t_ind
+i = ulong 0
+while lt i 12 bound 16
+buf_putc 2 get g_m add M_OPATH i
+i = add i 1
+end
+buf_text 2 t_sp
+secs = div ms 1000
+hund = div rem ms 1000 10
+o_num secs
+buf_putc 2 46
+buf_putc 2 uchar add 48 uchar div hund 10
+buf_putc 2 uchar add 48 uchar rem hund 10
+buf_text 2 t_seedmid
+o_num get g_cz 0
+buf_putc 2 41
+buf_text 2 t_nl
+o_flush
+end
+
+fn b64_emit a ulong b ulong c ulong cnt ulong to void
+buf_putc 2 get t_b64 shr a 2
+buf_putc 2 get t_b64 or shl and a 3 4 shr b 4
+if ge cnt 2
+buf_putc 2 get t_b64 or shl and b 15 2 shr c 6
+else
+buf_putc 2 61
+end
+if ge cnt 3
+buf_putc 2 get t_b64 and c 63
+else
+buf_putc 2 61
+end
+end
+
+fn kitty_preview to void
+kt = env_find t_k_kons
+if lt kt 0
+kt = env_find t_k_kitt
+end
+if lt kt 0
+kt = env_find t_k_ghos
+end
+if lt kt 0
+kt = env_find t_k_wez
+end
+if lt kt 0
+ret
+end
+pw = env_find t_envpwd
+if lt pw 0
+ret
+end
+pn = sub get g_envfn 0 4
+if eq pn 0
+ret
+end
+if gt pn 4096
+ret
+end
+copy_bytes (add M_ENVF 4) M_PWD pn
+put g_pwdn 0 pn
+if ne get g_m add M_PWD 0 47
+ret
+end
+copy_bytes M_PWD M_ABSPATH pn
+p = pn
+if ne get g_m add M_ABSPATH sub p 1 47
+put g_m add M_ABSPATH p 47
+p = add p 1
+end
+copy_bytes M_OPATH (add M_ABSPATH p) 12
+p = add p 12
+put g_absn 0 p
+buf_setlen 2 0
+buf_text 2 t_kg1
+n = get g_absn 0
+i = ulong 0
+while lt i n bound 4200
+a = ulong get g_m add M_ABSPATH i
+b = ulong 0
+c = ulong 0
+cnt = ulong 1
+if lt add i 1 n
+b = ulong get g_m add M_ABSPATH add i 1
+cnt = 2
+end
+if lt add i 2 n
+c = ulong get g_m add M_ABSPATH add i 2
+cnt = 3
+end
+b64_emit a b c cnt
+i = add i 3
+end
+buf_text 2 t_kg2
+buf_text 2 t_nl
+o_flush
+end
+
+fn trim_line to void
+n = get g_llen 0
+s = skip_blanks M_LINE 0 n
+n = rtrim_blanks M_LINE s n 0
+copy_bytes (add M_LINE s) M_LINE (sub n s)
+put g_llen 0 sub n s
+end
+
+fn split_cmd to void
+n = get g_llen 0
+e = word_end M_LINE 0 n
+k = e
+if gt k 64
+k = 64
+end
+copy_bytes M_LINE M_CMD k
+put g_cmdn 0 e
+a = skip_blanks M_LINE e n
+copy_bytes (add M_LINE a) M_ARG2 (sub n a)
+put g_arg2n 0 (sub n a)
+end
+
+fn cmd_eq t view uchar * to int
+ret text_eq M_CMD get g_cmdn 0 t
+end
+
+fn arg2_to_val to void
+n = get g_arg2n 0
+copy_bytes M_ARG2 M_VAL n
+put g_valn 0 n
+end
+
+fn arg2_is_random to int
+ret text_eq M_ARG2 get g_arg2n 0 t_random
+end
+
+
+fn err_use msg view uchar * t view uchar * to void
+ign = write 2 msg 0 len msg
+buf_setlen 2 0
+buf_text 2 t_usage2
+buf_text 2 t
+if eq len t len t_c_seed
+buf_text 2 t_sp
+buf_text 2 t_random
+end
+buf_putc 2 10
+o_flush
+end
+
+note :history reads recipes.tsv into a run-time pool and prints the last 10 rows.
+fn hist_read to int
+fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
+if eq fdl ENOENT
+put g_histn 0 0
+ret 0
+end
+if lt fdl 0
+ret 1
+end
+fd = int fdl
+tot = ulong 0
+while true bound 1000000
+if gt add tot 65536 4194304
+ret 1
+end
+k = read fd g_hist tot 65536
+if eq k -4
+continue
+end
+if lt k 0
+ign = fclose fd
+ret 1
+end
+if eq k 0
+break
+end
+tot = add tot ulong k
+end
+ign = fclose fd
+put g_histn 0 tot
+ret 0
+end
+
+fn h_field ls ulong lend ulong want ulong to ulong
+f = ulong 0
+i = ls
+while lt i lend bound 100000000
+if eq f want
+ret i
+end
+if eq get g_hist i 9
+f = add f 1
+end
+i = add i 1
+end
+ret lend
+end
+
+fn h_add_field ls ulong lend ulong want ulong to void
+s = h_field ls lend want
+while lt s lend bound 100000000
+if eq get g_hist s 9
+break
+end
+buf_putc 2 get g_hist s
+s = add s 1
+end
+end
+
+fn print_hist_line ls ulong lend ulong to void
+buf_setlen 2 0
+h_add_field ls lend 0
+buf_text 2 t_ind
+h_add_field ls lend 1
+buf_text 2 t_ind
+h_add_field ls lend 2
+buf_putc 2 120
+h_add_field ls lend 3
+buf_text 2 t_ind
+h_add_field ls lend 4
+buf_text 2 t_ind
+h_add_field ls lend 6
+buf_text 2 t_ind
+h_add_field ls lend 8
+buf_text 2 t_ind
+s = h_field ls lend 9
+plen = sub lend s
+lim = plen
+if gt plen 60
+lim = 57
+end
+i = ulong 0
+while lt i lim bound 8192
+buf_putc 2 get g_hist add s i
+i = add i 1
+end
+if gt plen 60
+buf_putc 2 46
+buf_putc 2 46
+buf_putc 2 46
+end
+buf_text 2 t_nl
+o_flush
+end
+
+fn show_history to void
+hr = hist_read
+if ne hr 0
+ign = write 2 t_nohist 0 0
+ret
+end
+tot = get g_histn 0
+endpos = tot
+while gt endpos 0 bound 100000000
+if eq get g_hist sub endpos 1 10
+endpos = sub endpos 1
+else
+break
+end
+end
+if eq endpos 0
+ign = write 1 t_nohist 0 len t_nohist
+ret
+end
+starts = new ulong 10 0
+cnt = ulong 0
+p = endpos
+while gt p 0 bound 100000000
+ls = ulong 0
+q = p
+while gt q 0 bound 100000000
+if eq get g_hist sub q 1 10
+ls = q
+break
+end
+q = sub q 1
+end
+put starts cnt ls
+cnt = add cnt 1
+if ge cnt 10
+break
+end
+p = ls
+if gt p 0
+p = sub p 1
+end
+if eq ls 0
+break
+end
+end
+k = cnt
+while gt k 0 bound 16
+k = sub k 1
+ls = get starts k
+lend = tot
+i = ls
+while lt i tot bound 100000000
+if eq get g_hist i 10
+lend = i
+break
+end
+i = add i 1
+end
+if gt lend endpos
+lend = endpos
+end
+print_hist_line ls lend
+end
+end
+
+
+fn oenv_prio to int
+if eq env_key_eq t_envdisp 1
+ret 1
+end
+if eq env_key_eq t_envway 1
+ret 1
+end
+if eq env_key_eq t_envdbus 1
+ret 1
+end
+if eq env_key_eq t_envrun 1
+ret 1
+end
+if eq env_key_eq t_envhome 1
+ret 1
+end
+if eq env_key_eq t_envpath 1
+ret 1
+end
+ret 0
+end
+
+
+
+fn open_last to void
+if eq get g_haveimg 0 0
+ign = write 1 t_noimg 0 len t_noimg
+ret
+end
+pkt_reset
+pkt_add t_xdg
+p = get g_cur 0
+put g_m add M_PKT p 12
+put g_m add M_PKT add p 1 0
+copy_bytes M_LAST (add M_PKT add p 2) 12
+put g_cur 0 add p 14
+put g_argc 0 add get g_argc 0 1
+plen = pkt_finish
+elen = env_build 1
+pid = fork
+if lt pid 0
+ign = write 2 t_eopen 0 len t_eopen
+ret
+end
+if eq pid 0
+pid2 = fork
+if lt pid2 0
+exit 127
+end
+if ne pid2 0
+exit 0
+end
+nul = fopen t_devnull 0 len t_devnull O_WRONLY 0
+if ge nul 0
+d1 = dupfd int nul 1 0
+d2 = dupfd int nul 2 0
+end
+if eq get g_oenvnum 0 0
+ex = execprog g_m add M_PKT 0 plen
+else
+ex = execenv g_m add M_PKT 0 plen g_m add M_OENV 0 elen
+end
+exit 127
+end
+wr = waitpid int pid g_openst 0 4 0
+while eq wr -4 bound 1000
+wr = waitpid int pid g_openst 0 4 0
+end
+end
+
+fn backup_model to void
+copy_bytes M_MODEL M_BK_MODEL sub M_BK_MODEL M_MODEL
+put g_bk_modeln 0 get g_modeln 0
+put g_bk_mbasen 0 get g_mbasen 0
+k = ulong 0
+while lt k 9 bound 16
+put g_bk_slotn k get g_slotn k
+put g_bk_slotset k get g_slotset k
+k = add k 1
+end
+put g_bk_sampn 0 get g_sampn 0
+put g_bk_cfgn 0 get g_cfgn 0
+put g_bk_ppathn 0 get g_ppathn 0
+put g_bk_ispre 0 get g_ispre 0
+put g_bk_slash 0 get g_slash 0
+put g_bk_cs 0 get g_cs 0
+put g_bk_stepsset 0 get g_stepsset 0
+put g_bk_cfgset 0 get g_cfgset 0
+end
+
+fn restore_model to void
+copy_bytes M_BK_MODEL M_MODEL sub M_BK_MODEL M_MODEL
+put g_modeln 0 get g_bk_modeln 0
+put g_mbasen 0 get g_bk_mbasen 0
+k = ulong 0
+while lt k 9 bound 16
+put g_slotn k get g_bk_slotn k
+put g_slotset k get g_bk_slotset k
+k = add k 1
+end
+put g_sampn 0 get g_bk_sampn 0
+put g_cfgn 0 get g_bk_cfgn 0
+put g_ppathn 0 get g_bk_ppathn 0
+put g_ispre 0 get g_bk_ispre 0
+put g_slash 0 get g_bk_slash 0
+put g_cs 0 get g_bk_cs 0
+put g_stepsset 0 get g_bk_stepsset 0
+put g_cfgset 0 get g_bk_cfgset 0
+end
+
+fn swap_model to int
+backup_model
+arg2_to_val
+okm = model_from_val
+if eq okm 0
+ign = write 2 t_e_model 0 len t_e_model
+restore_model
+ret 0
+end
+put g_stepsset 0 0
+put g_cfgset 0 0
+put g_cs 0 4
+cfg_default
+mr = resolve_model
+if ne mr 0
+restore_model
+ret 0
+end
+stop_wrk
+sw = start_worker
+if ne sw 0
+ret 1
+end
+buf_setlen 2 0
+buf_text 2 t_switched
+i = ulong 0
+while lt i get g_mbasen 0 bound 8200
+buf_putc 2 get g_m add M_MBASE i
+i = add i 1
+end
+buf_text 2 t_nl
+o_flush
+ret 0
+end
+
+note :edit <path|last> <instruction>: split g_arg2 into the path token and the instruction.
+fn do_edit to int
+if eq get g_arg2n 0 0
+ign = write 2 t_edituse 0 len t_edituse
+ret 0
+end
+n = get g_arg2n 0
+e = word_end M_ARG2 0 n
+a = skip_blanks M_ARG2 e n
+if ge a n
+ign = write 2 t_edituse 0 len t_edituse
+ret 0
+end
+if eq e 4
+if eq text_eq M_ARG2 4 t_last 1
+if eq get g_haveimg 0 0
+ign = write 2 t_noimg 0 len t_noimg
+ret 0
+end
+copy_bytes M_LAST M_EDIT 12
+put g_editn 0 12
+e = 0
+end
+end
+if gt e 0
+copy_bytes M_ARG2 M_EDIT e
+put g_editn 0 e
+end
+copy_bytes M_EDIT M_REF get g_editn 0
+put g_refn 0 get g_editn 0
+r = readable 3 0 get g_refn 0
+if eq r 0
+ign = write 2 t_editbad 0 len t_editbad
+ign2 = write 2 g_m add M_REF 0 get g_refn 0
+ign3 = write 2 t_nl 0 1
+put g_refn 0 0
+ret 0
+end
+k = a
+j = ulong 0
+while lt k n bound 8192
+b = get g_m add M_ARG2 k
+if eq b 9
+b = 32
+end
+put g_m add M_PROMPT j b
+j = add j 1
+k = add k 1
+end
+put g_plen 0 j
+hp = handle_prompt
+put g_refn 0 0
+ret hp
+end
+
+note Returns 1 to quit, 2 on fatal error, 0 otherwise.
+fn handle_cmd to int
+split_cmd
+if eq cmd_eq t_c_quit 1
+ret 1
+end
+if eq cmd_eq t_c_q 1
+ret 1
+end
+if eq cmd_eq t_c_help 1
+ign = write 1 t_help1 0 len t_help1
+ign0 = write 1 t_help0 0 len t_help0
+ign2 = write 1 t_help2 0 len t_help2
+ret 0
+end
+if eq cmd_eq t_c_hist 1
+show_history
+ret 0
+end
+if eq cmd_eq t_c_open 1
+open_last
+ret 0
+end
+if eq cmd_eq t_c_size 1
+arg2_to_val
+ok = parse_size
+if eq ok 0
+ign = write 2 t_e_size 0 len t_e_size
+end
+ret 0
+end
+if eq cmd_eq t_c_steps 1
+arg2_to_val
+good = steps_ok
+if eq good 1
+put g_cs 0 get g_num 0
+else
+ign = write 2 t_e_steps 0 len t_e_steps
+end
+ret 0
+end
+if eq cmd_eq t_c_cfg 1
+arg2_to_val
+ok = parse_cfg
+if eq ok 0
+ign = write 2 t_e_cfg 0 len t_e_cfg
+end
+ret 0
+end
+if eq cmd_eq t_c_seed 1
+if eq arg2_is_random 1
+put g_fixed 0 0
+ret 0
+end
+arg2_to_val
+ok = parse_num 1 0 get g_valn 0
+if eq ok 1
+put g_cz 0 get g_num 0
+put g_fixed 0 1
+else
+ign = write 2 t_e_seed 0 len t_e_seed
+end
+ret 0
+end
+if eq cmd_eq t_c_edit 1
+ret do_edit
+end
+if eq cmd_eq t_c_model 1
+if eq get g_arg2n 0 0
+ign = write 2 t_e_model 0 len t_e_model
+ret 0
+end
+sm = swap_model
+if ne sm 0
+ret 2
+end
+ret 0
+end
+ign = write 1 t_unknown 0 len t_unknown
+ret 0
+end
