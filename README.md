@@ -115,7 +115,7 @@ With a prompt, sigmapulsar makes one image, prints `out/NNNN.png (X.XXs)`, and e
 
 Interactive mode prints one hint line, then a status bar and a `> ` prompt before each input:
 
-`type a prompt, or :size :steps :cfg :seed :model :edit :history :open :help :q`, then e.g. `sigmapulsar · flux3-klein · 1024x576 · 16 steps · cfg 1.0 · seed random` above each `> `.
+`type a prompt, or :size :steps :cfg :seed :model :edit :replay :history :open :help :q`, then e.g. `sigmapulsar · flux3-klein · 1024x576 · 16 steps · cfg 1.0 · seed random` above each `> `.
 
 Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each success prints `  out/NNNN.png (X.XXs · seed N)`, followed by an inline preview when the terminal supports it. A line starting with `:` is a command:
 
@@ -127,6 +127,7 @@ Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each succes
 | `:seed N` / `:seed random` | Lock a seed, or go back to a new random seed per image. |
 | `:model <name-or-path>` | Switch model or preset. An invalid model is rejected and the current warm worker stays loaded. |
 | `:edit <path\|last> <instruction>` | Edit an image with the current model. `last` is the last image made in this session. |
+| `:replay <id>` | Re-run a recipe from `recipes.tsv` with its exact settings (model, size, steps, cfg, seed, ref, prompt). |
 | `:history` | Show the last 10 rows of `recipes.tsv`. |
 | `:open` | Open the last image in the desktop viewer with `xdg-open`. |
 | `:help` | List these commands. |

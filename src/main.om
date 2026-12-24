@@ -73,7 +73,7 @@ text t_ecfg "sigmapulsar: invalid --cfg (number 0.0..30.0, for example 1, 1.0, 7
 text t_fmodel "--model"
 text t_fcfg "--cfg"
 text t_fref "--ref"
-text t_hint "type a prompt, or :size :steps :cfg :seed :model :edit :history :open :help :q\n"
+text t_hint "type a prompt, or :size :steps :cfg :seed :model :edit :replay :history :open :help :q\n"
 text t_c_edit ":edit"
 text t_edituse "usage: :edit <path|last> <instruction>\n"
 text t_editbad "sigmapulsar: reference image not found or not readable: "
@@ -2318,6 +2318,9 @@ text t_ind "  "
 text t_seedmid "s · seed "
 text t_c_help ":help"
 text t_c_hist ":history"
+text t_c_replay ":replay"
+text t_repuse "Usage: :replay <id>\n"
+text t_repnf "sigmapulsar: recipe not found\n"
 text t_c_open ":open"
 text t_c_quit ":quit"
 text t_c_q ":q"
@@ -2327,7 +2330,7 @@ text t_c_cfg ":cfg"
 text t_c_seed ":seed"
 text t_c_model ":model"
 text t_help1 "  :size WxH        change size (64..2048, multiples of 64)\n  :steps N         change steps (1..100)\n  :cfg F           change cfg (0.0..30.0)\n  :seed N|random   lock a seed or use a new random seed per image\n  :model NAME      switch model or preset (keeps the current one if invalid)\n"
-text t_help2 "  :history         show the last 10 runs from recipes.tsv\n  :open            open the last image in the desktop image viewer\n  :help            show this list\n  :quit  :q        unload the model and exit (also quit, exit, Ctrl+D)\n"
+text t_help2 "  :replay ID       re-run a recipe from recipes.tsv with its exact settings\n  :history         show the last 10 runs from recipes.tsv\n  :open            open the last image in the desktop image viewer\n  :help            show this list\n  :quit  :q        unload the model and exit (also quit, exit, Ctrl+D)\n"
 text t_unknown "unknown command (try :help)\n"
 text t_usage2 "usage: "
 text t_noimg "no image generated yet\n"
@@ -2979,6 +2982,178 @@ put g_refn 0 0
 ret hp
 end
 
+
+fn h_copy_field ls ulong lend ulong col ulong dst ulong cap ulong to ulong
+f = h_field ls lend col
+n = ulong 0
+while lt add f n lend bound 8192
+b = get g_hist add f n
+if eq b 9
+break
+end
+if lt n cap
+put g_m add dst n b
+n = add n 1
+else
+break
+end
+end
+ret n
+end
+
+fn eq_bufs a ulong an ulong b ulong bn ulong to int
+if ne an bn
+ret 0
+end
+i = ulong 0
+while lt i an bound 8192
+if ne get g_m add a i get g_m add b i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn do_replay to int
+an = get g_arg2n 0
+if eq an 0
+ign = write 2 t_repuse 0 len t_repuse
+ret 0
+end
+e = word_end M_ARG2 0 an
+alld = int 1
+i = ulong 0
+while lt i e bound 64
+b = get g_m add M_ARG2 i
+if lt b 48
+alld = 0
+end
+if gt b 57
+alld = 0
+end
+i = add i 1
+end
+idn = ulong 0
+if eq alld 1
+while lt add idn e 4 bound 4
+put g_m add M_VAL idn 48
+idn = add idn 1
+end
+end
+i = ulong 0
+while lt i e bound 64
+put g_m add M_VAL idn get g_m add M_ARG2 i
+idn = add idn 1
+i = add i 1
+end
+hr = hist_read
+if ne hr 0
+ign = write 2 t_ehist 0 len t_ehist
+ret 0
+end
+tot = get g_histn 0
+p = get g_hist_min 0
+fls = ulong 0
+flen = ulong 0
+found = int 0
+while lt p tot bound 131072
+lend = p
+while lt lend tot bound 131072
+if eq get g_hist lend 10
+break
+end
+lend = add lend 1
+end
+if gt lend p
+cn = ulong 0
+while lt add p cn lend bound 64
+if eq get g_hist add p cn 9
+break
+end
+cn = add cn 1
+end
+if eq cn idn
+ok = int 1
+k = ulong 0
+while lt k idn bound 64
+if ne get g_hist add p k get g_m add M_VAL k
+ok = 0
+break
+end
+k = add k 1
+end
+if eq ok 1
+fls = p
+flen = lend
+found = 1
+end
+end
+end
+p = add lend 1
+end
+if eq found 0
+ign = write 2 t_repnf 0 len t_repnf
+ret 0
+end
+mn = h_copy_field fls flen 1 M_ARG2 4096
+put g_arg2n 0 mn
+if eq eq_bufs M_ARG2 mn M_MBASE get g_mbasen 0 0
+sm = swap_model
+if ne sm 0
+ret 2
+end
+if eq eq_bufs M_ARG2 mn M_MBASE get g_mbasen 0 0
+ret 0
+end
+end
+vn = h_copy_field fls flen 2 M_VAL 32
+put g_valn 0 vn
+if eq parse_num 1 0 vn 1
+put g_cw 0 get g_num 0
+end
+vn = h_copy_field fls flen 3 M_VAL 32
+put g_valn 0 vn
+if eq parse_num 1 0 vn 1
+put g_ch 0 get g_num 0
+end
+vn = h_copy_field fls flen 4 M_VAL 32
+put g_valn 0 vn
+if eq parse_num 1 0 vn 1
+put g_cs 0 get g_num 0
+end
+vn = h_copy_field fls flen 5 M_VAL 32
+put g_valn 0 vn
+ignc = parse_cfg
+vn = h_copy_field fls flen 6 M_VAL 32
+put g_valn 0 vn
+if eq parse_num 1 0 vn 1
+put g_cz 0 get g_num 0
+put g_fixed 0 1
+end
+pn = h_copy_field fls flen 9 M_PROMPT 8191
+if eq pn 0
+ign = write 2 t_repnf 0 len t_repnf
+ret 0
+end
+put g_plen 0 pn
+rn = h_copy_field fls flen 10 M_REF 4096
+put g_refn 0 rn
+if gt rn 0
+rr = readable 3 0 rn
+if eq rr 0
+ign = write 2 t_editbad 0 len t_editbad
+ign2 = write 2 g_m add M_REF 0 rn
+ign3 = write 2 t_nl 0 1
+put g_refn 0 0
+ret 0
+end
+end
+hp = handle_prompt
+put g_refn 0 0
+ret hp
+end
+
 note Returns 1 to quit, 2 on fatal error, 0 otherwise.
 fn handle_cmd to int
 split_cmd
@@ -3045,6 +3220,9 @@ ret 0
 end
 if eq cmd_eq t_c_edit 1
 ret do_edit
+end
+if eq cmd_eq t_c_replay 1
+ret do_replay
 end
 if eq cmd_eq t_c_model 1
 if eq get g_arg2n 0 0
