@@ -1,6 +1,6 @@
 target x86linux
 om2
-global g_m uchar 652448
+global g_m uchar 660648
 const M_MODEL ulong 0
 const M_MBASE ulong 8200
 const M_SLOTS ulong 16400
@@ -45,7 +45,8 @@ const M_EDIT ulong 574600
 const M_ENV ulong 582792
 const M_ENVONE ulong 586888
 const M_DIG ulong 652424
-note sigmapulsar: Pure-Omega CLI; one-shot and interactive modes both run bin/sd-worker.
+const M_WRK ulong 652448
+note sigmapulsar: Pure-Omega CLI; one-shot and interactive modes both run a stdin/stdout worker (bin/sd-worker by default, bin/omega-sd-worker fallback, or --worker <path>).
 
 const O_RDONLY int 0
 const O_WRONLY int 1
@@ -61,7 +62,7 @@ const SIGKILL int 9
 const NS_50MS long 50000000
 const NS_1MS long 1000000
 
-text t_usage "Usage: ./sigmapulsar [--model <name-or-path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--neg <text>] [--lora <name[:weight]>] [--ref <image>] [\"<prompt>\"]\n"
+text t_usage "Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--neg <text>] [--lora <name[:weight]>] [--ref <image>] [\"<prompt>\"]\n"
 text t_eopt "sigmapulsar: unknown option\n"
 text t_emiss "sigmapulsar: missing value for option\n"
 text t_esize "sigmapulsar: invalid --size (WxH, W and H 64..2048, multiples of 64)\n"
@@ -71,6 +72,10 @@ text t_emodel "sigmapulsar: invalid --model (empty name)\n"
 text t_enomodel "sigmapulsar: model file not found or not readable: "
 text t_ecfg "sigmapulsar: invalid --cfg (number 0.0..30.0, for example 1, 1.0, 7.5)\n"
 text t_fmodel "--model"
+text t_fworker "--worker"
+text t_ewrkopt "sigmapulsar: invalid --worker (empty or invalid path)\n"
+text t_enowrk "sigmapulsar: worker binary not found or not executable: "
+text t_enodefw "sigmapulsar: no executable worker found (checked ./bin/sd-worker and ./bin/omega-sd-worker)\n"
 text t_fcfg "--cfg"
 text t_fref "--ref"
 text t_fpipe "--pipe"
@@ -111,6 +116,7 @@ text t_recipes "recipes.tsv"
 text t_ehist "sigmapulsar: could not read recipes.tsv\n"
 text t_out "out"
 text t_sdwrk "./bin/sd-worker"
+text t_omwrk "./bin/omega-sd-worker"
 text t_model "models/sd_xl_turbo_1.0_fp16.safetensors"
 text t_steps "4"
 text t_cfg "1.0"
@@ -129,7 +135,7 @@ text t_exitw "exit"
 text t_sp " ("
 text t_ssec "s)\n"
 text t_dot "."
-text t_ework "sigmapulsar: failed to start ./bin/sd-worker\n"
+text t_ework "sigmapulsar: failed to start worker: "
 text t_eready "sigmapulsar: sd-worker exited before READY\n"
 text t_edead "sigmapulsar: sd-worker died\n"
 text t_eproto "sigmapulsar: unexpected worker response\n"
@@ -255,6 +261,8 @@ note next request (empty for text-to-image). g_edit is the :edit path token.
 global g_refn ulong 1
 global g_editn ulong 1
 global g_pipe ulong 1
+global g_wrkn ulong 1
+global g_wrkset ulong 1
 
 note Byte arena. Every uchar buffer is a fixed region of g_m, so one copy routine moves bytes
 note between any two buffers. Regions keep their original capacities; appends that would run past
@@ -723,6 +731,37 @@ ret 1
 end
 
 
+fn worker_from_val to int
+n = get g_valn 0
+if eq n 0
+ret 0
+end
+if gt n 8191
+ret 0
+end
+i = ulong 0
+while lt i n bound 8192
+c = get g_m add M_VAL i
+if eq c 0
+ret 0
+end
+if eq c 9
+ret 0
+end
+if eq c 10
+ret 0
+end
+if eq c 13
+ret 0
+end
+i = add i 1
+end
+copy_bytes M_VAL M_WRK n
+put g_wrkn 0 n
+put g_wrkset 0 1
+ret 1
+end
+
 fn parse_cfg to int
 n = get g_valn 0
 if eq n 0
@@ -802,6 +841,8 @@ put g_loran 0 0
 put g_npos 0 0
 put g_plen 0 0
 put g_pipe 0 0
+put g_wrkn 0 0
+put g_wrkset 0 0
 model_default
 cfg_default
 cnt = ulong argcnt
@@ -812,6 +853,22 @@ if lt n 0
 ret fail_usage t_eextra
 end
 put g_argn 0 ulong n
+if eq arg_eq t_fworker 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 0
+ret fail_usage t_ewrkopt
+end
+okw = worker_from_val
+if eq okw 0
+ret fail_usage t_ewrkopt
+end
+i = add i 1
+continue
+end
 is_size = arg_eq t_fsize
 is_steps = arg_eq t_fsteps
 is_seed = arg_eq t_fseed
@@ -1086,6 +1143,18 @@ p = get g_cur 0
 put g_m add M_PKT p uchar and n 255
 put g_m add M_PKT add p 1 uchar and shr n 8 255
 copy_text (add M_PKT add p 2) t
+put g_cur 0 add add p 2 n
+put g_argc 0 add get g_argc 0 1
+end
+
+fn pkt_add_buf off ulong n ulong to void
+p = get g_cur 0
+if gt add add p 2 n 65536
+ret
+end
+put g_m add M_PKT p uchar and n 255
+put g_m add M_PKT add p 1 uchar and shr n 8 255
+copy_bytes off (add M_PKT add p 2) n
 put g_cur 0 add add p 2 n
 put g_argc 0 add get g_argc 0 1
 end
@@ -1632,7 +1701,7 @@ close_if fd_le g_pin 4
 ret p2
 end
 pkt_reset
-pkt_add t_sdwrk
+pkt_add_buf M_WRK get g_wrkn 0
 sa = pkt_add_slots
 if ne sa 0
 close_if fd_le g_pin 0
@@ -2004,7 +2073,7 @@ end
 fn start_worker to int
 sp = spawn_wrk
 if lt sp 0
-ign = write 2 t_ework 0 len t_ework
+err_path t_ework 4 0 get g_wrkn 0
 ret 1
 end
 rdy = wait_ready
@@ -2361,7 +2430,52 @@ end
 if eq buf 3
 ret M_REF
 end
+if eq buf 4
+ret M_WRK
+end
 ret M_MODEL
+end
+
+fn executable off ulong n ulong to int
+r = faccess g_m off n 1
+if ne r 0
+ret 0
+end
+f = fopen g_m off n O_RDONLY 0
+if lt f 0
+ret 0
+end
+k = read int f g_m add M_RND 0 1
+ign = fclose int f
+if le k 0
+ret 0
+end
+ret 1
+end
+
+fn resolve_worker to int
+if eq get g_wrkset 0 1
+ew = executable M_WRK get g_wrkn 0
+if eq ew 0
+err_path t_enowrk 4 0 get g_wrkn 0
+ret 1
+end
+ret 0
+end
+copy_text M_WRK t_sdwrk
+put g_wrkn 0 len t_sdwrk
+ew1 = executable M_WRK get g_wrkn 0
+if eq ew1 1
+ret 0
+end
+copy_text M_WRK t_omwrk
+put g_wrkn 0 len t_omwrk
+ew2 = executable M_WRK get g_wrkn 0
+if eq ew2 1
+ret 0
+end
+ign = write 2 t_enodefw 0 len t_enodefw
+ret 1
 end
 
 fn readable buf ulong path ulong n ulong to int
@@ -2700,6 +2814,10 @@ ret 1
 end
 mr = resolve_model
 if ne mr 0
+ret 1
+end
+rw = resolve_worker
+if ne rw 0
 ret 1
 end
 if gt get g_refn 0 0

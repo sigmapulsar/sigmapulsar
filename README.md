@@ -99,7 +99,7 @@ FLUX.3 Klein weights:
 ## Usage
 
 ```
-Usage: ./sigmapulsar [--model <name-or-path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--ref <image>] ["<prompt>"]
+Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--ref <image>] ["<prompt>"]
 ```
 
 With a prompt, sigmapulsar makes one image, prints `out/NNNN.png (X.XXs)`, and exits `0`. Without a prompt, it starts interactive mode. An invalid option or value prints an error and exits `1`.
@@ -107,6 +107,7 @@ With a prompt, sigmapulsar makes one image, prints `out/NNNN.png (X.XXs)`, and e
 | Option | Meaning |
 |---|---|
 | `--model <name-or-path>` | Checkpoint or preset (see [Models and presets](#models-and-presets)). |
+| `--worker <path>` | Override the worker binary path. When omitted, sigmapulsar uses `./bin/sd-worker` if executable, otherwise falls back to `./bin/omega-sd-worker`. |
 | `--size WxH` | Width and height, each 64 to 2048 and a multiple of 64 (default `512x512`). |
 | `--steps N` | Sampling steps, 1 to 100 (default `4`, or the preset default). |
 | `--cfg <float>` | Guidance scale, 0.0 to 30.0 (default `1.0`, or the preset default). |
@@ -174,6 +175,25 @@ cp worker/build/sd-worker bin/sd-worker
 
 `sd-worker` links `stable-diffusion.cpp` and ggml statically.
 
+#### Optional zero-C++ CPU worker (`bin/omega-sd-worker`)
+
+If you want a CPU-only SDXL Turbo worker with no C++ toolchain or Vulkan driver, you can optionally build the Pure-Omega `omega-sd-worker` from [`drakestapleton/omega-mv` (`apps/omega-diffusion`)](https://github.com/drakestapleton/omega-mv/tree/main/apps/omega-diffusion) (requires Omega `v1.7.1+`, separately licensed under `LicenseRef-SRCL-1.3`) and place it at `bin/omega-sd-worker` (or pass `--worker <path>`):
+
+```bash
+# Inside a checkout of drakestapleton/omega-mv (x86-64 Linux; use a64 / a64linux / seed/out/omc for ARM64):
+{ printf 'target x86linux\nom2\n'; grep -hv '^om2$' \
+  apps/omega-diffusion/src/hot_bufs.om apps/omega-diffusion/src/png.om \
+  apps/omega-diffusion/src/safetensors.om apps/omega-diffusion/src/vae_math.om \
+  apps/omega-diffusion/src/bpe.om apps/omega-diffusion/src/clip.om \
+  apps/omega-diffusion/src/clip_simd_x86.om apps/omega-diffusion/src/unet.om \
+  apps/omega-diffusion/src/unet_simd_x86.om apps/omega-diffusion/src/vae.om \
+  apps/omega-diffusion/src/vae_simd_x86.om apps/omega-diffusion/src/sampler.om \
+  apps/omega-diffusion/src/worker.om; } > omega-sd-worker.om
+./seed/out/omc-x86_64 < omega-sd-worker.om > bin/omega-sd-worker && chmod +x bin/omega-sd-worker
+```
+
+When `./bin/sd-worker` is present, sigmapulsar continues to use the Vulkan `stable-diffusion.cpp` worker by default unless `--worker` is specified. When only `./bin/omega-sd-worker` is present, sigmapulsar picks it up automatically. Note that `omega-sd-worker` supports SDXL Turbo 1.0 fp16 text-to-image on CPU (not FLUX.3 Klein or `--ref`/`:edit`).
+
 ### Native GUI (`./sigmapulsar-ui`)
 
 Optional minimal SDL3 + Dear ImGui studio frontend talking to `./sigmapulsar --pipe` over stdin/stdout (zero browser, zero HTTP, zero `imgui.ini`, shaders cached in `./cache`):
@@ -193,15 +213,16 @@ Shortcuts: `Ctrl+Enter` generates, `Tab` toggles full-screen canvas, scroll zoom
 
 ```
 sigmapulsar/
-  src/main.om     Pure Omega CLI source
-  worker/         sd_worker.cpp, CMakeLists.txt
-  ui/             sd_ui.cpp, CMakeLists.txt (optional SDL3 + Dear ImGui frontend)
-  bin/sd-worker   static Vulkan worker
-  models/         checkpoints, .tsv presets, and diffusion/, llm/, vae/ for split models, lora/ for LoRAs
-  out/            generated PNG files (out/0001.png, …)
-  cache/          local Vulkan shader cache
-  recipes.tsv     one tab-separated row per successful run
-  sigmapulsar     compiled CLI binary
+  src/main.om           Pure Omega CLI source
+  worker/               sd_worker.cpp, CMakeLists.txt
+  ui/                   sd_ui.cpp, CMakeLists.txt (optional SDL3 + Dear ImGui frontend)
+  bin/sd-worker         static Vulkan worker (default when present)
+  bin/omega-sd-worker   optional Pure-Omega CPU worker (fallback or via --worker)
+  models/               checkpoints, .tsv presets, and diffusion/, llm/, vae/ for split models, lora/ for LoRAs
+  out/                  generated PNG files (out/0001.png, …)
+  cache/                local Vulkan shader cache
+  recipes.tsv           one tab-separated row per successful run
+  sigmapulsar           compiled CLI binary
 ```
 
 For each image, the CLI sends `sd-worker` one 9-column tab-separated line:
@@ -226,4 +247,4 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<promp
 
 sigmapulsar is licensed under the Sovereign Resource Commons License 1.3 (`LicenseRef-SRCL-1.3`). See [LICENSE](LICENSE).
 
-`stable-diffusion.cpp` is MIT licensed. Downloaded model weights are governed by each model's own license.
+`stable-diffusion.cpp` is MIT licensed. The optional `omega-sd-worker` in `drakestapleton/omega-mv` (`apps/omega-diffusion`) is separately licensed under `LicenseRef-SRCL-1.3`. Downloaded model weights are governed by each model's own license.
