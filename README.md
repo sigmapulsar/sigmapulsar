@@ -1,6 +1,12 @@
-![Creating the @sigmapulsar profile image locally with SigmaPulsar 0.0.1 (Omega 1.6.0) and FLUX.3 Klein.](docs/hero.png)
+<p align="center">
+  <img src="docs/icon.png" alt="Sigma Pulsar icon: minimalist glowing pulsar" width="180">
+</p>
 
-*Creating the @sigmapulsar profile image locally with SigmaPulsar 0.0.1 (Omega 1.6.0) and FLUX.3 Klein.*
+<p align="center"><em>SDXL Turbo · 512×512 · 4 steps · cfg 1.0 · seed 42 · 2.52 s</em></p>
+
+![Editing an image in a SigmaPulsar 0.0.1 (Omega 1.6.0) terminal session with FLUX.3 Klein.](docs/hero.png)
+
+*Editing an image in a SigmaPulsar 0.0.1 (Omega 1.6.0) terminal session with FLUX.3 Klein.*
 
 # sigmapulsar
 
