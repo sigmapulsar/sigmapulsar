@@ -2,9 +2,9 @@
 
 *Creating the @sigmapulsar profile image locally with SigmaPulsar 0.0.1 (Omega 1.6.0) and FLUX.3 Klein.*
 
-# sigmapulsar
+# SigmaPulsar
 
-**sigmapulsar** is a minimal, self-contained local image studio for Linux (terminal CLI + optional SDL3/Dear ImGui desktop UI). The core is a Pure-Omega static x86-64 Linux ELF CLI (`3,975` lines, `107,302` bytes, zero Python, zero libc, zero `.sh` scripts, zero dotfiles) that wraps a static Vulkan warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) worker over stdin/stdout pipes. It generates and edits images, with inline previews in Konsole, Kitty, Ghostty, or WezTerm, or in `./sigmapulsar-ui`. 100% offline, local, and SRCL-1.3 licensed — zero API calls, zero telemetry, zero network sockets.
+**SigmaPulsar** is a minimal, self-contained local image studio for Linux, with a terminal CLI and an optional SDL3/Dear ImGui desktop UI. Its core is a single Pure-Omega static x86-64 binary (`3,975` lines, `107,302` bytes — no Python, libc, `.sh` scripts, or dotfiles) talking to a warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker (or an optional Pure-Omega CPU worker) over plain stdin/stdout pipes. It generates and edits images 100% offline under SRCL-1.3 — zero API calls, zero telemetry, zero network sockets — with inline previews in Konsole, Kitty, Ghostty, or WezTerm, or in `./sigmapulsar-ui`.
 
 Pinned stack:
 
@@ -31,7 +31,7 @@ Then, inside the interactive session:
 
 ## Showcase
 
-Two text-to-image renders made locally with sigmapulsar. Settings and prompts are from their `recipes.tsv` rows.
+Two text-to-image renders made locally with SigmaPulsar. Settings and prompts are from their `recipes.tsv` rows.
 
 | Red fox in snow | Sailboat at sunset |
 |---|---|
@@ -102,12 +102,12 @@ FLUX.3 Klein weights:
 Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--neg <text>] [--lora <name[:weight]>] [--ref <image>] ["<prompt>"]
 ```
 
-With a prompt, sigmapulsar makes one image, prints `out/NNNN.png (X.XXs)`, and exits `0`. Without a prompt, it starts interactive mode. An invalid option or value prints an error and exits `1`.
+With a prompt, SigmaPulsar makes one image, prints `out/NNNN.png (X.XXs)`, and exits `0`. Without a prompt, it starts interactive mode. An invalid option or value prints an error and exits `1`.
 
 | Option | Meaning |
 |---|---|
 | `--model <name-or-path>` | Checkpoint or preset (see [Models and presets](#models-and-presets)). |
-| `--worker <path>` | Override the worker binary path. When omitted, sigmapulsar uses `./bin/sd-worker` if executable, otherwise falls back to `./bin/omega-sd-worker`. |
+| `--worker <path>` | Override the worker binary path. When omitted, SigmaPulsar uses `./bin/sd-worker` if executable, otherwise falls back to `./bin/omega-sd-worker`. |
 | `--size WxH` | Width and height, each 64 to 2048 and a multiple of 64 (default `512x512`). |
 | `--steps N` | Sampling steps, 1 to 100 (default `4`, or the preset default). |
 | `--cfg <float>` | Guidance scale, 0.0 to 30.0 (default `1.0`, or the preset default). |
@@ -239,6 +239,6 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	
 
 ## License
 
-sigmapulsar is licensed under the Sovereign Resource Commons License 1.3 (`LicenseRef-SRCL-1.3`). See [LICENSE](LICENSE).
+SigmaPulsar is licensed under the Sovereign Resource Commons License 1.3 (`LicenseRef-SRCL-1.3`). See [LICENSE](LICENSE).
 
 `stable-diffusion.cpp` and Dear ImGui are MIT licensed; SDL3 is zlib licensed. The optional `omega-sd-worker` in `drakestapleton/omega-mv` (`apps/omega-diffusion`) is also licensed under `LicenseRef-SRCL-1.3`. Downloaded model weights are governed by each model's own license.
