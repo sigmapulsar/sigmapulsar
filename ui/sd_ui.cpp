@@ -224,6 +224,21 @@ static void SDLCALL on_file_picked(void* ud, const char* const* files, int) {
   ps->pending = files[0];
 }
 
+static void set_window_icon(SDL_Window* win) {
+  std::string path = "ui/icon.png";
+  std::error_code ec;
+  if (!fs::exists(path, ec))
+    if (const char* base = SDL_GetBasePath()) path = std::string(base) + path;
+  int w = 0, h = 0, ch = 0;
+  if (unsigned char* px = stbi_load(path.c_str(), &w, &h, &ch, 4)) {
+    if (SDL_Surface* sf = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, px, w * 4)) {
+      SDL_SetWindowIcon(win, sf);
+      SDL_DestroySurface(sf);
+    }
+    stbi_image_free(px);
+  }
+}
+
 int main() {
   mkdir("./cache", 0755);
   setenv("XDG_CACHE_HOME", "./cache", 1);
@@ -231,8 +246,11 @@ int main() {
   std::signal(SIGINT, on_sig);
   std::signal(SIGTERM, on_sig);
 
+  SDL_SetAppMetadata("sigmapulsar", nullptr, "com.sigmapulsar.ui");
   if (!SDL_Init(SDL_INIT_VIDEO)) { std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1; }
-  SDL_Window* win = SDL_CreateWindow("sigmapulsar", 1280, 800, SDL_WINDOW_RESIZABLE);
+  float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+  SDL_Window* win = SDL_CreateWindow("sigmapulsar", (int)(1280 * main_scale), (int)(800 * main_scale),
+                                    SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
   SDL_Renderer* ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;
   if (!win || !ren) {
     std::fprintf(stderr, "SDL window/renderer: %s\n", SDL_GetError());
@@ -241,6 +259,9 @@ int main() {
     return 1;
   }
   SDL_SetRenderVSync(ren, 1);
+  set_window_icon(win);
+  float ui_scale = SDL_GetWindowDisplayScale(win) / SDL_GetWindowPixelDensity(win);
+  if (!(ui_scale > 0.0f)) ui_scale = 1.0f;
 
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
@@ -255,6 +276,8 @@ int main() {
     if (access(fp, R_OK) == 0) { io.Fonts->AddFontFromFileTTF(fp, 16.0f); break; }
   }
   apply_theme();
+  ImGui::GetStyle().ScaleAllSizes(ui_scale);
+  ImGui::GetStyle().FontScaleDpi = ui_scale;
   ImGui_ImplSDL3_InitForSDLRenderer(win, ren);
   ImGui_ImplSDLRenderer3_Init(ren);
 
@@ -334,6 +357,10 @@ int main() {
       }
     }
 
+    if (float s = SDL_GetWindowDisplayScale(win) / SDL_GetWindowPixelDensity(win); s > 0.0f && s != ui_scale) {
+      ImGui::GetStyle().ScaleAllSizes(s / ui_scale);
+      ImGui::GetStyle().FontScaleDpi = ui_scale = s;
+    }
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
@@ -488,6 +515,7 @@ int main() {
     ImGui::End();
 
     ImGui::Render();
+    SDL_SetRenderScale(ren, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
     SDL_SetRenderDrawColor(ren, 20, 20, 22, 255);
     SDL_RenderClear(ren);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), ren);
