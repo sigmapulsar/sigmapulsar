@@ -117,14 +117,14 @@ Model page: [Black Forest Labs FLUX.3 Image Klein](https://huggingface.co/black-
 <summary>CLI options and interactive commands</summary>
 
 ```
-Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--neg <text>] [--lora <name[:weight]>] [--ref <image>] ["<prompt>"]
+Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--neg <text>] [--lora <name[:weight]>] [--ref <image>] [--init <image> --mask <png>|--region x,y,w,h [--strength F]] [--agent] ["<prompt>"]
 ```
 With a prompt, SigmaPulsar makes one image, prints `out/NNNN.png (X.XXs)`, and exits `0`. Without a prompt, it starts interactive mode. An invalid option or value prints an error and exits `1`.
 | Option | Meaning |
 |---|---|
 | `--model <name-or-path>` | Checkpoint or preset (see [Models](#models)). |
 | `--worker <path>` | Override the worker binary path. When omitted, SigmaPulsar uses `./bin/sd-worker` if executable, otherwise falls back to `./bin/omega-sd-worker`. |
-| `--size WxH` | Width and height, each 64 to 2048 and a multiple of 64 (default `512x512`). |
+| `--size WxH` | Width and height, each 64 to 4096 and a multiple of 64 (default `512x512`). |
 | `--steps N` | Sampling steps, 1 to 100 (default `4`, or the preset default). |
 | `--cfg <float>` | Guidance scale, 0.0 to 30.0 (default `1.0`, or the preset default). |
 | `--seed N` | Fixed seed, 0 to 2147483647. Without it, each image gets a new random seed from `/dev/urandom`. |
@@ -132,6 +132,14 @@ With a prompt, SigmaPulsar makes one image, prints `out/NNNN.png (X.XXs)`, and e
 | `--neg <text>` | Negative prompt (takes effect when `--cfg` > `1.0`). |
 | `--lora <name[:weight]>` | Apply one LoRA (weight defaults to `1.0`). A bare name loads `models/lora/<name>`, trying `.safetensors` then `.gguf` if needed; a path with `/` is used as given. |
 | `--ref <image>` | One-shot only: edit this image, with the prompt as the instruction. Needs a model with native image editing, such as FLUX.3 Klein. In interactive mode use `:edit`. |
+| `--init <image>` | Base image for masked inpainting (paired with `--mask` or `--region`). |
+| `--mask <png>` | Grayscale mask PNG (white = edit, black = keep) for masked editing. |
+| `--region x,y,w,h` | Rectangular mask region in pixels for masked editing. |
+| `--strength F` | Masked edit strength, 0.0 to 1.0 (default `0.85`). |
+| `--models` | List available presets and checkpoints and exit. |
+| `--recipe <id>` | Print a saved recipe from `recipes.tsv` (`last` for latest). |
+| `--notes` / `--note-done <id>` | List open UI correction notes from `notes.txt`, or mark one done. |
+| `--agent` | Emit plain-text key-value blocks for agent tooling (see `AGENTS.md`). |
 | `--pipe` | Machine-readable stdin/stdout mode used by `./sigmapulsar-ui` (`READY`, `OK\t<id>\t<path>\t<ms>\t<seed>`, `ERR <msg>`). |
 Interactive mode prints a hint line, then a status bar (e.g. `sigmapulsar · flux3-klein · 1024x576 · 16 steps · cfg 1.0 · seed random`) and a `> ` prompt before each input. Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each success prints `  out/NNNN.png (X.XXs · seed N)`, followed by an inline preview in Konsole, Kitty, Ghostty, or WezTerm.
 | Command | Effect |
@@ -183,6 +191,7 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	
 ```
 sigmapulsar/
   Makefile              builds ./sigmapulsar from src/*.om
+  AGENTS.md             agent-first CLI and masked-edit workflow
   src/*.om              Pure Omega CLI source modules
   worker/               sd_worker.cpp, CMakeLists.txt
   ui/                   sd_ui.cpp, CMakeLists.txt (optional SDL3 + Dear ImGui frontend)
@@ -218,7 +227,8 @@ omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sig
 
 - **`v0.1.0`** — Pure-Omega CLI, warm Vulkan GPU (`sd-worker`) and CPU (`omega-sd-worker`) workers over pipes, interactive REPL, `recipes.tsv`, FLUX.3 Klein & SDXL Turbo presets, `--ref` / `:edit`, `--lora`, `--neg`, and inline terminal previews.
 - **`v0.2.0`** — Optional SDL3 + Dear ImGui desktop UI (`./sigmapulsar-ui`) with live step progress, keyboard-driven `Options` panel, filmstrip browsing, and reference editing.
-- **Next** — Highlight-to-fix masked editing (`--mask` / `--region` + UI brush), agent-first structured CLI output (`--json`, `--models`, `--recipe`), and prebuilt Linux x86-64 releases.
+- **`v0.3.0`** — Masked editing (`--init`, `--mask`, `--region`, `--strength`, feathered blend, UI `Brush` / `Box` mask bar), agent-first plain-text block CLI (`--agent`, `--models`, `--recipe`, `--notes`, `AGENTS.md`), cancel + error banner, `4096` size cap, ratio frame preview, and UI polish.
+- **Next** — Optional `Guide` drawer for SI + human collaboration, canvas pan while zoomed, and prebuilt Linux x86-64 releases.
 
 ## License
 
