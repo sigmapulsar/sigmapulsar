@@ -8,11 +8,6 @@ const M_SAMP ulong 90200
 const M_CFGB ulong 90232
 const M_PPATH ulong 90264
 const M_BK_MODEL ulong 98474
-const M_BK_MBASE ulong 106674
-const M_BK_SLOTS ulong 114874
-const M_BK_SAMP ulong 188674
-const M_BK_CFG ulong 188706
-const M_BK_PPATH ulong 188738
 const M_PRE ulong 196948
 const M_CFGSAVE ulong 262484
 const M_PROMPT ulong 262516
@@ -28,9 +23,6 @@ const M_DURTXT ulong 443272
 const M_ARG ulong 443296
 const M_VAL ulong 451488
 const M_TWT ulong 459680
-const M_THT ulong 459692
-const M_TST ulong 459704
-const M_TZT ulong 459716
 const M_RND ulong 459728
 const M_CMD ulong 459732
 const M_ARG2 ulong 459796
@@ -56,7 +48,6 @@ const MODE_0644 int 420
 const MODE_0755 int 493
 const EEXIST long -17
 const ENOENT long -2
-const PROMPT_CAP ulong 8192
 const WNOHANG int 1
 const SIGKILL int 9
 const NS_50MS long 50000000
@@ -118,7 +109,6 @@ text t_out "out"
 text t_sdwrk "./bin/sd-worker"
 text t_omwrk "./bin/omega-sd-worker"
 text t_model "models/sd_xl_turbo_1.0_fp16.safetensors"
-text t_steps "4"
 text t_cfg "1.0"
 text t_outpre "out/"
 text t_png ".png"
@@ -135,7 +125,6 @@ text t_quit "quit"
 text t_exitw "exit"
 text t_sp " ("
 text t_ssec "s)\n"
-text t_dot "."
 text t_ework "sigmapulsar: failed to start worker: "
 text t_eready "sigmapulsar: sd-worker exited before READY\n"
 text t_edead "sigmapulsar: sd-worker died\n"
@@ -202,7 +191,6 @@ global g_wpid long 1
 global g_llen ulong 1
 global g_rlen ulong 1
 global g_reqn ulong 1
-global g_dms ulong 1
 global g_durn ulong 1
 global g_eof ulong 1
 global g_argn ulong 1

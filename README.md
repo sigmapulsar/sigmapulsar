@@ -4,7 +4,7 @@
 
 # SigmaPulsar
 
-**SigmaPulsar** is a minimal, self-contained local image studio for Linux, with a terminal CLI and an optional SDL3/Dear ImGui desktop UI. Its core is a single Pure-Omega static x86-64 binary (`3,975` lines, `107,302` bytes — no Python, libc, `.sh` scripts, or dotfiles) talking to a warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker (or an optional Pure-Omega CPU worker) over plain stdin/stdout pipes. It generates and edits images 100% offline under SRCL-1.3 — zero API calls, zero telemetry, zero network sockets — with inline previews in Konsole, Kitty, Ghostty, or WezTerm, or in `./sigmapulsar-ui`.
+**SigmaPulsar** is a minimal, self-contained local image studio for Linux, with a terminal CLI and an optional SDL3/Dear ImGui desktop UI. Its core is a single Pure-Omega static x86-64 binary (no Python, libc, `.sh` scripts, or dotfiles) talking to a warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker (or an optional Pure-Omega CPU worker) over plain stdin/stdout pipes. It generates and edits images 100% offline under SRCL-1.3 — zero API calls, zero telemetry, zero network sockets — with inline previews in Konsole, Kitty, Ghostty, or WezTerm, or in `./sigmapulsar-ui`.
 
 Pinned stack:
 
@@ -56,8 +56,6 @@ Measured on a 24 GB Vulkan GPU with `stable-diffusion.cpp` commit `d47b15f`. "Wa
 | FLUX.3 Image Klein Q8_0 | `:edit` | 1024×576 | 16 | `6.09 s` warm |
 | FLUX.3 Image Klein Q8_0 | one-shot `--ref` | 1024×576 | 16 | `8.66 s` |
 | FLUX.3 Image Klein Q8_0 | `:edit`, cold | 1024×576 | 16 | `32.90 s` (incl. `13.14 s` VAE upload) |
-
-Footprint: `src/*.om` (`3,975` lines) compiles to a `107,302`-byte static x86-64 ELF; `worker/sd_worker.cpp` is `284` lines.
 
 ## Models and presets
 

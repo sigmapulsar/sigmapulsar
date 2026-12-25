@@ -28,7 +28,6 @@ text t_c_model ":model"
 text t_help1 "  :size WxH        change size (64..2048, multiples of 64)\n  :steps N         change steps (1..100)\n  :cfg F           change cfg (0.0..30.0)\n  :seed N|random   lock a seed or use a new random seed per image\n  :n N             images per prompt (1..16; sequential seeds if locked)\n  :neg [TEXT]      set negative prompt (omit TEXT to clear; needs cfg > 1.0)\n  :lora [NAME[:W]]  set LoRA from models/lora/ or a path, weight W (default 1.0; omit to clear)\n  :model NAME      switch model or preset (keeps the current one if invalid)\n"
 text t_help2 "  :replay ID       re-run a recipe from recipes.tsv with its exact settings\n  :history         show the last 10 runs from recipes.tsv\n  :open            open the last image in the desktop image viewer\n  :help            show this list\n  :quit  :q        unload the model and exit (also quit, exit, Ctrl+D)\n"
 text t_unknown "unknown command (try :help)\n"
-text t_usage2 "usage: "
 text t_noimg "no image generated yet\n"
 text t_nohist "no history yet\n"
 text t_switched "model: "
@@ -88,11 +87,7 @@ buf_text 2 t_sbname
 buf_text 2 t_dotsep
 buf_text 2 t_reset
 buf_text 2 t_cyan
-i = ulong 0
-while lt i get g_mbasen 0 bound 8200
-buf_putc 2 get g_m add M_MBASE i
-i = add i 1
-end
+buf_add 2 M_MBASE get g_mbasen 0
 buf_text 2 t_reset
 buf_text 2 t_dim
 buf_text 2 t_dotsep
@@ -104,11 +99,7 @@ o_num get g_cs 0
 buf_text 2 t_sbsteps
 buf_text 2 t_dotsep
 buf_text 2 t_sbcfg
-i = 0
-while lt i get g_cfgn 0 bound 32
-buf_putc 2 get g_m add M_CFGB i
-i = add i 1
-end
+buf_add 2 M_CFGB get g_cfgn 0
 buf_text 2 t_dotsep
 buf_text 2 t_sbseed
 if eq get g_fixed 0 1
@@ -151,11 +142,7 @@ end
 fn print_iok ms ulong to void
 buf_setlen 2 0
 buf_text 2 t_ind
-i = ulong 0
-while lt i 12 bound 16
-buf_putc 2 get g_m add M_OPATH i
-i = add i 1
-end
+buf_add 2 M_OPATH 12
 buf_text 2 t_sp
 secs = div ms 1000
 hund = div rem ms 1000 10
@@ -283,20 +270,6 @@ end
 
 fn arg2_is_random to int
 ret text_eq M_ARG2 get g_arg2n 0 t_random
-end
-
-
-fn err_use msg view uchar * t view uchar * to void
-ign = write 2 msg 0 len msg
-buf_setlen 2 0
-buf_text 2 t_usage2
-buf_text 2 t
-if eq len t len t_c_seed
-buf_text 2 t_sp
-buf_text 2 t_random
-end
-buf_putc 2 10
-o_flush
 end
 
 note :history reads the last 128 KiB of recipes.tsv via fseek and prints up to 10 complete rows.
@@ -540,12 +513,7 @@ ret
 end
 pkt_reset
 pkt_add t_xdg
-p = get g_cur 0
-put g_m add M_PKT p 12
-put g_m add M_PKT add p 1 0
-copy_bytes M_LAST (add M_PKT add p 2) 12
-put g_cur 0 add p 14
-put g_argc 0 add get g_argc 0 1
+pkt_add_buf M_LAST 12
 plen = pkt_finish
 elen = env_build 1
 pid = fork
@@ -654,11 +622,7 @@ ret 0
 end
 buf_setlen 2 0
 buf_text 2 t_switched
-i = ulong 0
-while lt i get g_mbasen 0 bound 8200
-buf_putc 2 get g_m add M_MBASE i
-i = add i 1
-end
+buf_add 2 M_MBASE get g_mbasen 0
 buf_text 2 t_nl
 o_flush
 ret 0

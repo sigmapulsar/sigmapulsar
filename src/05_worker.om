@@ -98,17 +98,9 @@ sn = len t_scache
 if gt add add kn pn sn 4096
 ret
 end
-i = ulong 0
-while lt i kn bound 64
-put g_m add M_ENVONE i get k i
-i = add i 1
-end
+copy_text M_ENVONE k
 copy_bytes M_PWD (add M_ENVONE kn) pn
-i = ulong 0
-while lt i sn bound 16
-put g_m add M_ENVONE add add kn pn i get t_scache i
-i = add i 1
-end
+copy_text (add M_ENVONE add kn pn) t_scache
 put g_envonen 0 add add kn pn sn
 env_put 0
 end
@@ -321,19 +313,7 @@ if eq get g_m add M_RSP sub ln 1 13
 put g_rlen 0 sub ln 1
 end
 end
-ln = get g_rlen 0
-if ne ln 5
-continue
-end
-ok = ulong 1
-i = ulong 0
-while lt i 5 bound 8
-if ne get g_m add M_RSP i get t_ready i
-ok = 0
-end
-i = add i 1
-end
-if eq ok 1
+if eq text_eq M_RSP get g_rlen 0 t_ready 1
 ret 0
 end
 end
@@ -396,11 +376,7 @@ end
 
 fn build_req to void
 buf_setlen 1 0
-i = ulong 0
-while lt i 12 bound 16
-buf_putc 1 get g_m add M_OPATH i
-i = add i 1
-end
+buf_add 1 M_OPATH 12
 buf_text 1 t_tab
 buf_add 1 add M_TWT 0 buf_len 3
 buf_text 1 t_tab
@@ -412,40 +388,25 @@ buf_add 1 M_CFGB get g_cfgn 0
 buf_text 1 t_tab
 buf_add 1 add M_TWT 36 buf_len 6
 buf_text 1 t_tab
-i = 0
-n = get g_sampn 0
-while lt i n bound 32
-buf_putc 1 get g_m add M_SAMP i
-i = add i 1
-end
+buf_add 1 M_SAMP get g_sampn 0
 buf_text 1 t_tab
-i = 0
-n = get g_refn 0
-while lt i n bound 8192
-buf_putc 1 get g_m add M_REF i
-i = add i 1
-end
+buf_add 1 M_REF get g_refn 0
 buf_text 1 t_tab
 if gt add get g_negn 0 get g_loran 0 0
-i = 0
-n = get g_negn 0
+i = ulong 0
+n = ulong get g_negn 0
 while lt i n bound 4096
 buf_putc 1 get g_neg i
 i = add i 1
 end
 buf_text 1 t_tab
 end
-i = 0
-n = get g_plen 0
-while lt i n bound 8192
-buf_putc 1 get g_m add M_PROMPT i
-i = add i 1
-end
+buf_add 1 M_PROMPT get g_plen 0
 if gt add get g_negn 0 get g_loran 0 0
 buf_text 1 t_tab
 if gt get g_loran 0 0
 lora_resolve
-i = 0
+i = ulong 0
 while lt i get g_lresn 0 bound 4128
 buf_putc 1 get g_lres i
 i = add i 1
@@ -572,7 +533,7 @@ end
 ret 0
 end
 
-note Milliseconds since t0 (at least 1), stored in g_dms with its decimal text in the duration text.
+note Milliseconds since t0 (at least 1), with its decimal text in the duration text.
 fn elapsed_ms t0 long to ulong
 t1 = monons
 dms = ulong 0
@@ -582,7 +543,6 @@ end
 if eq dms 0
 dms = 1
 end
-put g_dms 0 dms
 format_dur dms
 ret dms
 end
