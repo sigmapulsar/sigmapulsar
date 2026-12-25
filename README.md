@@ -225,9 +225,9 @@ omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sig
 
 ## Milestones
 
-- **`v0.1.0`** — Pure-Omega CLI, warm Vulkan GPU (`sd-worker`) and CPU (`omega-sd-worker`) workers over pipes, interactive REPL, `recipes.tsv`, FLUX.3 Klein & SDXL Turbo presets, `--ref` / `:edit`, `--lora`, `--neg`, and inline terminal previews.
-- **`v0.2.0`** — Optional SDL3 + Dear ImGui desktop UI (`./sigmapulsar-ui`) with live step progress, keyboard-driven `Options` panel, filmstrip browsing, and reference editing.
-- **`v0.3.0`** — Masked editing (`--init`, `--mask`, `--region`, `--strength`, feathered blend, UI `Brush` / `Box` mask bar), agent-first plain-text block CLI (`--agent`, `--models`, `--recipe`, `--notes`, `AGENTS.md`), cancel + error banner, `4096` size cap, ratio frame preview, and UI polish.
+- **`0.1.0`** — Pure-Omega CLI, warm Vulkan GPU (`sd-worker`) and CPU (`omega-sd-worker`) workers over pipes, interactive REPL, `recipes.tsv`, FLUX.3 Klein & SDXL Turbo presets, `--ref` / `:edit`, `--lora`, `--neg`, and inline terminal previews.
+- **`0.2.0`** — Optional SDL3 + Dear ImGui desktop UI (`./sigmapulsar-ui`) with live step progress, keyboard-driven `Options` panel, filmstrip browsing, and reference editing.
+- **`0.3.0`** — Masked editing (`--init`, `--mask`, `--region`, `--strength`, feathered blend, UI `Brush` / `Box` mask bar), agent-first plain-text block CLI (`--agent`, `--models`, `--recipe`, `--notes`, `AGENTS.md`), cancel + error banner, `4096` size cap, ratio frame preview, and UI polish.
 - **Next** — Optional `Guide` drawer for SI + human collaboration, canvas pan while zoomed, and prebuilt Linux x86-64 releases.
 
 ## License
