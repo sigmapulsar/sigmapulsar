@@ -17,6 +17,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <math.h>
+
+#define STB_IMAGE_RESIZE_IMPLEMENTATION
+#include "stb_image_resize.h"
+
 static void sd_log(enum sd_log_level_t level, const char* text, void* data) {
     (void)level;
     (void)data;
@@ -65,6 +70,7 @@ static void box_blur(uint8_t* a, uint8_t* t, int w, int h, int r) {
 
 // Keep the init image where the mask is black and use the generated image where it is white;
 // a ~12 px box-blurred band along the mask edge alpha-blends the two, so there is no hard seam.
+static int write_png(const char* path, const sd_tensor_t* image);
 static int lock_unmasked(const sd_tensor_t* image) {
     if (!g_mask_px || !g_init_px) return 1;
     if (!image || sd_tensor_type(image) != SD_TENSOR_U8 || sd_tensor_rank(image) != 3) return 0;
@@ -100,6 +106,222 @@ static int lock_unmasked(const sd_tensor_t* image) {
     free(a);
     free(t);
     return 1;
+}
+
+
+// Auto crop-to-mask inpainting state (per request).
+static int g_crop = 0, g_cx = 0, g_cy = 0, g_cw = 0, g_ch = 0, g_fr = 0, g_dw = 0, g_dh = 0;
+
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+static int r64(double v) { return (int)floor(v / 64.0 + 0.5) * 64; }
+
+static unsigned char* resize_u8(const unsigned char* src, int sw, int sh, int c, int dw, int dh) {
+    unsigned char* dst = (unsigned char*)malloc((size_t)dw * (size_t)dh * (size_t)c);
+    if (!dst) return NULL;
+    if (sw == dw && sh == dh) memcpy(dst, src, (size_t)dw * (size_t)dh * (size_t)c);
+    else if (!stbir_resize_uint8(src, sw, sh, 0, dst, dw, dh, 0, c)) { free(dst); return NULL; }
+    return dst;
+}
+
+static unsigned char* crop_copy(const unsigned char* src, int sw, int c, int x0, int y0, int cw, int ch) {
+    unsigned char* dst = (unsigned char*)malloc((size_t)cw * (size_t)ch * (size_t)c);
+    for (int y = 0; dst && y < ch; ++y)
+        memcpy(dst + (size_t)y * (size_t)cw * (size_t)c, src + ((size_t)(y0 + y) * (size_t)sw + (size_t)x0) * (size_t)c,
+               (size_t)cw * (size_t)c);
+    return dst;
+}
+
+// Two-pass 3-4 chamfer distance transform; seeds are pixels where d == 0.
+static void chamfer(float* d, int w, int h) {
+    const float D = 1.41421356f;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            float v = d[y * w + x];
+            if (x) v = fminf(v, d[y * w + x - 1] + 1);
+            if (y) v = fminf(v, d[(y - 1) * w + x] + 1);
+            if (x && y) v = fminf(v, d[(y - 1) * w + x - 1] + D);
+            if (y && x + 1 < w) v = fminf(v, d[(y - 1) * w + x + 1] + D);
+            d[y * w + x] = v;
+        }
+    for (int y = h - 1; y >= 0; --y)
+        for (int x = w - 1; x >= 0; --x) {
+            float v = d[y * w + x];
+            if (x + 1 < w) v = fminf(v, d[y * w + x + 1] + 1);
+            if (y + 1 < h) v = fminf(v, d[(y + 1) * w + x] + 1);
+            if (x + 1 < w && y + 1 < h) v = fminf(v, d[(y + 1) * w + x + 1] + D);
+            if (x && y + 1 < h) v = fminf(v, d[(y + 1) * w + x - 1] + D);
+            d[y * w + x] = v;
+        }
+}
+
+// Picks the crop and diffusion size, then swaps in the resized crop init and mask tensors.
+static const char* prep_crop(sd_img_gen_opt_t* opt, sd_tensor_t** it, sd_tensor_t** mt) {
+    const int W = g_iw, H = g_ih;
+    int x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x)
+            if (g_mask_px[(size_t)y * (size_t)W + (size_t)x] > 127) {
+                x0 = x < x0 ? x : x0; x1 = x > x1 ? x : x1;
+                y0 = y < y0 ? y : y0; y1 = y > y1 ? y : y1;
+            }
+    if (x1 < 0) return NULL;
+    int mw = x1 - x0 + 1, mh = y1 - y0 + 1;
+    int big = (uint64_t)W * (uint64_t)H > 1024ULL * 1024ULL;
+    int px = mw * 3 / 4 > 128 ? mw * 3 / 4 : 128, py = mh * 3 / 4 > 128 ? mh * 3 / 4 : 128;
+    g_cx = big && x0 - px > 0 ? x0 - px : 0;
+    g_cy = big && y0 - py > 0 ? y0 - py : 0;
+    g_cw = big ? (x1 + px < W - 1 ? x1 + px : W - 1) - g_cx + 1 : W;
+    g_ch = big ? (y1 + py < H - 1 ? y1 + py : H - 1) - g_cy + 1 : H;
+    if (!big || (uint64_t)g_cw * (uint64_t)g_ch * 100 >= (uint64_t)W * (uint64_t)H * 65) {
+        g_cx = 0; g_cy = 0; g_cw = W; g_ch = H;
+    }
+    double dw = g_cw, dh = g_ch;
+    if (big && (uint64_t)g_cw * (uint64_t)g_ch < 1024ULL * 1024ULL) {
+        double s = sqrt(1024.0 * 1024.0 / (dw * dh));
+        if (fmax(dw, dh) * s > 1536.0) s = 1536.0 / fmax(dw, dh);
+        dw *= s; dh *= s;
+    }
+    g_dw = big ? clampi(r64(dw), 256, 3072) : r64(dw);
+    g_dh = big ? clampi(r64(dh), 256, 3072) : r64(dh);
+    if (g_dw < 64) g_dw = 64;
+    if (g_dh < 64) g_dh = 64;
+    while ((int64_t)g_dw * g_dh > 9437184LL) {
+        if (g_dw >= g_dh) g_dw -= 64; else g_dh -= 64;
+    }
+    int ms = mw < mh ? mw : mh;
+    g_fr = clampi((int)(0.12 * ms), 12, 32);
+    int cap = ms / 3 > 4 ? ms / 3 : 4;
+    if (g_fr > cap) g_fr = cap;
+    unsigned char* ci = crop_copy(g_init_px, W, 3, g_cx, g_cy, g_cw, g_ch);
+    unsigned char* cm = crop_copy(g_mask_px, W, 1, g_cx, g_cy, g_cw, g_ch);
+    unsigned char* ri = ci ? resize_u8(ci, g_cw, g_ch, 3, g_dw, g_dh) : NULL;
+    unsigned char* rm = cm ? resize_u8(cm, g_cw, g_ch, 1, g_dw, g_dh) : NULL;
+    if (rm) {
+        size_t dn = (size_t)g_dw * (size_t)g_dh;
+        float* dd = (float*)malloc(dn * sizeof(float));
+        if (dd) {
+            for (size_t i = 0; i < dn; ++i) dd[i] = rm[i] > 127 ? 1e9f : 0.0f;
+            chamfer(dd, g_dw, g_dh);
+            float ramp = (float)g_fr * 0.5f * (float)g_dw / (float)g_cw;
+            if (ramp < 1.0f) ramp = 1.0f;
+            for (size_t i = 0; i < dn; ++i) {
+                if (rm[i] <= 127) { rm[i] = 0; continue; }
+                float t = dd[i] / ramp;
+                if (t > 1.0f) t = 1.0f;
+                rm[i] = (unsigned char)(255.0f * t * t * (3.0f - 2.0f * t) + 0.5f);
+            }
+            free(dd);
+        }
+    }
+    free(ci);
+    free(cm);
+    if (!ri || !rm) { free(ri); free(rm); return "ERR cannot crop\n"; }
+    int64_t ishape[3] = {3, g_dw, g_dh}, mshape[3] = {1, g_dw, g_dh};
+    sd_tensor_t* ni = sd_tensor_create(SD_TENSOR_U8, 3, ishape, ri, (size_t)3 * (size_t)g_dw * (size_t)g_dh);
+    sd_tensor_t* nm = sd_tensor_create(SD_TENSOR_U8, 3, mshape, rm, (size_t)g_dw * (size_t)g_dh);
+    free(ri);
+    free(rm);
+    if (!ni || !nm || sd_opt_set_tensor(opt, "init_image", ni) != SD_STATUS_OK ||
+        sd_opt_set_tensor(opt, "mask_image", nm) != SD_STATUS_OK) {
+        sd_tensor_free(ni);
+        sd_tensor_free(nm);
+        return "ERR cannot use crop\n";
+    }
+    sd_tensor_free(*it);
+    sd_tensor_free(*mt);
+    *it = ni;
+    *mt = nm;
+    g_crop = 1;
+    fprintf(stderr, "[crop] mask=%dx%d crop=%dx%d@%d,%d diff=%dx%d feather=%dpx\n", mw, mh, g_cw, g_ch, g_cx, g_cy, g_dw,
+            g_dh, g_fr);
+    return NULL;
+}
+
+// Seam-ring color match, inward feather, composite onto the untouched original, write full-size PNG.
+static int finish_crop(const char* path, const sd_tensor_t* image) {
+    if (!image || sd_tensor_type(image) != SD_TENSOR_U8 || sd_tensor_rank(image) != 3) return 0;
+    int64_t c = sd_tensor_dim(image, 0), gw = sd_tensor_dim(image, 1), gh = sd_tensor_dim(image, 2);
+    const uint8_t* src = (const uint8_t*)sd_tensor_data(image);
+    if (!src || c < 3 || gw < 1 || gh < 1) return 0;
+    const int W = g_iw, H = g_ih, cw = g_cw, ch = g_ch;
+    size_t cn = (size_t)cw * (size_t)ch;
+    uint8_t* gi = (uint8_t*)malloc((size_t)gw * (size_t)gh * 3);
+    uint8_t* mc = crop_copy(g_mask_px, W, 1, g_cx, g_cy, cw, ch);
+    uint8_t* oc = crop_copy(g_init_px, W, 3, g_cx, g_cy, cw, ch);
+    float* dist = (float*)malloc(cn * sizeof(float));
+    if (!gi || !mc || !oc || !dist) { free(gi); free(mc); free(oc); free(dist); return 0; }
+    for (int64_t y = 0; y < gh; ++y)
+        for (int64_t x = 0; x < gw; ++x)
+            for (int64_t k = 0; k < 3; ++k)
+                gi[((size_t)y * (size_t)gw + (size_t)x) * 3 + (size_t)k] = src[(size_t)k + (size_t)c * ((size_t)y * (size_t)gw + (size_t)x)];
+    uint8_t* gen = resize_u8(gi, (int)gw, (int)gh, 3, cw, ch);
+    free(gi);
+    if (!gen) { free(mc); free(oc); free(dist); return 0; }
+
+    int bx0 = cw, by0 = ch, bx1 = -1, by1 = -1;
+    for (int y = 0; y < ch; ++y)
+        for (int x = 0; x < cw; ++x)
+            if (mc[y * cw + x] > 127) {
+                bx0 = x < bx0 ? x : bx0; bx1 = x > bx1 ? x : bx1;
+                by0 = y < by0 ? y : by0; by1 = y > by1 ? y : by1;
+            }
+    int mw = bx1 - bx0 + 1, mh = by1 - by0 + 1;
+    int ms = mw < mh ? mw : mh;
+    int ring_r = clampi((int)(0.03 * ms), 8, 24);
+    for (size_t i = 0; i < cn; ++i) dist[i] = mc[i] > 127 ? 0.0f : 1e9f;
+    chamfer(dist, cw, ch);
+    double so[3] = {0, 0, 0}, sg[3] = {0, 0, 0}, qo[3] = {0, 0, 0}, qg[3] = {0, 0, 0};
+    size_t rn = 0;
+    for (size_t i = 0; i < cn; ++i)
+        if (mc[i] <= 127 && dist[i] <= (float)ring_r) {
+            ++rn;
+            for (int k = 0; k < 3; ++k) {
+                so[k] += oc[3 * i + k]; sg[k] += gen[3 * i + k];
+                qo[k] += (double)oc[3 * i + k] * oc[3 * i + k]; qg[k] += (double)gen[3 * i + k] * gen[3 * i + k];
+            }
+        }
+    if (rn >= 64) {
+        float gain[3], off[3];
+        for (int k = 0; k < 3; ++k) {
+            double mo = so[k] / rn, mg = sg[k] / rn;
+            double dvo = qo[k] / rn - mo * mo, dvg = qg[k] / rn - mg * mg;
+            float sdo = (float)sqrt(dvo > 0 ? dvo : 0), sdg = (float)sqrt(dvg > 0 ? dvg : 0);
+            gain[k] = sdg > 4.0f ? clampf(sdo / sdg, 0.85f, 1.15f) : 1.0f;
+            off[k] = clampf((float)mo - gain[k] * (float)mg, -24.0f, 24.0f);
+        }
+        for (size_t i = 0; i < cn; ++i)
+            for (int k = 0; k < 3; ++k)
+                gen[3 * i + k] = (uint8_t)(clampf(gain[k] * gen[3 * i + k] + off[k], 0.0f, 255.0f) + 0.5f);
+    }
+
+    for (size_t i = 0; i < cn; ++i) dist[i] = mc[i] > 127 ? 1e9f : 0.0f;
+    chamfer(dist, cw, ch);
+    uint8_t* out = (uint8_t*)malloc((size_t)W * (size_t)H * 3);
+    uint8_t* planar = out ? (uint8_t*)malloc((size_t)W * (size_t)H * 3) : NULL;
+    int ok = 0;
+    if (out && planar) {
+        memcpy(out, g_init_px, (size_t)W * (size_t)H * 3);
+        for (int y = 0; y < ch; ++y)
+            for (int x = 0; x < cw; ++x) {
+                size_t i = (size_t)y * (size_t)cw + (size_t)x;
+                if (mc[i] <= 127) continue;
+                float t = dist[i] / (float)g_fr;
+                if (t > 1.0f) t = 1.0f;
+                float a = t * t * (3.0f - 2.0f * t);
+                size_t o = ((size_t)(g_cy + y) * (size_t)W + (size_t)(g_cx + x)) * 3;
+                for (int k = 0; k < 3; ++k)
+                    out[o + k] = (uint8_t)(a * gen[3 * i + k] + (1.0f - a) * oc[3 * i + k] + 0.5f);
+            }
+        for (size_t i = 0; i < (size_t)W * (size_t)H; ++i)
+            for (int k = 0; k < 3; ++k) planar[(size_t)k + 3 * i] = out[3 * i + (size_t)k];
+        int64_t shape[3] = {3, W, H};
+        sd_tensor_t* t = sd_tensor_create(SD_TENSOR_U8, 3, shape, planar, (size_t)W * (size_t)H * 3);
+        ok = t && write_png(path, t);
+        sd_tensor_free(t);
+    }
+    free(out); free(planar); free(gen); free(mc); free(oc); free(dist);
+    return ok;
 }
 
 static int write_png(const char* path, const sd_tensor_t* image) {
@@ -171,8 +393,11 @@ static const char* set_edit(sd_img_gen_opt_t* opt, const char* initp, const char
     } else if (maskp[0]) {
         int mw = 0, mh = 0;
         mp = stbi_load(maskp, &mw, &mh, &c, 1);
-        w = mw;
-        h = mh;
+        if (mp && (mw != w || mh != h)) {
+            unsigned char* rs = resize_u8(mp, mw, mh, 1, w, h);
+            stbi_image_free(mp);
+            mp = rs;
+        }
     }
     g_mask_px = mp;
     g_mw = w;
@@ -187,6 +412,7 @@ static const char* set_edit(sd_img_gen_opt_t* opt, const char* initp, const char
     }
     if (!*it || sd_opt_set_tensor(opt, "init_image", *it) != SD_STATUS_OK) return "ERR cannot use init image\n";
     if (sd_opt_set_float(opt, "strength", strp[0] ? atof(strp) : (maskp[0] ? 0.95 : 0.75)) != SD_STATUS_OK) return "ERR bad strength\n";
+    if (maskp[0]) return prep_crop(opt, it, mt);
     return NULL;
 }
 
@@ -267,7 +493,7 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
             lora_item.multiplier = w;
         }
     }
-    int w = atoi(ws), h = atoi(hs);
+    int w = g_crop ? g_dw : atoi(ws), h = g_crop ? g_dh : atoi(hs);
     bool tile = ((int64_t)w * (int64_t)h > 4194304LL) || w > 2048 || h > 2048;
     if (!opt ||
         (lora && lora[0] && sd_opt_set_loras(opt, "loras", &lora_item, 1) != SD_STATUS_OK) ||
@@ -285,8 +511,9 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
         fprintf(stdout, "ERR %s\n", err && err[0] ? err : "generate");
         fflush(stdout);
     } else if (sd_result_get_image_count(result) < 1 ||
-               !lock_unmasked(sd_result_get_image(result, 0)) ||
-               !write_png(out, sd_result_get_image(result, 0))) {
+               (g_crop ? !finish_crop(out, sd_result_get_image(result, 0))
+                       : (!lock_unmasked(sd_result_get_image(result, 0)) ||
+                          !write_png(out, sd_result_get_image(result, 0))))) {
         reply("ERR write\n");
     } else {
         reply("OK\n");
@@ -300,6 +527,7 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
     free(g_mask_px);
     g_init_px = NULL;
     g_mask_px = NULL;
+    g_crop = 0;
     if (ref_pixels) stbi_image_free(ref_pixels);
     return 0;
 }
