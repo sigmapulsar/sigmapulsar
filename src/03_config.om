@@ -171,6 +171,7 @@ ret 0
 end
 put g_cw 0 w
 put g_ch 0 h
+put g_sizeset 0 1
 ret 1
 end
 
@@ -380,6 +381,182 @@ end
 
 
 
+fn copy_val dst ulong to ulong
+nn = get g_valn 0
+j = ulong 0
+while lt j nn bound 8192
+if eq get g_m add M_VAL j 9
+ret 0
+end
+put g_m add dst j get g_m add M_VAL j
+j = add j 1
+end
+ret nn
+end
+
+fn region_ok to int
+n = get g_valn 0
+a = ulong 0
+k = ulong 0
+i = ulong 0
+while le i n bound 8192
+c = int 44
+if lt i n
+c = int get g_m add M_VAL i
+end
+if eq c 44
+if eq k 4
+ret 0
+end
+ok = parse_num 1 a i
+if eq ok 0
+ret 0
+end
+k = add k 1
+a = add i 1
+end
+i = add i 1
+end
+if ne k 4
+ret 0
+end
+ret 1
+end
+
+fn strength_ok to int
+n = get g_valn 0
+if eq n 0
+ret 0
+end
+if gt n 16
+ret 0
+end
+ip = ulong 0
+idot = ulong 0
+nd = ulong 0
+fd = ulong 0
+fhi = ulong 0
+i = ulong 0
+while lt i n bound 32
+c = int get g_m add M_VAL i
+if eq c 46
+if ne idot 0
+ret 0
+end
+idot = 1
+else
+if lt c 48
+ret 0
+end
+if gt c 57
+ret 0
+end
+if eq idot 0
+ip = add mul ip 10 ulong sub c 48
+nd = add nd 1
+else
+fd = add fd 1
+if gt ulong sub c 48 0
+fhi = 1
+end
+end
+end
+i = add i 1
+end
+if eq nd 0
+if eq fd 0
+ret 0
+end
+end
+if gt ip 1
+ret 0
+end
+if eq ip 1
+if eq fhi 1
+ret 0
+end
+end
+ret 1
+end
+
+fn png_size to int
+f = fopen g_m add M_INIT 0 get g_initn 0 O_RDONLY 0
+if lt f 0
+ret 0
+end
+got = ulong 0
+while lt got 24 bound 32
+k = read int f g_m add M_RND got sub 24 got
+if eq k -4
+continue
+end
+if le k 0
+break
+end
+got = add got ulong k
+end
+ign = fclose int f
+if lt got 24
+ret 0
+end
+w = ulong 0
+h = ulong 0
+i = ulong 0
+while lt i 4 bound 8
+w = add mul w 256 ulong get g_m add M_RND add 16 i
+h = add mul h 256 ulong get g_m add M_RND add 20 i
+i = add i 1
+end
+if eq dim_ok w 0
+ret 0
+end
+if eq dim_ok h 0
+ret 0
+end
+put g_cw 0 w
+put g_ch 0 h
+ret 1
+end
+
+fn check_edit to int
+if eq get g_initn 0 0
+if gt add get g_maskn 0 get g_strn 0 0
+ewrite t_eneedinit
+ret 1
+end
+ret 0
+end
+rr = readable 5 0 get g_initn 0
+if eq rr 0
+err_path t_einit 5 0 get g_initn 0
+ret 1
+end
+rr = 1
+if gt get g_maskn 0 7
+if eq text_prefix M_MASK get g_maskn 0 t_region 1
+rr = 1
+else
+rr = readable 6 0 get g_maskn 0
+end
+else
+if gt get g_maskn 0 0
+rr = readable 6 0 get g_maskn 0
+end
+end
+if eq rr 0
+err_path t_emask 6 0 get g_maskn 0
+ret 1
+end
+if eq get g_sizeset 0 0
+ps = png_size
+if eq ps 0
+ewrite t_einitsize
+ret 1
+end
+end
+ret 0
+end
+
 fn parse_args to int
 put g_cw 0 512
 put g_ch 0 512
@@ -394,6 +571,10 @@ put g_plen 0 0
 put g_pipe 0 0
 put g_wrkn 0 0
 put g_wrkset 0 0
+put g_initn 0 0
+put g_maskn 0 0
+put g_strn 0 0
+put g_sizeset 0 0
 scan_agent
 model_default
 cfg_default
@@ -456,6 +637,89 @@ end
 copy_bytes M_ARG M_CMD get g_argn 0
 put g_ridn 0 get g_argn 0
 put g_query 0 2
+i = add i 1
+continue
+end
+if eq arg_eq t_finit 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 1
+ret fail_usage t_emiss
+end
+if gt n 8191
+ret fail_usage t_einit
+end
+cn = copy_val M_INIT
+if eq cn 0
+ret fail_usage t_einit
+end
+put g_initn 0 cn
+i = add i 1
+continue
+end
+if eq arg_eq t_fmask 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 1
+ret fail_usage t_emiss
+end
+if gt n 8191
+ret fail_usage t_emask
+end
+if gt get g_maskn 0 0
+ret fail_usage t_eboth
+end
+cn = copy_val M_MASK
+if eq cn 0
+ret fail_usage t_emask
+end
+put g_maskn 0 cn
+i = add i 1
+continue
+end
+if eq arg_eq t_fregion 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 1
+ret fail_usage t_eregion
+end
+if gt get g_maskn 0 0
+ret fail_usage t_eboth
+end
+rok = region_ok
+if eq rok 0
+ret fail_usage t_eregion
+end
+copy_text M_MASK t_region
+copy_bytes M_VAL (add M_MASK len t_region) get g_valn 0
+put g_maskn 0 add len t_region get g_valn 0
+i = add i 1
+continue
+end
+if eq arg_eq t_fstr 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 1
+if lt n 1
+ret fail_usage t_estr
+end
+sok = strength_ok
+if eq sok 0
+ret fail_usage t_estr
+end
+copy_bytes M_VAL M_STR get g_valn 0
+put g_strn 0 get g_valn 0
 i = add i 1
 continue
 end

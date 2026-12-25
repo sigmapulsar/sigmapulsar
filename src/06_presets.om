@@ -131,6 +131,12 @@ end
 if eq buf 4
 ret M_WRK
 end
+if eq buf 5
+ret M_INIT
+end
+if eq buf 6
+ret M_MASK
+end
 ret M_MODEL
 end
 
@@ -517,6 +523,10 @@ ret list_models
 end
 if eq get g_query 0 2
 ret show_recipe
+end
+ce = check_edit
+if ne ce 0
+ret 1
 end
 mr = resolve_model
 if ne mr 0

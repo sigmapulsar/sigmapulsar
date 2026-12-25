@@ -1,6 +1,6 @@
 target x86linux
 om2
-global g_m uchar 660648
+global g_m uchar 677064
 const M_MODEL ulong 0
 const M_MBASE ulong 8200
 const M_SLOTS ulong 16400
@@ -38,6 +38,9 @@ const M_ENV ulong 582792
 const M_ENVONE ulong 586888
 const M_DIG ulong 652424
 const M_WRK ulong 652448
+const M_INIT ulong 660648
+const M_MASK ulong 668840
+const M_STR ulong 677032
 note sigmapulsar: Pure-Omega CLI; one-shot and interactive modes both run a stdin/stdout worker (bin/sd-worker by default, bin/omega-sd-worker fallback, or --worker <path>).
 
 const O_RDONLY int 0
@@ -167,6 +170,19 @@ text t_devnull "/dev/null"
 text t_fmodels "--models"
 text t_frecipe "--recipe"
 text t_fagent "--agent"
+text t_finit "--init"
+text t_fmask "--mask"
+text t_fregion "--region"
+text t_fstr "--strength"
+text t_region "region:"
+text t_sdef "0.75"
+text t_einit "sigmapulsar: init image not found or not readable: "
+text t_emask "sigmapulsar: mask image not found or not readable: "
+text t_eneedinit "sigmapulsar: --mask, --region and --strength need --init\n"
+text t_eboth "sigmapulsar: use either --mask or --region\n"
+text t_eregion "sigmapulsar: invalid --region (x,y,w,h as non-negative integers)\n"
+text t_estr "sigmapulsar: invalid --strength (number 0.0..1.0)\n"
+text t_einitsize "sigmapulsar: --init image size must be 64..2048 and a multiple of 64; set --size\n"
 text t_b_model "model "
 text t_b_steps "steps "
 text t_b_cfg "cfg "
@@ -284,4 +300,8 @@ global g_ridn ulong 1
 global g_dirn ulong 1
 global g_dn ulong 1
 global g_first ulong 1
+global g_initn ulong 1
+global g_maskn ulong 1
+global g_strn ulong 1
+global g_sizeset ulong 1
 

@@ -39,6 +39,29 @@ static void reply(const char* line) {
     fflush(stdout);
 }
 
+static unsigned char* g_init_px = NULL;
+static unsigned char* g_mask_px = NULL;
+static int g_iw = 0, g_ih = 0, g_mw = 0, g_mh = 0;
+
+
+// Paste the init image back wherever the mask is black, so unmasked pixels stay exactly as they were.
+static int lock_unmasked(const sd_tensor_t* image) {
+    if (!g_mask_px || !g_init_px) return 1;
+    if (!image || sd_tensor_type(image) != SD_TENSOR_U8 || sd_tensor_rank(image) != 3) return 0;
+    int64_t c = sd_tensor_dim(image, 0), w = sd_tensor_dim(image, 1), h = sd_tensor_dim(image, 2);
+    if (w != g_iw || h != g_ih || c < 3) return 1;
+    uint8_t* dst = (uint8_t*)sd_tensor_data(image);
+    if (!dst) return 0;
+    for (int64_t y = 0; y < h; ++y)
+        for (int64_t x = 0; x < w; ++x) {
+            size_t mi = (size_t)(y * g_mh / h) * (size_t)g_mw + (size_t)(x * g_mw / w);
+            if (g_mask_px[mi] >= 128) continue;
+            for (int64_t k = 0; k < 3; ++k)
+                dst[(size_t)k + (size_t)c * ((size_t)x + (size_t)w * (size_t)y)] = g_init_px[3 * ((size_t)y * (size_t)w + (size_t)x) + (size_t)k];
+        }
+    return 1;
+}
+
 static int write_png(const char* path, const sd_tensor_t* image) {
     if (!image || sd_tensor_type(image) != SD_TENSOR_U8 || sd_tensor_rank(image) != 3) return 0;
     int64_t c = sd_tensor_dim(image, 0), w = sd_tensor_dim(image, 1), h = sd_tensor_dim(image, 2);
@@ -76,8 +99,54 @@ static char* next_field(char** cur) {
 // Request line: out\twidth\theight\tsteps\tcfg\tseed\tsampler\tref_path\t[negative_prompt\t]prompt[\tlora]
 // The 9-column form (no negative_prompt, no lora) is also accepted.
 // lora is an optional <path>[:<weight>] (weight defaults to 1.0).
+// 14 columns (the 11-column form plus init_path, mask_path, strength) request masked editing.
 // ref_path is empty for text-to-image; when set, the image is passed as a
 // reference image (native image editing on models such as FLUX.3 Klein).
+// Masked editing: loads init_path as RGB and mask_path (a PNG, or "region:x,y,w,h"
+// built in RAM at the init image size, white = regenerate) and sets strength.
+static const char* set_edit(sd_img_gen_opt_t* opt, const char* initp, const char* maskp, const char* strp,
+                            sd_tensor_t** it, sd_tensor_t** mt) {
+    int w = 0, h = 0, c = 0;
+    unsigned char* px = stbi_load(initp, &w, &h, &c, 3);
+    if (!px) return "ERR cannot load init image\n";
+    g_init_px = px;
+    int64_t ishape[3] = {3, w, h};
+    *it = sd_tensor_create(SD_TENSOR_U8, 3, ishape, px, (size_t)3 * (size_t)w * (size_t)h);
+    unsigned char* mp = NULL;
+    if (maskp[0] && strncmp(maskp, "region:", 7) == 0) {
+        long v[4];
+        char* p = (char*)maskp + 7;
+        for (int i = 0; i < 4; ++i) {
+            char* e = NULL;
+            v[i] = strtol(p, &e, 10);
+            if (e == p || v[i] < 0 || *e != (i < 3 ? ',' : 0)) return "ERR bad region\n";
+            p = e + 1;
+        }
+        mp = (unsigned char*)calloc((size_t)w * (size_t)h, 1);
+        for (long y = v[1]; mp && y < v[1] + v[3] && y < h; ++y)
+            for (long x = v[0]; x < v[0] + v[2] && x < w; ++x) mp[(size_t)y * (size_t)w + (size_t)x] = 255;
+    } else if (maskp[0]) {
+        int mw = 0, mh = 0;
+        mp = stbi_load(maskp, &mw, &mh, &c, 1);
+        w = mw;
+        h = mh;
+    }
+    g_mask_px = mp;
+    g_mw = w;
+    g_mh = h;
+    g_iw = (int)ishape[1];
+    g_ih = (int)ishape[2];
+    if (maskp[0]) {
+        if (!mp) return "ERR cannot load mask\n";
+        int64_t mshape[3] = {1, w, h};
+        *mt = sd_tensor_create(SD_TENSOR_U8, 3, mshape, mp, (size_t)w * (size_t)h);
+        if (!*mt || sd_opt_set_tensor(opt, "mask_image", *mt) != SD_STATUS_OK) return "ERR cannot use mask\n";
+    }
+    if (!*it || sd_opt_set_tensor(opt, "init_image", *it) != SD_STATUS_OK) return "ERR cannot use init image\n";
+    if (sd_opt_set_float(opt, "strength", strp[0] ? atof(strp) : 0.75) != SD_STATUS_OK) return "ERR bad strength\n";
+    return NULL;
+}
+
 static int handle_line(sd_ctx_t* ctx, char* line) {
     char* cur = line;
     int ext = 0;
@@ -92,7 +161,14 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
     char* ref = next_field(&cur);
     char* neg = ext > 8 && cur ? next_field(&cur) : (char*)"";
     char* prompt = next_field(&cur);
-    char* lora = cur;
+    char* lora = ext == 13 && cur ? next_field(&cur) : cur;
+    char* initp = ext == 13 && cur ? next_field(&cur) : (char*)"";
+    char* maskp = ext == 13 && cur ? next_field(&cur) : (char*)"";
+    char* strp = ext == 13 && cur ? cur : (char*)"";
+    if (ext == 13 && !initp[0]) {
+        reply("ERR parse\n");
+        return 0;
+    }
     if (!out || !ws || !hs || !ss || !cs || !zs || !ms || !ms[0] || !ref || !neg || !prompt || !prompt[0]) {
         reply("ERR parse\n");
         return 0;
@@ -100,6 +176,22 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
     sd_img_gen_opt_t* opt = sd_img_gen_opt_create();
     sd_result_t* result = NULL;
     sd_tensor_t* ref_tensor = NULL;
+    sd_tensor_t* init_tensor = NULL;
+    sd_tensor_t* mask_tensor = NULL;
+    if (initp[0]) {
+        const char* e = set_edit(opt, initp, maskp, strp, &init_tensor, &mask_tensor);
+        if (e) {
+            reply(e);
+            sd_tensor_free(init_tensor);
+            sd_tensor_free(mask_tensor);
+            sd_opt_free(opt);
+            if (g_init_px) stbi_image_free(g_init_px);
+            free(g_mask_px);
+            g_init_px = NULL;
+            g_mask_px = NULL;
+            return 0;
+        }
+    }
     unsigned char* ref_pixels = NULL;
     if (ref[0]) {
         int rw = 0, rh = 0, rc = 0;
@@ -147,6 +239,7 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
         fprintf(stdout, "ERR %s\n", err && err[0] ? err : "generate");
         fflush(stdout);
     } else if (sd_result_get_image_count(result) < 1 ||
+               !lock_unmasked(sd_result_get_image(result, 0)) ||
                !write_png(out, sd_result_get_image(result, 0))) {
         reply("ERR write\n");
     } else {
@@ -155,6 +248,12 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
     sd_result_free(result);
     sd_opt_free(opt);
     sd_tensor_free(ref_tensor);
+    sd_tensor_free(init_tensor);
+    sd_tensor_free(mask_tensor);
+    if (g_init_px) stbi_image_free(g_init_px);
+    free(g_mask_px);
+    g_init_px = NULL;
+    g_mask_px = NULL;
     if (ref_pixels) stbi_image_free(ref_pixels);
     return 0;
 }
