@@ -316,18 +316,21 @@ int main() {
   int pending_jobs = 0;
 
   PipeWorker worker;
-  worker.start(presets.empty() ? "" : presets[model_idx].name);
   auto recipes = load_recipes();
   int selected = recipes.empty() ? -1 : static_cast<int>(recipes.size()) - 1;
+  for (size_t i = 0; selected >= 0 && i < presets.size(); ++i)
+    if (presets[i].name == recipes[selected].model) model_idx = static_cast<int>(i);
+  worker.start(presets.empty() ? "" : presets[model_idx].name);
   TexCache cache{ren};
   PickerState picker;
   float sidebar_w = 340.0f;
-  auto apply_recipe = [&](const Recipe& r) {
+  auto apply_recipe = [&](const Recipe& r, bool seed = true) {
     std::snprintf(prompt, sizeof(prompt), "%s", r.prompt.c_str());
     std::snprintf(neg, sizeof(neg), "%s", r.neg.c_str());
     std::snprintf(lora, sizeof(lora), "%s", r.lora.c_str());
     width = r.w; height = r.h; steps = r.steps; cfg = r.cfg;
-    std::snprintf(seed_buf, sizeof(seed_buf), "%lld", r.seed); ref_path = r.ref;
+    if (seed) std::snprintf(seed_buf, sizeof(seed_buf), "%lld", r.seed);
+    ref_path = r.ref;
     for (int i = 0; i < static_cast<int>(presets.size()); ++i)
       if (presets[i].name == r.model && i != model_idx && !busy) {
         model_idx = i; worker.send(":model " + presets[i].name);
@@ -539,13 +542,14 @@ int main() {
     const ImGuiStyle& sty = ImGui::GetStyle();
     float foot_h = 0.0f;
     if (!full_canvas && cur) {
-      float copy_w = ImGui::CalcTextSize("Copy").x + sty.FramePadding.x * 2.0f + sty.ItemSpacing.x;
+      float copy_w = ImGui::CalcTextSize("Load").x + ImGui::CalcTextSize("Copy").x + sty.FramePadding.x * 4.0f + sty.ItemSpacing.x * 2.0f;
       float text_h = ImGui::CalcTextSize(cur->prompt.c_str(), nullptr, false, ImGui::GetContentRegionAvail().x - copy_w - sty.WindowPadding.x * 2.0f).y;
       foot_h = std::clamp(text_h, ImGui::GetTextLineHeight(), ImGui::GetTextLineHeight() * 3.0f) + sty.WindowPadding.y * 2.0f;
     }
 
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.055f, 0.055f, 0.063f, 1.0f));
-    ImGui::BeginChild("##canvas", ImVec2(0, full_canvas ? 0.0f : -106.0f - (foot_h > 0.0f ? foot_h + sty.ItemSpacing.y : 0.0f)), ImGuiChildFlags_Borders,
+    float strip_h = 76.0f + sty.FramePadding.y * 2.0f + sty.WindowPadding.y * 2.0f + sty.ScrollbarSize + sty.ItemSpacing.y;
+    ImGui::BeginChild("##canvas", ImVec2(0, full_canvas ? 0.0f : -strip_h - (foot_h > 0.0f ? foot_h + sty.ItemSpacing.y : 0.0f)), ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_HorizontalScrollbar);
     if (ImGui::IsWindowHovered()) {
       if (io.MouseWheel != 0.0f) zoom = std::clamp(zoom * (io.MouseWheel > 0 ? 1.12f : 0.89f), 0.5f, 4.0f);
@@ -566,13 +570,16 @@ int main() {
 
     if (foot_h > 0.0f) {
       ImGui::BeginChild("##curprompt", ImVec2(0, foot_h), ImGuiChildFlags_Borders);
-      float copy_w = ImGui::CalcTextSize("Copy").x + sty.FramePadding.x * 2.0f, x0 = ImGui::GetCursorPosX(), y0 = ImGui::GetCursorPosY();
+      float copy_w = ImGui::CalcTextSize("Load").x + ImGui::CalcTextSize("Copy").x + sty.FramePadding.x * 4.0f + sty.ItemSpacing.x, x0 = ImGui::GetCursorPosX(), y0 = ImGui::GetCursorPosY();
       float avail_w = ImGui::GetContentRegionAvail().x;
       ImGui::PushTextWrapPos(x0 + avail_w - copy_w - sty.ItemSpacing.x);
       ImGui::TextUnformatted(cur->prompt.c_str());
       ImGui::PopTextWrapPos();
       ImGui::SameLine();
       ImGui::SetCursorPos(ImVec2(x0 + avail_w - copy_w, y0));
+      if (ImGui::SmallButton("Load")) apply_recipe(*cur, false);
+      if (ImGui::IsItemHovered()) ImGui::SetTooltip("Load model, prompt, and tuning into sidebar");
+      ImGui::SameLine();
       if (ImGui::SmallButton("Copy")) ImGui::SetClipboardText(cur->prompt.c_str());
       ImGui::EndChild();
     }
