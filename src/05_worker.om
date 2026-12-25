@@ -1,0 +1,823 @@
+note Child environment: execprog gives the child an empty environment, which hides HOME and makes
+note the Vulkan driver miss its on-disk shader cache. Forward the parent environment through execenv
+note (at most 64 entries and 4096 bytes). HOME, XDG_CACHE_HOME and XDG_RUNTIME_DIR go in first so
+note they are never crowded out; other entries follow while they fit, and entries that do not fit
+note are skipped.
+text t_envhome "HOME="
+text t_envcache "XDG_CACHE_HOME="
+text t_envnv "__GL_SHADER_DISK_CACHE_PATH="
+text t_envrun "XDG_RUNTIME_DIR="
+text t_cache "cache"
+text t_scache "/cache"
+global g_envpos ulong 1
+global g_envnum ulong 1
+global g_envonen ulong 1
+
+fn env_key_eq t view uchar * to int
+ret text_prefix M_ENVONE get g_envonen 0 t
+end
+
+fn env_is_prio to int
+if eq env_key_eq t_envhome 1
+ret 1
+end
+if eq env_key_eq t_envcache 1
+ret 1
+end
+if eq env_key_eq t_envrun 1
+ret 1
+end
+ret 0
+end
+
+note which 0 builds the sd-worker environment in M_ENV (limit 4096 bytes), which 1 builds the
+note xdg-open environment in M_OENV (limit 8192 bytes). Both hold at most 64 entries.
+fn env_put which ulong to void
+n = get g_envonen 0
+p = get g_envpos 0
+base = M_ENV
+cap = ulong 4096
+if eq which 1
+p = get g_oenvpos 0
+base = M_OENV
+cap = 8192
+end
+if gt add add p 2 n cap
+ret
+end
+cnt = get g_envnum 0
+if eq which 1
+cnt = get g_oenvnum 0
+end
+if ge cnt 64
+ret
+end
+put g_m add base p uchar and n 255
+put g_m add base add p 1 uchar and shr n 8 255
+copy_bytes M_ENVONE (add base add p 2) n
+if eq which 0
+put g_envpos 0 add add p 2 n
+put g_envnum 0 add get g_envnum 0 1
+else
+put g_oenvpos 0 add add p 2 n
+put g_oenvnum 0 add get g_oenvnum 0 1
+end
+end
+
+fn env_scan which ulong want int to void
+c = envcnt
+i = ulong 0
+while lt long i c bound 1000000
+k = envread i g_m add M_ENVONE 0 65536
+if gt k 0
+put g_envonen 0 ulong k
+p = env_is_prio
+if eq which 1
+p = oenv_prio
+else
+if eq env_key_eq t_envcache 1
+i = add i 1
+continue
+end
+if eq env_key_eq t_envnv 1
+i = add i 1
+continue
+end
+end
+if eq p want
+env_put which
+end
+end
+i = add i 1
+end
+end
+
+fn env_put_cache k view uchar * pn ulong to void
+kn = len k
+sn = len t_scache
+if gt add add kn pn sn 4096
+ret
+end
+i = ulong 0
+while lt i kn bound 64
+put g_m add M_ENVONE i get k i
+i = add i 1
+end
+copy_bytes M_PWD (add M_ENVONE kn) pn
+i = ulong 0
+while lt i sn bound 16
+put g_m add M_ENVONE add add kn pn i get t_scache i
+i = add i 1
+end
+put g_envonen 0 add add kn pn sn
+env_put 0
+end
+
+fn env_build which ulong to ulong
+base = M_ENV
+if eq which 0
+put g_envpos 0 2
+put g_envnum 0 0
+cr = cwd g_m M_PWD 4096
+if gt cr 1
+pn = sub ulong cr 1
+ign = makedir t_cache 0 len t_cache MODE_0755
+env_put_cache t_envcache pn
+env_put_cache t_envnv pn
+end
+else
+base = M_OENV
+put g_oenvpos 0 2
+put g_oenvnum 0 0
+end
+env_scan which 1
+env_scan which 0
+c = get g_envnum 0
+if eq which 1
+c = get g_oenvnum 0
+end
+put g_m add base 0 uchar and c 255
+put g_m add base 1 uchar and shr c 8 255
+if eq which 1
+ret get g_oenvpos 0
+end
+ret get g_envpos 0
+end
+
+fn fd_le A view uchar 8 off ulong to int
+a = int get A off
+b = shl int get A add off 1 8
+c = shl int get A add off 2 16
+d = shl int get A add off 3 24
+ret or or a b or c d
+end
+
+
+
+
+
+fn close_if fd int to void
+if ge fd 0
+ign = fclose fd
+end
+end
+
+fn reap_pid pid long to void
+wr = waitpid int pid g_st 0 4 0
+while eq wr -4 bound 1000
+wr = waitpid int pid g_st 0 4 0
+end
+end
+
+fn child_stdio to int
+rd = fd_le g_pin 0
+wr = fd_le g_pout 4
+if ne rd 0
+d = dupfd rd 0 0
+if lt d 0
+ret 1
+end
+end
+if ne wr 1
+d2 = dupfd wr 1 0
+if lt d2 0
+ret 1
+end
+end
+fds = new int 4 0
+put fds 0 fd_le g_pin 0
+put fds 1 fd_le g_pin 4
+put fds 2 fd_le g_pout 0
+put fds 3 fd_le g_pout 4
+i = ulong 0
+while lt i 4 bound 8
+fd = get fds i
+if ne fd 0
+if ne fd 1
+close_if fd
+end
+end
+i = add i 1
+end
+ret 0
+end
+
+fn spawn_wrk to long
+p1 = pipefds g_pin 0 8 0
+if lt p1 0
+ret p1
+end
+p2 = pipefds g_pout 0 8 0
+if lt p2 0
+close_if fd_le g_pin 0
+close_if fd_le g_pin 4
+ret p2
+end
+pkt_reset
+pkt_add_buf M_WRK get g_wrkn 0
+sa = pkt_add_slots
+if ne sa 0
+close_if fd_le g_pin 0
+close_if fd_le g_pin 4
+close_if fd_le g_pout 0
+close_if fd_le g_pout 4
+ret -1
+end
+plen = pkt_finish
+elen = env_build 0
+pid = fork
+if lt pid 0
+close_if fd_le g_pin 0
+close_if fd_le g_pin 4
+close_if fd_le g_pout 0
+close_if fd_le g_pout 4
+ret pid
+end
+if eq pid 0
+ok = child_stdio
+if ne ok 0
+exit 127
+end
+if eq get g_envnum 0 0
+ex = execprog g_m add M_PKT 0 plen
+else
+ex = execenv g_m add M_PKT 0 plen g_m add M_ENV 0 elen
+end
+exit 127
+end
+close_if fd_le g_pin 0
+close_if fd_le g_pout 4
+put g_wfd 0 fd_le g_pin 4
+put g_rfd 0 fd_le g_pout 0
+put g_wpid 0 pid
+ret pid
+end
+
+fn read_byte fd int to long
+while true bound 1000000
+n = read fd g_m add M_RDBUF 0 1
+if eq n -4
+continue
+end
+ret n
+end
+ret 0
+end
+
+fn read_line fd int into_rsp ulong to long
+put g_eof 0 0
+n = ulong 0
+cap = ulong 8191
+if eq into_rsp 1
+cap = 511
+end
+while true bound 1000000
+k = read_byte fd
+if lt k 0
+ret k
+end
+if eq k 0
+put g_eof 0 1
+if eq n 0
+ret 0
+end
+break
+end
+b = get g_m add M_RDBUF 0
+if eq b 10
+break
+end
+if lt n cap
+if eq into_rsp 1
+put g_m add M_RSP n b
+else
+put g_m add M_LINE n b
+end
+n = add n 1
+end
+end
+if eq into_rsp 1
+put g_rlen 0 n
+else
+put g_llen 0 n
+end
+ret long n
+end
+
+fn wait_ready to int
+while true bound 1000000
+n = read_line get g_rfd 0 1
+if lt n 0
+ret 1
+end
+if eq get g_eof 0 1
+if eq n 0
+ret 1
+end
+end
+ln = get g_rlen 0
+if gt ln 0
+if eq get g_m add M_RSP sub ln 1 13
+put g_rlen 0 sub ln 1
+end
+end
+ln = get g_rlen 0
+if ne ln 5
+continue
+end
+ok = ulong 1
+i = ulong 0
+while lt i 5 bound 8
+if ne get g_m add M_RSP i get t_ready i
+ok = 0
+end
+i = add i 1
+end
+if eq ok 1
+ret 0
+end
+end
+ret 1
+end
+
+fn line_blank to int
+i = ulong 0
+n = get g_llen 0
+while lt i n bound 8192
+b = get g_m add M_LINE i
+if ne b 32
+if ne b 9
+if ne b 13
+ret 0
+end
+end
+end
+i = add i 1
+end
+ret 1
+end
+
+fn strip_line to void
+n = get g_llen 0
+while gt n 0 bound 8192
+b = get g_m add M_LINE sub n 1
+if eq b 13
+n = sub n 1
+put g_llen 0 n
+continue
+end
+if eq b 10
+n = sub n 1
+put g_llen 0 n
+continue
+end
+break
+end
+end
+
+fn word_eq t view uchar * to int
+ret text_eq M_LINE get g_llen 0 t
+end
+
+fn sanitize to void
+i = ulong 0
+n = get g_llen 0
+while lt i n bound 8192
+if eq get g_m add M_LINE i 9
+put g_m add M_LINE i 32
+end
+i = add i 1
+end
+put g_plen 0 n
+copy_bytes M_LINE M_PROMPT n
+end
+
+
+
+fn build_req to void
+buf_setlen 1 0
+i = ulong 0
+while lt i 12 bound 16
+buf_putc 1 get g_m add M_OPATH i
+i = add i 1
+end
+buf_text 1 t_tab
+buf_add 1 add M_TWT 0 buf_len 3
+buf_text 1 t_tab
+buf_add 1 add M_TWT 12 buf_len 4
+buf_text 1 t_tab
+buf_add 1 add M_TWT 24 buf_len 5
+buf_text 1 t_tab
+buf_add 1 M_CFGB get g_cfgn 0
+buf_text 1 t_tab
+buf_add 1 add M_TWT 36 buf_len 6
+buf_text 1 t_tab
+i = 0
+n = get g_sampn 0
+while lt i n bound 32
+buf_putc 1 get g_m add M_SAMP i
+i = add i 1
+end
+buf_text 1 t_tab
+i = 0
+n = get g_refn 0
+while lt i n bound 8192
+buf_putc 1 get g_m add M_REF i
+i = add i 1
+end
+buf_text 1 t_tab
+if gt add get g_negn 0 get g_loran 0 0
+i = 0
+n = get g_negn 0
+while lt i n bound 4096
+buf_putc 1 get g_neg i
+i = add i 1
+end
+buf_text 1 t_tab
+end
+i = 0
+n = get g_plen 0
+while lt i n bound 8192
+buf_putc 1 get g_m add M_PROMPT i
+i = add i 1
+end
+if gt add get g_negn 0 get g_loran 0 0
+buf_text 1 t_tab
+if gt get g_loran 0 0
+lora_resolve
+i = 0
+while lt i get g_lresn 0 bound 4128
+buf_putc 1 get g_lres i
+i = add i 1
+end
+end
+end
+buf_putc 1 10
+end
+
+fn rsp_is_ok to int
+ret text_eq M_RSP get g_rlen 0 t_ok
+end
+
+
+fn print_dur ms ulong to void
+secs = div ms 1000
+frac = rem ms 1000
+hund = div frac 10
+format_dur secs
+n = get g_durn 0
+copy_bytes M_DURTXT M_RDBUF n
+put g_m add M_RDBUF n 46
+put g_m add M_RDBUF add n 1 uchar add 48 uchar div hund 10
+put g_m add M_RDBUF add n 2 uchar add 48 uchar rem hund 10
+ign = write 1 g_m add M_RDBUF 0 add n 3
+end
+
+fn print_ok ms ulong to int
+wo = write 1 g_m add M_OPATH 0 12
+ws = write 1 t_sp 0 len t_sp
+print_dur ms
+we = write 1 t_ssec 0 len t_ssec
+if ne wo 12
+ret 1
+end
+if ne ws long len t_sp
+ret 1
+end
+if ne we long len t_ssec
+ret 1
+end
+ret 0
+end
+
+fn stop_wrk to void
+wfd = get g_wfd 0
+if ge wfd 0
+ign = fclose wfd
+put g_wfd 0 -1
+end
+pid = get g_wpid 0
+i = ulong 0
+while lt i 40 bound 64
+wr = waitpid int pid g_st 0 4 WNOHANG
+if eq wr pid
+put g_wpid 0 0
+rfd = get g_rfd 0
+if ge rfd 0
+ign2 = fclose rfd
+put g_rfd 0 -1
+end
+ret
+end
+if lt wr 0
+if ne wr -4
+break
+end
+end
+sl = sleepns NS_50MS
+i = add i 1
+end
+ignk = killpid int pid SIGKILL
+reap_pid pid
+put g_wpid 0 0
+rfd2 = get g_rfd 0
+if ge rfd2 0
+ign3 = fclose rfd2
+put g_rfd 0 -1
+end
+end
+
+fn next_id to int
+cr = count_recipes
+if lt cr 0
+ret 1
+end
+next = add get g_nlines 0 1
+if gt next 9999
+ret 1
+end
+format_id next
+ret 0
+end
+
+note Sends the built request to sd-worker and reads its reply line (trailing CR removed).
+note Returns 1 if the worker died; the error is already printed and the worker stopped.
+fn exchange to int
+build_req
+w = write_all get g_wfd 0 0 get g_reqn 0
+if ne w long get g_reqn 0
+ign = write 2 t_edead 0 len t_edead
+stop_wrk
+ret 1
+end
+n = read_line get g_rfd 0 1
+if lt n 0
+ign = write 2 t_edead 0 len t_edead
+stop_wrk
+ret 1
+end
+if eq get g_eof 0 1
+if eq n 0
+ign = write 2 t_edead 0 len t_edead
+stop_wrk
+ret 1
+end
+end
+ln = get g_rlen 0
+if gt ln 0
+if eq get g_m add M_RSP sub ln 1 13
+put g_rlen 0 sub ln 1
+end
+end
+ret 0
+end
+
+note Milliseconds since t0 (at least 1), stored in g_dms with its decimal text in the duration text.
+fn elapsed_ms t0 long to ulong
+t1 = monons
+dms = ulong 0
+if gt t1 t0
+dms = ulong div (sub t1 t0) NS_1MS
+end
+if eq dms 0
+dms = 1
+end
+put g_dms 0 dms
+format_dur dms
+ret dms
+end
+
+fn start_worker to int
+sp = spawn_wrk
+if lt sp 0
+err_path t_ework 4 0 get g_wrkn 0
+ret 1
+end
+rdy = wait_ready
+if ne rdy 0
+ign = write 2 t_eready 0 len t_eready
+stop_wrk
+ret 1
+end
+ret 0
+end
+
+fn handle_prompt to int
+nid = next_id
+if ne nid 0
+ret 1
+end
+pr = prep_run
+if ne pr 0
+ret 1
+end
+t0 = monons
+x = exchange
+if ne x 0
+ret 1
+end
+if eq rsp_is_ok 1
+dms = elapsed_ms t0
+ar = append_irow
+if lt ar 0
+ret 1
+end
+if eq get g_pipe 0 1
+print_pok dms
+copy_bytes M_OPATH M_LAST 12
+put g_haveimg 0 1
+ret 0
+end
+print_iok dms
+copy_bytes M_OPATH M_LAST 12
+put g_haveimg 0 1
+kitty_preview
+ret 0
+end
+if eq text_prefix M_RSP get g_rlen 0 t_err 1
+if eq get g_pipe 0 1
+ignw = write 1 g_m add M_RSP 0 get g_rlen 0
+ignn = write 1 t_nl 0 1
+else
+ignw = write 2 g_m add M_RSP 0 get g_rlen 0
+ignn = write 2 t_nl 0 1
+end
+ret 0
+end
+if eq get g_pipe 0 1
+ignp = write 1 t_err_proto 0 len t_err_proto
+else
+ignp = write 2 t_eproto 0 len t_eproto
+end
+if eq get g_eof 0 1
+stop_wrk
+ret 1
+end
+ret 0
+end
+
+fn interactive to int
+md = makedir t_out 0 len t_out MODE_0755
+if lt md 0
+if ne md EEXIST
+ret 1
+end
+end
+ignc = check_run int get g_cw 0 int get g_ch 0 int get g_cs 0
+sw = start_worker
+if ne sw 0
+ret 1
+end
+if eq get g_pipe 0 1
+ignh = write 1 t_ready_nl 0 len t_ready_nl
+else
+ignh = write 1 t_hint 0 len t_hint
+end
+while true bound 999999
+if eq get g_pipe 0 0
+status_bar
+pw = write 1 t_prompt 0 len t_prompt
+if ne pw long len t_prompt
+stop_wrk
+ret 1
+end
+end
+n = read_line 0 0
+if lt n 0
+stop_wrk
+ret 1
+end
+if eq get g_eof 0 1
+if eq n 0
+stop_wrk
+ret 0
+end
+end
+strip_line
+trim_line
+bl = line_blank
+if eq bl 1
+continue
+end
+if eq get g_m add M_LINE 0 58
+hc = handle_cmd
+if eq hc 1
+stop_wrk
+ret 0
+end
+if eq hc 2
+ret 1
+end
+continue
+end
+q1 = word_eq t_quit
+q2 = word_eq t_exitw
+if eq q1 1
+stop_wrk
+ret 0
+end
+if eq q2 1
+stop_wrk
+ret 0
+end
+sanitize
+hp = run_batch
+if ne hp 0
+ret hp
+end
+end
+stop_wrk
+ret 0
+end
+
+fn run_batch to int
+cnt = get g_cn 0
+base = get g_cz 0
+fix = get g_fixed 0
+bi = ulong 0
+while lt bi cnt bound 16
+if eq fix 1
+put g_cz 0 and add base bi 2147483647
+end
+hp = handle_prompt
+if ne hp 0
+if eq fix 1
+put g_cz 0 base
+end
+ret hp
+end
+bi = add bi 1
+end
+if eq fix 1
+put g_cz 0 base
+end
+ret 0
+end
+
+fn oneshot to int
+if eq get g_plen 0 0
+ignu = write 2 t_usage 0 len t_usage
+ret 1
+end
+ignc = check_run int get g_cw 0 int get g_ch 0 int get g_cs 0
+md = makedir t_out 0 len t_out MODE_0755
+if lt md 0
+if ne md EEXIST
+ret 1
+end
+end
+sw = start_worker
+if ne sw 0
+ret 1
+end
+cnt = get g_cn 0
+base = get g_cz 0
+fix = get g_fixed 0
+bi = ulong 0
+while lt bi cnt bound 16
+if eq fix 1
+put g_cz 0 and add base bi 2147483647
+end
+nid = next_id
+if ne nid 0
+stop_wrk
+ret 1
+end
+pr = prep_run
+if ne pr 0
+stop_wrk
+ret 1
+end
+t0 = monons
+x = exchange
+if ne x 0
+stop_wrk
+ret 1
+end
+if eq rsp_is_ok 0
+if eq text_prefix M_RSP get g_rlen 0 t_err 1
+ignw2 = write 2 g_m add M_RSP 0 get g_rlen 0
+ignn = write 2 t_nl 0 1
+else
+ignp = write 2 t_eproto 0 len t_eproto
+end
+stop_wrk
+ret 1
+end
+dms = elapsed_ms t0
+ar = append_irow
+if lt ar 0
+stop_wrk
+ret 1
+end
+po = print_ok dms
+if ne po 0
+stop_wrk
+ret po
+end
+bi = add bi 1
+end
+stop_wrk
+ret 0
+end
+

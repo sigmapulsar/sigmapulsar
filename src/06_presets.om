@@ -1,0 +1,533 @@
+note Model presets: --model <name> loads models/<name>.tsv when that file exists, and
+note --model <path>.tsv loads that preset. A preset lists key<TAB>value lines; blank lines
+note and lines starting with # are ignored. Path keys are model, diffusion, llm,
+note llm_vision, clip_l, clip_g, t5xxl, vae, and taesd. steps, cfg, and sampler set
+note defaults; --steps and --cfg on the command line override them.
+
+fn err_line msg view uchar * to void
+ign = write 2 msg 0 len msg
+format_dur get g_lno 0
+copy_bytes M_DURTXT M_RDBUF get g_durn 0
+ign2 = write 2 g_m add M_RDBUF 0 get g_durn 0
+ign3 = write 2 t_ein 0 len t_ein
+ign4 = write 2 g_m add M_PPATH 0 get g_ppathn 0
+ign5 = write 2 t_nl 0 1
+end
+
+fn err_path msg view uchar * buf ulong off ulong n ulong to void
+ign = write 2 msg 0 len msg
+pb = path_base buf
+patoff = add pb off
+ign2 = write 2 g_m patoff n
+ign5 = write 2 t_nl 0 1
+end
+
+fn sampler_default to void
+copy_text M_SAMP t_sampler
+put g_sampn 0 len t_sampler
+end
+
+fn slot_key_len k ulong to ulong
+if eq k 0
+ret len t_k_model
+end
+if eq k 1
+ret len t_k_diffusion
+end
+if eq k 2
+ret len t_k_llm
+end
+if eq k 3
+ret len t_k_llm_vision
+end
+if eq k 4
+ret len t_k_clip_l
+end
+if eq k 5
+ret len t_k_clip_g
+end
+if eq k 6
+ret len t_k_t5xxl
+end
+if eq k 7
+ret len t_k_vae
+end
+ret len t_k_taesd
+end
+
+fn slot_key_at k ulong i ulong to uchar
+if eq k 0
+ret get t_k_model i
+end
+if eq k 1
+ret get t_k_diffusion i
+end
+if eq k 2
+ret get t_k_llm i
+end
+if eq k 3
+ret get t_k_llm_vision i
+end
+if eq k 4
+ret get t_k_clip_l i
+end
+if eq k 5
+ret get t_k_clip_g i
+end
+if eq k 6
+ret get t_k_t5xxl i
+end
+if eq k 7
+ret get t_k_vae i
+end
+ret get t_k_taesd i
+end
+
+fn pkt_add_slots to int
+k = ulong 0
+while lt k 9 bound 16
+if eq get g_slotset k 1
+kl = slot_key_len k
+vn = get g_slotn k
+n = add add kl 1 vn
+if gt n 65535
+ret 1
+end
+p = get g_cur 0
+if gt add add p 2 n 65536
+ret 1
+end
+put g_m add M_PKT p uchar and n 255
+put g_m add M_PKT add p 1 uchar and shr n 8 255
+i = ulong 0
+while lt i kl bound 64
+put g_m add M_PKT add add p 2 i slot_key_at k i
+i = add i 1
+end
+put g_m add M_PKT add add p 2 kl 61
+copy_bytes (add M_SLOTS mul k 8200) (add M_PKT add add p 3 kl) vn
+put g_cur 0 add add p 2 n
+put g_argc 0 add get g_argc 0 1
+end
+k = add k 1
+end
+ret 0
+end
+
+fn path_base buf ulong to ulong
+if eq buf 1
+ret M_PPATH
+end
+if eq buf 2
+ret M_SLOTS
+end
+if eq buf 3
+ret M_REF
+end
+if eq buf 4
+ret M_WRK
+end
+ret M_MODEL
+end
+
+fn executable off ulong n ulong to int
+r = faccess g_m off n 1
+if ne r 0
+ret 0
+end
+f = fopen g_m off n O_RDONLY 0
+if lt f 0
+ret 0
+end
+k = read int f g_m add M_RND 0 1
+ign = fclose int f
+if le k 0
+ret 0
+end
+ret 1
+end
+
+fn resolve_worker to int
+if eq get g_wrkset 0 1
+ew = executable M_WRK get g_wrkn 0
+if eq ew 0
+err_path t_enowrk 4 0 get g_wrkn 0
+ret 1
+end
+ret 0
+end
+copy_text M_WRK t_sdwrk
+put g_wrkn 0 len t_sdwrk
+ew1 = executable M_WRK get g_wrkn 0
+if eq ew1 1
+ret 0
+end
+copy_text M_WRK t_omwrk
+put g_wrkn 0 len t_omwrk
+ew2 = executable M_WRK get g_wrkn 0
+if eq ew2 1
+ret 0
+end
+ign = write 2 t_enodefw 0 len t_enodefw
+ret 1
+end
+
+fn readable buf ulong path ulong n ulong to int
+pb = path_base buf
+patoff = add pb path
+r = faccess g_m patoff n 4
+if ne r 0
+ret 0
+end
+f = fopen g_m patoff n O_RDONLY 0
+if lt f 0
+ret 0
+end
+k = read int f g_m add M_RND 0 1
+ign = fclose int f
+if lt k 0
+ret 0
+end
+ret 1
+end
+
+fn exists_pre to int
+f = fopen g_m add M_PPATH 0 get g_ppathn 0 O_RDONLY 0
+if lt f 0
+ret 0
+end
+ign = fclose int f
+ret 1
+end
+
+fn ends_tsv to int
+n = get g_modeln 0
+if lt n 4
+ret 0
+end
+ret text_eq (add M_MODEL sub n 4) 4 t_tsv
+end
+
+fn key_is t view uchar * to int
+ret text_eq (add M_PRE get g_ks 0) (sub get g_ke 0 get g_ks 0) t
+end
+
+fn path_slot to long
+if eq key_is t_p_model 1
+ret 0
+end
+if eq key_is t_p_diffusion 1
+ret 1
+end
+if eq key_is t_p_llm 1
+ret 2
+end
+if eq key_is t_p_llm_vision 1
+ret 3
+end
+if eq key_is t_p_clip_l 1
+ret 4
+end
+if eq key_is t_p_clip_g 1
+ret 5
+end
+if eq key_is t_p_t5xxl 1
+ret 6
+end
+if eq key_is t_p_vae 1
+ret 7
+end
+if eq key_is t_p_taesd 1
+ret 8
+end
+ret -1
+end
+
+fn val_to_gval to void
+n = sub get g_ve 0 get g_vs 0
+copy_bytes (add M_PRE get g_vs 0) M_VAL n
+put g_valn 0 n
+end
+
+fn parse_preset to int
+fdl = fopen g_m add M_PPATH 0 get g_ppathn 0 O_RDONLY 0
+if lt fdl 0
+err_path t_epread 1 0 get g_ppathn 0
+ret 1
+end
+fd = int fdl
+tot = ulong 0
+while true bound 100000
+k = read fd g_m add M_PRE tot sub 65536 tot
+if eq k -4
+continue
+end
+if lt k 0
+ign = fclose fd
+err_path t_epread 1 0 get g_ppathn 0
+ret 1
+end
+if eq k 0
+break
+end
+tot = add tot ulong k
+if ge tot 65536
+ign = fclose fd
+err_path t_epread 1 0 get g_ppathn 0
+ret 1
+end
+end
+ign = fclose fd
+put g_pren 0 tot
+put g_lno 0 0
+pos = ulong 0
+while lt pos tot bound 65536
+put g_lno 0 add get g_lno 0 1
+lstart = pos
+lend = pos
+while lt lend tot bound 65536
+if eq get g_m add M_PRE lend 10
+break
+end
+lend = add lend 1
+end
+pos = add lend 1
+lend = rtrim_blanks M_PRE lstart lend 2
+lstart = skip_blanks M_PRE lstart lend
+if eq lstart lend
+continue
+end
+if eq get g_m add M_PRE lstart 35
+continue
+end
+tab = lend
+i = lstart
+while lt i lend bound 65536
+if eq get g_m add M_PRE i 9
+if eq tab lend
+tab = i
+end
+end
+i = add i 1
+end
+if eq tab lend
+err_line t_epbad
+ret 1
+end
+ks = lstart
+ke = tab
+while gt ke ks bound 65536
+if eq get g_m add M_PRE sub ke 1 32
+ke = sub ke 1
+else
+break
+end
+end
+vs = skip_blanks M_PRE (add tab 1) lend
+ve = rtrim_blanks M_PRE vs lend 1
+put g_ks 0 ks
+put g_ke 0 ke
+put g_vs 0 vs
+put g_ve 0 ve
+if eq vs ve
+err_line t_epbad
+ret 1
+end
+if gt sub ve vs 8192
+err_line t_epbad
+ret 1
+end
+sl = path_slot
+if ge sl 0
+k = ulong sl
+if eq get g_slotset k 1
+err_line t_epkey
+ret 1
+end
+vn = sub ve vs
+copy_bytes (add M_PRE vs) (add M_SLOTS mul k 8200) vn
+put g_slotn k vn
+put g_slotset k 1
+continue
+end
+if eq key_is t_p_steps 1
+val_to_gval
+ok = steps_ok
+if eq ok 0
+err_line t_epsteps
+ret 1
+end
+if eq get g_stepsset 0 0
+put g_cs 0 get g_num 0
+end
+continue
+end
+if eq key_is t_p_cfg 1
+val_to_gval
+copy_bytes M_CFGB M_CFGSAVE get g_cfgn 0
+sn = get g_cfgn 0
+ok = parse_cfg
+if eq get g_cfgset 0 1
+copy_bytes M_CFGSAVE M_CFGB sn
+put g_cfgn 0 sn
+end
+if eq ok 0
+err_line t_epcfg
+ret 1
+end
+continue
+end
+if eq key_is t_p_sampler 1
+vn = sub ve vs
+if gt vn 31
+err_line t_epsamp
+ret 1
+end
+i = ulong 0
+while lt i vn bound 32
+c = get g_m add M_PRE add vs i
+if eq c 32
+err_line t_epsamp
+ret 1
+end
+put g_m add M_SAMP i c
+i = add i 1
+end
+put g_sampn 0 vn
+continue
+end
+err_line t_epkey
+ret 1
+end
+nslots = ulong 0
+k = ulong 0
+while lt k 9 bound 16
+if eq get g_slotset k 1
+nslots = 1
+end
+k = add k 1
+end
+if eq nslots 0
+err_path t_epnone 1 0 get g_ppathn 0
+ret 1
+end
+k = ulong 0
+while lt k 9 bound 16
+if eq get g_slotset k 1
+ok = readable 2 mul k 8200 get g_slotn k
+if eq ok 0
+ign = write 2 t_epfile 0 len t_epfile
+n = get g_slotn k
+copy_bytes (add M_SLOTS mul k 8200) M_RDBUF n
+ign2 = write 2 g_m add M_RDBUF 0 n
+ign3 = write 2 t_ein 0 len t_ein
+ign4 = write 2 g_m add M_PPATH 0 get g_ppathn 0
+ign5 = write 2 t_nl 0 1
+ret 1
+end
+end
+k = add k 1
+end
+ret 0
+end
+
+fn preset_name to void
+n = get g_ppathn 0
+b = ulong 0
+i = ulong 0
+while lt i n bound 8210
+if eq get g_m add M_PPATH i 47
+b = add i 1
+end
+i = add i 1
+end
+e = n
+if ge sub e b 4
+if eq text_eq (add M_PPATH sub e 4) 4 t_tsv 1
+e = sub e 4
+end
+end
+copy_bytes (add M_PPATH b) M_MBASE (sub e b)
+put g_mbasen 0 (sub e b)
+end
+
+fn resolve_model to int
+k = ulong 0
+while lt k 9 bound 16
+put g_slotset k 0
+put g_slotn k 0
+k = add k 1
+end
+sampler_default
+put g_ispre 0 0
+et = ends_tsv
+if eq et 1
+put g_ispre 0 1
+n = get g_modeln 0
+copy_bytes M_MODEL M_PPATH n
+put g_ppathn 0 n
+else
+if eq get g_slash 0 0
+copy_text M_PPATH t_mdir
+p = len t_mdir
+n = get g_mbasen 0
+copy_bytes M_MBASE (add M_PPATH p) n
+p = add p n
+copy_text (add M_PPATH p) t_tsv
+put g_ppathn 0 (add p 4)
+ex = exists_pre
+if eq ex 1
+put g_ispre 0 1
+end
+end
+end
+if eq get g_ispre 0 1
+pp = parse_preset
+if ne pp 0
+ret 1
+end
+preset_name
+ret 0
+end
+mr = readable 0 0 get g_modeln 0
+if eq mr 0
+err_path t_enomodel 0 0 get g_modeln 0
+ret 1
+end
+n = get g_modeln 0
+copy_bytes M_MODEL M_SLOTS n
+put g_slotn 0 n
+put g_slotset 0 1
+ret 0
+end
+
+fn main to int
+pa = parse_args
+if ne pa 0
+ret 1
+end
+mr = resolve_model
+if ne mr 0
+ret 1
+end
+rw = resolve_worker
+if ne rw 0
+ret 1
+end
+if gt get g_refn 0 0
+if eq get g_npos 0 0
+ignr = write 2 t_erefin 0 len t_erefin
+ret 1
+end
+rr = readable 3 0 get g_refn 0
+if eq rr 0
+err_path t_eref 3 0 get g_refn 0
+ret 1
+end
+end
+if eq get g_npos 0 0
+ret interactive
+end
+ret oneshot
+end
+

@@ -41,7 +41,7 @@ Two text-to-image renders made locally with SigmaPulsar. Settings and prompts ar
 
 ## How it works in 3 ideas
 
-1. **Pure-Omega static ELF CLI.** `src/main.om` is compiled with Drake Stapleton's [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1) into one static x86-64 Linux binary.
+1. **Pure-Omega static ELF CLI.** The `src/*.om` modules are compiled with Drake Stapleton's [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1) into one static x86-64 Linux binary.
 2. **Warm-VRAM `sd-worker` over plain pipes.** The CLI starts `./bin/sd-worker` once and talks to it over stdin/stdout. The model stays loaded in VRAM between prompts. There are no HTTP ports and no background daemons; `:q` stops the worker and frees VRAM immediately.
 3. **One self-contained folder.** Code, worker, models, images, and the `recipes.tsv` ledger live in one folder.
 
@@ -57,7 +57,7 @@ Measured on a 24 GB Vulkan GPU with `stable-diffusion.cpp` commit `d47b15f`. "Wa
 | FLUX.3 Image Klein Q8_0 | one-shot `--ref` | 1024×576 | 16 | `8.66 s` |
 | FLUX.3 Image Klein Q8_0 | `:edit`, cold | 1024×576 | 16 | `32.90 s` (incl. `13.14 s` VAE upload) |
 
-Footprint: `src/main.om` (`3,975` lines) compiles to a `107,302`-byte static x86-64 ELF; `worker/sd_worker.cpp` is `284` lines.
+Footprint: `src/*.om` (`3,975` lines) compiles to a `107,302`-byte static x86-64 ELF; `worker/sd_worker.cpp` is `284` lines.
 
 ## Models and presets
 
@@ -154,7 +154,7 @@ git clone https://github.com/sigmapulsar/sigmapulsar.git && cd sigmapulsar
 curl -fsSLO https://github.com/drakestapleton/omega-mv/releases/download/v1.7.1/omc-x86_64
 echo "c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b  omc-x86_64" | sha256sum -c
 chmod +x omc-x86_64
-./omc-x86_64 < src/main.om > sigmapulsar && chmod +x sigmapulsar
+make OMC=./omc-x86_64
 ```
 
 ### 2. Runtime worker (pick GPU, CPU, or both)
@@ -212,7 +212,8 @@ Shortcuts: `Ctrl+Enter` generates, `Tab` toggles full-screen canvas, scroll zoom
 
 ```
 sigmapulsar/
-  src/main.om           Pure Omega CLI source
+  Makefile              builds ./sigmapulsar from src/*.om
+  src/*.om              Pure Omega CLI source modules
   worker/               sd_worker.cpp, CMakeLists.txt
   ui/                   sd_ui.cpp, CMakeLists.txt (optional SDL3 + Dear ImGui frontend)
   bin/sd-worker         static Vulkan worker (default when present)

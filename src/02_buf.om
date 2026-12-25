@@ -1,0 +1,187 @@
+note Byte arena. Every uchar buffer is a fixed region of g_m, so one copy routine moves bytes
+note between any two buffers. Regions keep their original capacities; appends that would run past
+note a trapping buffer trap 3 exactly as the old fixed arrays did, and the stdout buffer (2) drops
+note bytes past 16384 as o_putc always did.
+note Append buffers: 0 = recipes row, 1 = worker request, 2 = stdout buffer, 3..6 = decimal texts
+note of width, height, steps, seed, 7 = duration text.
+
+fn copy_bytes src ulong dst ulong n ulong to void
+i = ulong 0
+while lt i n bound 100000000
+put g_m add dst i get g_m add src i
+i = add i 1
+end
+end
+
+fn copy_text dst ulong t view uchar * to void
+i = ulong 0
+while lt i len t bound 65536
+put g_m add dst i get t i
+i = add i 1
+end
+end
+
+fn text_eq off ulong n ulong t view uchar * to int
+if ne n len t
+ret 0
+end
+i = ulong 0
+while lt i n bound 65536
+if ne get g_m add off i get t i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn text_prefix off ulong n ulong t view uchar * to int
+if lt n len t
+ret 0
+end
+i = ulong 0
+while lt i len t bound 64
+if ne get g_m add off i get t i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn buf_base d ulong to ulong
+if eq d 0
+ret M_ROW
+end
+if eq d 1
+ret M_REQ
+end
+if eq d 2
+ret M_OBUF
+end
+if le d 6
+ret add M_TWT mul sub d 3 12
+end
+ret M_DURTXT
+end
+
+fn buf_len d ulong to ulong
+if eq d 0
+ret get g_rown 0
+end
+if eq d 1
+ret get g_reqn 0
+end
+if eq d 2
+ret get g_obn 0
+end
+if eq d 3
+ret get g_twn 0
+end
+if eq d 4
+ret get g_thn 0
+end
+if eq d 5
+ret get g_tsn 0
+end
+if eq d 6
+ret get g_tzn 0
+end
+ret get g_durn 0
+end
+
+fn buf_setlen d ulong v ulong to void
+if eq d 0
+put g_rown 0 v
+end
+if eq d 1
+put g_reqn 0 v
+end
+if eq d 2
+put g_obn 0 v
+end
+if eq d 3
+put g_twn 0 v
+end
+if eq d 4
+put g_thn 0 v
+end
+if eq d 5
+put g_tsn 0 v
+end
+if eq d 6
+put g_tzn 0 v
+end
+if eq d 7
+put g_durn 0 v
+end
+end
+
+fn buf_putc d ulong b uchar to void
+p = buf_len d
+if eq d 2
+if ge p 16384
+ret
+end
+end
+if le d 6
+if ge d 3
+if ge p 12
+trap 3
+end
+end
+end
+if ge d 7
+if ge p 24
+trap 3
+end
+end
+if le d 1
+if ge p 16384
+trap 3
+end
+end
+put g_m add buf_base d p b
+buf_setlen d add p 1
+end
+
+fn buf_add d ulong src ulong n ulong to void
+i = ulong 0
+while lt i n bound 65536
+buf_putc d get g_m add src i
+i = add i 1
+end
+end
+
+fn buf_text d ulong t view uchar * to void
+i = ulong 0
+while lt i len t bound 8192
+buf_putc d get t i
+i = add i 1
+end
+end
+
+note Writes the decimal digits of v reversed into the scratch region and returns the digit count.
+fn digits_rev v ulong to ulong
+k = ulong 0
+if eq v 0
+put g_m M_DIG 48
+ret 1
+end
+n = v
+while gt n 0 bound 24
+put g_m add M_DIG k uchar add 48 uchar rem n 10
+n = div n 10
+k = add k 1
+end
+ret k
+end
+
+fn buf_num d ulong v ulong to void
+k = digits_rev v
+while gt k 0 bound 24
+k = sub k 1
+buf_putc d get g_m add M_DIG k
+end
+end
+

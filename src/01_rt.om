@@ -1,0 +1,267 @@
+target x86linux
+om2
+global g_m uchar 660648
+const M_MODEL ulong 0
+const M_MBASE ulong 8200
+const M_SLOTS ulong 16400
+const M_SAMP ulong 90200
+const M_CFGB ulong 90232
+const M_PPATH ulong 90264
+const M_BK_MODEL ulong 98474
+const M_BK_MBASE ulong 106674
+const M_BK_SLOTS ulong 114874
+const M_BK_SAMP ulong 188674
+const M_BK_CFG ulong 188706
+const M_BK_PPATH ulong 188738
+const M_PRE ulong 196948
+const M_CFGSAVE ulong 262484
+const M_PROMPT ulong 262516
+const M_PKT ulong 270708
+const M_RDBUF ulong 336244
+const M_ROW ulong 401780
+const M_OPATH ulong 418164
+const M_ID ulong 418180
+const M_LINE ulong 418184
+const M_RSP ulong 426376
+const M_REQ ulong 426888
+const M_DURTXT ulong 443272
+const M_ARG ulong 443296
+const M_VAL ulong 451488
+const M_TWT ulong 459680
+const M_THT ulong 459692
+const M_TST ulong 459704
+const M_TZT ulong 459716
+const M_RND ulong 459728
+const M_CMD ulong 459732
+const M_ARG2 ulong 459796
+const M_LAST ulong 467988
+const M_OBUF ulong 468000
+const M_ENVF ulong 484384
+const M_PWD ulong 549920
+const M_ABSPATH ulong 554016
+const M_OENV ulong 558216
+const M_REF ulong 566408
+const M_EDIT ulong 574600
+const M_ENV ulong 582792
+const M_ENVONE ulong 586888
+const M_DIG ulong 652424
+const M_WRK ulong 652448
+note sigmapulsar: Pure-Omega CLI; one-shot and interactive modes both run a stdin/stdout worker (bin/sd-worker by default, bin/omega-sd-worker fallback, or --worker <path>).
+
+const O_RDONLY int 0
+const O_WRONLY int 1
+const O_CREAT int 64
+const O_APPEND int 1024
+const MODE_0644 int 420
+const MODE_0755 int 493
+const EEXIST long -17
+const ENOENT long -2
+const PROMPT_CAP ulong 8192
+const WNOHANG int 1
+const SIGKILL int 9
+const NS_50MS long 50000000
+const NS_1MS long 1000000
+
+text t_usage "Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--neg <text>] [--lora <name[:weight]>] [--ref <image>] [\"<prompt>\"]\n"
+text t_eopt "sigmapulsar: unknown option\n"
+text t_emiss "sigmapulsar: missing value for option\n"
+text t_esize "sigmapulsar: invalid --size (WxH, W and H 64..2048, multiples of 64)\n"
+text t_esteps "sigmapulsar: invalid --steps (1..100)\n"
+text t_eseed "sigmapulsar: invalid --seed (non-negative integer, at most 2147483647)\n"
+text t_emodel "sigmapulsar: invalid --model (empty name)\n"
+text t_enomodel "sigmapulsar: model file not found or not readable: "
+text t_ecfg "sigmapulsar: invalid --cfg (number 0.0..30.0, for example 1, 1.0, 7.5)\n"
+text t_fmodel "--model"
+text t_fworker "--worker"
+text t_ewrkopt "sigmapulsar: invalid --worker (empty or invalid path)\n"
+text t_enowrk "sigmapulsar: worker binary not found or not executable: "
+text t_enodefw "sigmapulsar: no executable worker found (checked ./bin/sd-worker and ./bin/omega-sd-worker)\n"
+text t_fcfg "--cfg"
+text t_fref "--ref"
+text t_fpipe "--pipe"
+text t_c_ref ":ref"
+text t_ready_nl "READY\n"
+text t_ok_tab "OK\t"
+text t_err_proto "ERR unexpected worker response\n"
+text t_err_model "ERR model not found or invalid\n"
+text t_err_ref "ERR reference image not found\n"
+text t_hint "type a prompt, or :size :steps :cfg :seed :n :neg :lora :model :edit :replay :history :open :help :q\n"
+text t_c_edit ":edit"
+text t_edituse "usage: :edit <path|last> <instruction>\n"
+text t_editbad "sigmapulsar: reference image not found or not readable: "
+text t_help0 "  :edit <path|last> <instruction>   edit an image with the current model (FLUX.3 Klein); last = last image made in this session\n"
+text t_erefin "sigmapulsar: --ref works in one-shot mode only (in interactive mode use :edit <path|last> <instruction>)\n"
+text t_eref "sigmapulsar: reference image not found or not readable: "
+text t_mdir "models/"
+text t_eextra "sigmapulsar: too many arguments\n"
+text t_erand "sigmapulsar: failed to read a random seed\n"
+text t_fsize "--size"
+text t_fsteps "--steps"
+text t_fseed "--seed"
+text t_fn "--n"
+text t_fneg "--neg"
+text t_c_neg ":neg"
+text t_sbneg "neg"
+text t_flora "--lora"
+text t_c_lora ":lora"
+text t_sblora "lora"
+text t_ldir "models/lora/"
+text t_st ".safetensors"
+text t_gg ".gguf"
+text t_en "sigmapulsar: --n must be an integer 1..16\n"
+text t_c_n ":n"
+text t_sbn "n "
+text t_urandom "/dev/urandom"
+text t_recipes "recipes.tsv"
+text t_ehist "sigmapulsar: could not read recipes.tsv\n"
+text t_out "out"
+text t_sdwrk "./bin/sd-worker"
+text t_omwrk "./bin/omega-sd-worker"
+text t_model "models/sd_xl_turbo_1.0_fp16.safetensors"
+text t_steps "4"
+text t_cfg "1.0"
+text t_outpre "out/"
+text t_png ".png"
+text t_tab "\t"
+text t_nl "\n"
+text t_ts_hdr "id\tmodel\twidth\theight\tsteps\tcfg\tseed\tpath\tduration_ms\tprompt\tref_path\tsampler\tneg\tlora\tts\n"
+text t_modelname "sd_xl_turbo_1.0_fp16.safetensors"
+text t_prompt "> "
+text t_ready "READY"
+text t_ok "OK"
+text t_last "last"
+text t_err "ERR"
+text t_quit "quit"
+text t_exitw "exit"
+text t_sp " ("
+text t_ssec "s)\n"
+text t_dot "."
+text t_ework "sigmapulsar: failed to start worker: "
+text t_eready "sigmapulsar: sd-worker exited before READY\n"
+text t_edead "sigmapulsar: sd-worker died\n"
+text t_eproto "sigmapulsar: unexpected worker response\n"
+text t_tsv ".tsv"
+text t_k_model "model_path"
+text t_k_diffusion "diffusion_model_path"
+text t_k_llm "llm_path"
+text t_k_llm_vision "llm_vision_path"
+text t_k_clip_l "clip_l_path"
+text t_k_clip_g "clip_g_path"
+text t_k_t5xxl "t5xxl_path"
+text t_k_vae "vae_path"
+text t_k_taesd "taesd_path"
+text t_p_model "model"
+text t_p_diffusion "diffusion"
+text t_p_llm "llm"
+text t_p_llm_vision "llm_vision"
+text t_p_clip_l "clip_l"
+text t_p_clip_g "clip_g"
+text t_p_t5xxl "t5xxl"
+text t_p_vae "vae"
+text t_p_taesd "taesd"
+text t_p_steps "steps"
+text t_p_cfg "cfg"
+text t_p_sampler "sampler"
+text t_sampler "euler_a"
+text t_epread "sigmapulsar: cannot read preset: "
+text t_epbad "sigmapulsar: invalid preset line "
+text t_epkey "sigmapulsar: unknown or duplicate preset key on line "
+text t_epsteps "sigmapulsar: invalid preset steps (1..100) on line "
+text t_epcfg "sigmapulsar: invalid preset cfg (0.0..30.0) on line "
+text t_epsamp "sigmapulsar: invalid preset sampler on line "
+text t_epnone "sigmapulsar: preset names no model weights: "
+text t_epfile "sigmapulsar: preset weight file not found or not readable: "
+text t_ein " in "
+
+global g_stepsset ulong 1
+global g_cfgset ulong 1
+global g_slash ulong 1
+global g_ispre ulong 1
+global g_ppathn ulong 1
+global g_pren ulong 1
+global g_ks ulong 1
+global g_ke ulong 1
+global g_vs ulong 1
+global g_ve ulong 1
+global g_lno ulong 1
+global g_slotn ulong 9
+global g_slotset ulong 9
+global g_sampn ulong 1
+
+global g_plen ulong 1
+global g_cur ulong 1
+global g_argc ulong 1
+global g_rown ulong 1
+global g_st uchar 4
+global g_nlines ulong 1
+global g_pin uchar 8
+global g_pout uchar 8
+global g_wfd int 1
+global g_rfd int 1
+global g_wpid long 1
+global g_llen ulong 1
+global g_rlen ulong 1
+global g_reqn ulong 1
+global g_dms ulong 1
+global g_durn ulong 1
+global g_eof ulong 1
+global g_argn ulong 1
+global g_valn ulong 1
+global g_cw ulong 1
+global g_ch ulong 1
+global g_cs ulong 1
+global g_cz ulong 1
+global g_fixed ulong 1
+global g_cn ulong 1
+global g_neg uchar 4096
+global g_negn ulong 1
+global g_lora uchar 4096
+global g_loran ulong 1
+global g_lres uchar 4128
+global g_lresn ulong 1
+global g_lpl ulong 1
+global g_lslash ulong 1
+global g_npos ulong 1
+global g_twn ulong 1
+global g_thn ulong 1
+global g_tsn ulong 1
+global g_tzn ulong 1
+global g_num ulong 1
+global g_modeln ulong 1
+global g_mbasen ulong 1
+global g_cfgn ulong 1
+
+global g_cmdn ulong 1
+global g_arg2n ulong 1
+global g_haveimg ulong 1
+global g_obn ulong 1
+global g_envfn ulong 1
+global g_pwdn ulong 1
+global g_absn ulong 1
+global g_hist uchar 131072
+global g_histn ulong 1
+global g_hist_min ulong 1
+global g_bk_modeln ulong 1
+global g_bk_mbasen ulong 1
+global g_bk_slotn ulong 9
+global g_bk_slotset ulong 9
+global g_bk_sampn ulong 1
+global g_bk_ppathn ulong 1
+global g_bk_ispre ulong 1
+global g_bk_slash ulong 1
+global g_bk_cfgn ulong 1
+global g_bk_cs ulong 1
+global g_bk_stepsset ulong 1
+global g_bk_cfgset ulong 1
+global g_oenvpos ulong 1
+global g_oenvnum ulong 1
+global g_openst uchar 4
+
+note Image editing: g_ref holds the reference image path sent to sd-worker for the
+note next request (empty for text-to-image). g_edit is the :edit path token.
+global g_refn ulong 1
+global g_editn ulong 1
+global g_pipe ulong 1
+global g_wrkn ulong 1
+global g_wrkset ulong 1
+

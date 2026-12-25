@@ -1,0 +1,438 @@
+fn write_g fd int off ulong n ulong to long
+done = ulong 0
+while lt done n bound 1000000
+k = write fd g_m add M_ROW add off done sub n done
+if le k 0
+ret k
+end
+done = add done ulong k
+end
+ret long n
+end
+
+fn write_all fd int buf_off ulong n ulong to long
+done = ulong 0
+while lt done n bound 1000000
+k = write fd g_m add M_REQ add buf_off done sub n done
+if lt k 0
+if eq k -4
+continue
+end
+ret k
+end
+if eq k 0
+ret -1
+end
+done = add done ulong k
+end
+ret long n
+end
+
+fn pkt_reset to void
+put g_cur 0 2
+put g_argc 0 0
+end
+
+fn pkt_add t view uchar * to void
+n = len t
+p = get g_cur 0
+put g_m add M_PKT p uchar and n 255
+put g_m add M_PKT add p 1 uchar and shr n 8 255
+copy_text (add M_PKT add p 2) t
+put g_cur 0 add add p 2 n
+put g_argc 0 add get g_argc 0 1
+end
+
+fn pkt_add_buf off ulong n ulong to void
+p = get g_cur 0
+if gt add add p 2 n 65536
+ret
+end
+put g_m add M_PKT p uchar and n 255
+put g_m add M_PKT add p 1 uchar and shr n 8 255
+copy_bytes off (add M_PKT add p 2) n
+put g_cur 0 add add p 2 n
+put g_argc 0 add get g_argc 0 1
+end
+
+fn pkt_finish to ulong
+c = get g_argc 0
+put g_m add M_PKT 0 uchar and c 255
+put g_m add M_PKT 1 uchar and shr c 8 255
+ret get g_cur 0
+end
+
+fn format_id n ulong to void
+put g_m add M_ID 0 uchar add 48 uchar div n 1000
+put g_m add M_ID 1 uchar add 48 uchar rem div n 100 10
+put g_m add M_ID 2 uchar add 48 uchar rem div n 10 10
+put g_m add M_ID 3 uchar add 48 uchar rem n 10
+copy_text M_OPATH t_outpre
+copy_bytes M_ID add M_OPATH 4 4
+copy_text (add M_OPATH 8) t_png
+end
+
+fn count_recipes to long
+put g_nlines 0 0
+fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
+if eq fdl ENOENT
+ret 0
+end
+if lt fdl 0
+ign = write 2 t_ehist 0 len t_ehist
+ret fdl
+end
+fd = int fdl
+fsize = fseek fd long 0 int 2
+if le fsize 0
+ign = fclose fd
+if lt fsize 0
+ign = write 2 t_ehist 0 len t_ehist
+ret fsize
+end
+ret 0
+end
+start = long 0
+if gt fsize 8192
+start = sub fsize 8192
+end
+sk = fseek fd start int 0
+if lt sk 0
+ign = fclose fd
+ign = write 2 t_ehist 0 len t_ehist
+ret sk
+end
+tot = ulong 0
+while lt tot 8192 bound 64
+k = read fd g_m add M_RDBUF tot sub 8192 tot
+if eq k -4
+continue
+end
+if le k 0
+break
+end
+tot = add tot ulong k
+end
+ign = fclose fd
+while gt tot 0 bound 8192
+if eq get g_m add M_RDBUF sub tot 1 10
+tot = sub tot 1
+else
+break
+end
+end
+if eq tot 0
+ret 0
+end
+ls = tot
+while gt ls 0 bound 8192
+if eq get g_m add M_RDBUF sub ls 1 10
+break
+end
+ls = sub ls 1
+end
+v = ulong 0
+while lt ls tot bound 16
+b = get g_m add M_RDBUF ls
+if eq b 9
+break
+end
+if lt b 48
+break
+end
+if gt b 57
+break
+end
+v = add mul v 10 ulong sub b 48
+ls = add ls 1
+end
+put g_nlines 0 v
+ret 0
+end
+
+
+
+
+
+
+fn format_dur ms ulong to void
+buf_setlen 7 0
+buf_num 7 ms
+end
+
+
+note LoRA spec in g_lora is <name_or_path>[:<weight>]. g_lpl is the path length: the spec up to the
+note last ':' when what follows is an optional '-' and digits with at most one dot, else the whole spec.
+fn lora_split to void
+n = get g_loran 0
+put g_lpl 0 n
+put g_lslash 0 0
+i = ulong 0
+while lt i n bound 4096
+if eq get g_lora i 47
+put g_lslash 0 1
+end
+i = add i 1
+end
+c = n
+i = n
+while gt i 0 bound 4096
+i = sub i 1
+if eq get g_lora i 58
+c = i
+break
+end
+end
+if ge c n
+ret
+end
+if eq c 0
+ret
+end
+d = ulong 0
+dot = ulong 0
+ok = int 1
+i = add c 1
+if lt i n
+if eq get g_lora i 45
+i = add i 1
+end
+end
+while lt i n bound 4096
+b = get g_lora i
+if eq b 46
+dot = add dot 1
+else
+if lt b 48
+ok = 0
+end
+if gt b 57
+ok = 0
+end
+d = add d 1
+end
+i = add i 1
+end
+if eq ok 1
+if gt d 0
+if le dot 1
+put g_lpl 0 c
+end
+end
+end
+end
+
+fn lres_ok k ulong to int
+f = fopen g_lres 0 k O_RDONLY 0
+if lt f 0
+ret 0
+end
+ign = fclose int f
+ret 1
+end
+
+note True when g_lres[0,k) ends with suffix t.
+fn lres_ends k ulong t view uchar * to int
+tl = len t
+if lt k tl
+ret 0
+end
+i = ulong 0
+while lt i tl bound 16
+if ne get g_lres add sub k tl i get t i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+note Resolves the LoRA path into g_lres and appends any ":weight". A bare name that is not a
+note readable file as-is becomes models/lora/<name>, trying <name>.safetensors then <name>.gguf
+note when <name> has neither suffix. Unresolved names are passed through so sd-worker reports them.
+fn lora_resolve to void
+lora_split
+pl = get g_lpl 0
+n = get g_loran 0
+k = ulong 0
+i = ulong 0
+while lt i pl bound 4096
+put g_lres i get g_lora i
+i = add i 1
+end
+k = pl
+hit = lres_ok k
+if eq get g_lslash 0 0
+if eq hit 0
+dl = len t_ldir
+i = 0
+while lt i dl bound 16
+put g_lres i get t_ldir i
+i = add i 1
+end
+i = 0
+while lt i pl bound 4096
+put g_lres add dl i get g_lora i
+i = add i 1
+end
+k = add dl pl
+hit = lres_ok k
+if eq hit 0
+st = lres_ends k t_st
+gg = lres_ends k t_gg
+if eq st 0
+if eq gg 0
+tl = len t_st
+i = 0
+while lt i tl bound 16
+put g_lres add k i get t_st i
+i = add i 1
+end
+hit = lres_ok (add k tl)
+if eq hit 1
+k = add k tl
+else
+tl = len t_gg
+i = 0
+while lt i tl bound 16
+put g_lres add k i get t_gg i
+i = add i 1
+end
+hit = lres_ok (add k tl)
+if eq hit 1
+k = add k tl
+end
+end
+end
+end
+end
+end
+end
+if gt n pl
+i = pl
+while lt i n bound 4096
+put g_lres k get g_lora i
+k = add k 1
+i = add i 1
+end
+end
+put g_lresn 0 k
+end
+note UTC wall-clock time as YYYY-MM-DDTHH:MM:SSZ (civil-from-days), appended as the 15th recipes column.
+fn buf_utc to void
+secs = div ulong realns 1000000000
+z = add div secs 86400 719468
+era = div z 146097
+doe = sub z mul era 146097
+yoe = div sub add sub doe div doe 1460 div doe 36524 div doe 146096 365
+y = add yoe mul era 400
+doy = sub doe sub add mul 365 yoe div yoe 4 div yoe 100
+mp = div add mul 5 doy 2 153
+d = add sub doy div add mul 153 mp 2 5 1
+mo = add mp 3
+if ge mp 10
+mo = sub mp 9
+end
+if le mo 2
+y = add y 1
+end
+sod = rem secs 86400
+buf_putc 0 uchar add 48 div y 1000
+buf_putc 0 uchar add 48 rem div y 100 10
+buf_putc 0 uchar add 48 rem div y 10 10
+buf_putc 0 uchar add 48 rem y 10
+buf_putc 0 45
+buf_putc 0 uchar add 48 div mo 10
+buf_putc 0 uchar add 48 rem mo 10
+buf_putc 0 45
+buf_putc 0 uchar add 48 div d 10
+buf_putc 0 uchar add 48 rem d 10
+buf_putc 0 84
+buf_putc 0 uchar add 48 div div sod 3600 10
+buf_putc 0 uchar add 48 rem div sod 3600 10
+buf_putc 0 58
+buf_putc 0 uchar add 48 div div rem sod 3600 60 10
+buf_putc 0 uchar add 48 rem div rem sod 3600 60 10
+buf_putc 0 58
+buf_putc 0 uchar add 48 div rem sod 60 10
+buf_putc 0 uchar add 48 rem rem sod 60 10
+buf_putc 0 90
+end
+
+fn build_irow to void
+buf_setlen 0 0
+buf_add 0 M_ID 4
+buf_text 0 t_tab
+buf_add 0 M_MBASE get g_mbasen 0
+buf_text 0 t_tab
+buf_add 0 add M_TWT 0 buf_len 3
+buf_text 0 t_tab
+buf_add 0 add M_TWT 12 buf_len 4
+buf_text 0 t_tab
+buf_add 0 add M_TWT 24 buf_len 5
+buf_text 0 t_tab
+buf_add 0 M_CFGB get g_cfgn 0
+buf_text 0 t_tab
+buf_add 0 add M_TWT 36 buf_len 6
+buf_text 0 t_tab
+buf_add 0 M_OPATH 12
+buf_text 0 t_tab
+buf_add 0 M_DURTXT get g_durn 0
+buf_text 0 t_tab
+buf_add 0 M_PROMPT get g_plen 0
+buf_text 0 t_tab
+buf_add 0 M_REF get g_refn 0
+buf_text 0 t_tab
+buf_add 0 M_SAMP get g_sampn 0
+buf_text 0 t_tab
+ni = ulong 0
+nn = get g_negn 0
+while lt ni nn bound 4096
+buf_putc 0 get g_neg ni
+ni = add ni 1
+end
+buf_text 0 t_tab
+ni = 0
+while lt ni get g_loran 0 bound 4096
+buf_putc 0 get g_lora ni
+ni = add ni 1
+end
+buf_text 0 t_tab
+buf_utc
+buf_text 0 t_nl
+end
+
+fn append_irow to long
+build_irow
+hdr_needed = ulong 1
+fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
+if ge fdl 0
+hdr_needed = 0
+if le fseek int fdl long 0 int 2 0
+hdr_needed = ulong 1
+end
+ign = fclose int fdl
+end
+flags = or O_WRONLY or O_CREAT O_APPEND
+fdl = fopen t_recipes 0 len t_recipes flags MODE_0644
+if lt fdl 0
+ret fdl
+end
+fd = int fdl
+if eq hdr_needed 1
+ign = write fd t_ts_hdr 0 len t_ts_hdr
+end
+w = write_g fd 0 get g_rown 0
+if ne w long get g_rown 0
+ign = fclose fd
+ret -1
+end
+sy = fsync fd
+if lt sy 0
+ign = fclose fd
+ret sy
+end
+cl = fclose fd
+ret cl
+end
+
