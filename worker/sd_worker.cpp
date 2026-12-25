@@ -28,9 +28,10 @@ __attribute__((constructor)) static void arm_pdeath(void) {
     if (getppid() == 1) _exit(1);
 }
 
-static void sd_progress(const sd_generation_progress_t* progress, void* data) {
-    (void)progress;
-    (void)data;
+static void sd_progress(const sd_generation_progress_t* p, void*) {
+    if (!p || !p->stage || strcmp(p->stage, "sampling") != 0 || p->completed <= 0) return;
+    fprintf(stdout, "PROG %lld %lld\n", (long long)p->completed, (long long)p->total);
+    fflush(stdout);
 }
 
 static void reply(const char* line) {
