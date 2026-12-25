@@ -1,0 +1,2143 @@
+note SigmaPulsar 08_canvas_gallery.om: pure-Omega image canvas, zoom/pan, filmstrip + recipes.tsv, brush/box mask editor, and dl_replay_fb.
+
+const GAL_MAX uint 1024
+const GAL_NBUF ulong 65536
+const TH_W uint 64
+const TH_H uint 64
+const TH_BYTES ulong 16384
+const TH_DISP uint 58
+const TH_GAP uint 10
+const TH_STEP uint 68
+
+global g_img_rgba uchar *
+global g_img_w uint 1
+global g_img_h uint 1
+global g_img_ok uint 1
+global g_img_path uchar 1024
+global g_img_plen ulong 1
+
+global g_mask uchar *
+global g_msk_on uint 1
+global g_msk_box uint 1
+global g_msk_rad uint 1
+global g_msk_hue uint 1
+global g_msk_r uchar 1
+global g_msk_g uchar 1
+global g_msk_b uchar 1
+global g_msk_cnt ulong 1
+global g_msk_drag uint 1
+global g_msk_boxing uint 1
+global g_msk_bx0 int 1
+global g_msk_by0 int 1
+global g_msk_bx1 int 1
+global g_msk_by1 int 1
+global g_msk_val uchar 1
+global g_msk_lx int 1
+global g_msk_ly int 1
+global g_msk_dirty uint 1
+global g_msk_dx0 int 1
+global g_msk_dy0 int 1
+global g_msk_dx1 int 1
+global g_msk_dy1 int 1
+global g_cv_fl_x0 uint 1
+global g_cv_fl_y0 uint 1
+global g_cv_fl_x1 uint 1
+global g_cv_fl_y1 uint 1
+
+global g_cv_zoom uint 1
+global g_cv_fit_z uint 1
+global g_cv_pan_x int 1
+global g_cv_pan_y int 1
+global g_cv_pan_drag uint 1
+global g_cv_pan_mx int 1
+global g_cv_pan_my int 1
+
+global g_gal_dir uchar 1024
+global g_gal_dlen ulong 1
+global g_gal_out uchar 1024
+global g_gal_olen ulong 1
+global g_gal_names uchar 65536
+global g_gal_nused ulong 1
+global g_gal_noff ulong 1024
+global g_gal_nlen ulong 1024
+global g_gal_cnt uint 1
+global g_gal_sel int 1
+global g_gal_scrl int 1
+global g_gal_hov int 1
+global g_gal_thumbs uchar *
+global g_gal_th_ok uchar 1024
+
+global g_rec_buf uchar *
+global g_rec_len ulong 1
+
+note Parsed metadata for currently selected recipe
+global g_cur_has uint 1
+global g_cur_id uchar 32
+global g_cur_id_n ulong 1
+global g_cur_model uchar 64
+global g_cur_model_n ulong 1
+global g_cur_w uint 1
+global g_cur_h uint 1
+global g_cur_steps uint 1
+global g_cur_cfg uchar 16
+global g_cur_cfg_n ulong 1
+global g_cur_seed uchar 32
+global g_cur_seed_n ulong 1
+global g_cur_ms ulong 1
+global g_cur_prompt uchar 4096
+global g_cur_prompt_n ulong 1
+global g_cur_ref uchar 512
+global g_cur_ref_n ulong 1
+global g_cur_neg uchar 1024
+global g_cur_neg_n ulong 1
+global g_cur_lora uchar 128
+global g_cur_lora_n ulong 1
+global g_cur_ts uchar 32
+global g_cur_ts_n ulong 1
+
+global g_cv_msg uchar 128
+global g_cv_mlen ulong 1
+global g_tmp_path uchar 1024
+global g_tmp_u64 uchar 32
+global g_note_buf uchar 8192
+global g_note_n ulong 1
+global g_note_path uchar 1024
+
+text t_cv_out "/out"
+text t_cv_mclr "Mask cleared"
+text t_cv_dot "."
+text t_cv_dot_out "./out"
+text t_cv_rec "/recipes.tsv"
+text t_cv_notes "/notes.txt"
+text t_cv_mask_ext ".mask.png"
+text t_cv_mask_fn "mask.png"
+text t_cv_err_open "Cannot open image"
+text t_cv_err_dec "Unsupported or invalid image"
+text t_cv_err_enc "Cannot write mask image"
+text t_cv_saved "Saved note for "
+text t_cv_deleted "Deleted #"
+text t_note_a "note "
+text t_note_b "\nimage "
+text t_note_c "\nmask "
+text t_note_d "\nregion "
+text t_note_e "\ntext "
+
+fn msk_update_rgb to void
+d360 = uint 360
+d60 = uint 60
+h = rem get g_msk_hue 0 d360
+seg = div h d60
+f = rem h d60
+up = add 72 div mul f 183 d60
+dn = sub 255 div mul f 183 d60
+r = uint 255
+g = uint 72
+b = uint 72
+if eq seg 0
+r = uint 255
+g = up
+b = uint 72
+end
+if eq seg 1
+r = dn
+g = uint 255
+b = uint 72
+end
+if eq seg 2
+r = uint 72
+g = uint 255
+b = up
+end
+if eq seg 3
+r = uint 72
+g = dn
+b = uint 255
+end
+if eq seg 4
+r = up
+g = uint 72
+b = uint 255
+end
+if eq seg 5
+r = uint 255
+g = uint 72
+b = dn
+end
+put g_msk_r 0 uchar r
+put g_msk_g 0 uchar g
+put g_msk_b 0 uchar b
+end
+
+fn cv_init to void
+put g_img_w 0 0
+put g_img_h 0 0
+put g_img_ok 0 0
+put g_img_plen 0 0
+put g_msk_on 0 0
+put g_msk_box 0 0
+put g_msk_rad 0 18
+put g_msk_hue 0 0
+msk_update_rgb
+put g_msk_cnt 0 0
+put g_msk_drag 0 0
+put g_msk_boxing 0 0
+put g_msk_dirty 0 0
+put g_cv_zoom 0 1024
+put g_cv_fit_z 0 1024
+put g_cv_pan_x 0 0
+put g_cv_pan_y 0 0
+put g_cv_pan_drag 0 0
+put g_gal_dlen 0 0
+put g_gal_olen 0 0
+put g_gal_nused 0 0
+put g_gal_cnt 0 0
+put g_gal_sel 0 -1
+put g_gal_scrl 0 0
+put g_gal_hov 0 -1
+put g_rec_len 0 0
+put g_cur_has 0 0
+put g_cv_mlen 0 0
+ign = enlarge g_gal_thumbs mul ulong GAL_MAX TH_BYTES
+end
+
+fn cv_set_msg s view uchar * to void
+n = len s
+if gt n 124
+n = ulong 124
+end
+i = ulong 0
+while lt i n bound 128
+put g_cv_msg i get s i
+i = add i 1
+end
+put g_cv_mlen 0 n
+end
+
+fn cv_x to uint
+ret 0
+end
+
+fn cv_y to uint
+ret sp_cv_y0
+end
+
+fn cv_w lw uint to uint
+ret sp_cw lw
+end
+
+fn cv_h lh uint to uint
+y0 = sp_cv_y0
+y1 = sp_cv_y1 lh
+if le y1 y0
+ret 48
+end
+ret sub y1 y0
+end
+
+fn cv_fit lw uint lh uint to void
+iw = get g_img_w 0
+ih = get g_img_h 0
+if or eq get g_img_ok 0 0 or eq iw 0 eq ih 0
+ret
+end
+m = uint 16
+if ne get g_sp_full 0 0
+m = uint 0
+end
+cwl = cv_w lw
+chl = cv_h lh
+if gt cwl mul m 2
+cwl = sub cwl mul m 2
+end
+if gt chl mul m 2
+chl = sub chl mul m 2
+end
+cw = sc_px cwl
+ch = sc_px chl
+if lt cw 32
+cw = uint 32
+end
+if lt ch 32
+ch = uint 32
+end
+zx = div mul ulong cw 1024 ulong iw
+zy = div mul ulong ch 1024 ulong ih
+z = zx
+if lt zy z
+z = zy
+end
+if lt z 128
+z = ulong 128
+end
+if gt z 8192
+z = ulong 8192
+end
+put g_cv_zoom 0 uint z
+put g_cv_fit_z 0 uint z
+put g_cv_pan_x 0 0
+put g_cv_pan_y 0 0
+end
+
+fn cv_reset_view lw uint lh uint to void
+cv_fit lw lh
+end
+
+fn cv_detect_and_decode to int
+if eq png_check_sig 1
+ret png_decode
+end
+if eq qoi_check_sig 1
+ret qoi_decode
+end
+if eq bmp_check_sig 1
+ret bmp_decode
+end
+if eq ppm_check_sig 1
+ret ppm_decode
+end
+if eq tga_check_sig 1
+ret tga_decode
+end
+ret -1
+end
+
+fn gal_load_recipes to void
+put g_rec_len 0 0
+dl = get g_gal_dlen 0
+if eq dl 0
+ret
+end
+p = ulong 0
+i = ulong 0
+while and lt i dl lt p 1000 bound 1024
+put g_tmp_path p get g_gal_dir i
+p = add p 1
+i = add i 1
+end
+j = ulong 0
+rn = len t_cv_rec
+while and lt j rn lt p 1020 bound 32
+put g_tmp_path p get t_cv_rec j
+p = add p 1
+j = add j 1
+end
+fdr = fopen g_tmp_path 0 p O_RDONLY 0
+if lt fdr 0
+ret
+end
+fd = int fdr
+sz = fseek fd 0 SEEK_END
+if le sz 0
+ign = fclose fd
+ret
+end
+igns = fseek fd 0 SEEK_SET
+usz = ulong sz
+if gt usz 4194304
+usz = ulong 4194304
+end
+rc_r = enlarge g_rec_buf add usz 1
+if lt rc_r 0
+ign2 = fclose fd
+ret
+end
+rd = ulong 0
+while lt rd usz bound 1024
+r = read fd g_rec_buf rd sub usz rd
+if le r 0
+break
+end
+rd = add rd ulong r
+end
+ign3 = fclose fd
+put g_rec_buf rd uchar 0
+put g_rec_len 0 rd
+end
+
+
+fn rec_parse_u64 off ulong n ulong to ulong
+v = ulong 0
+i = ulong 0
+while lt i n bound 32
+c = get g_rec_buf add off i
+if and ge c 48 le c 57
+v = add mul v 10 ulong sub c 48
+end
+i = add i 1
+end
+ret v
+end
+
+fn rec_copy_to which uint cap ulong off ulong n ulong to ulong
+cn = n
+if gt cn cap
+cn = cap
+end
+i = ulong 0
+while lt i cn bound 4096
+b = get g_rec_buf add off i
+if eq which 0
+put g_cur_id i b
+end
+if eq which 1
+put g_cur_model i b
+end
+if eq which 2
+put g_cur_cfg i b
+end
+if eq which 3
+put g_cur_seed i b
+end
+if eq which 4
+put g_cur_ref i b
+end
+if eq which 5
+put g_cur_neg i b
+end
+if eq which 6
+put g_cur_lora i b
+end
+if eq which 7
+put g_cur_ts i b
+end
+if eq which 8
+put g_cur_prompt i b
+end
+i = add i 1
+end
+ret cn
+end
+
+fn gal_match_recipe fname_off ulong fname_len ulong to void
+put g_cur_has 0 0
+put g_cur_id_n 0 0
+put g_cur_model_n 0 0
+put g_cur_w 0 get g_img_w 0
+put g_cur_h 0 get g_img_h 0
+put g_cur_steps 0 0
+put g_cur_cfg_n 0 0
+put g_cur_seed_n 0 0
+put g_cur_ms 0 0
+put g_cur_prompt_n 0 0
+put g_cur_ref_n 0 0
+put g_cur_neg_n 0 0
+put g_cur_lora_n 0 0
+put g_cur_ts_n 0 0
+rlen = get g_rec_len 0
+stem_len = fname_len
+if gt stem_len 4
+if eq get g_gal_names add fname_off sub stem_len 4 46
+stem_len = sub stem_len 4
+end
+end
+k0 = ulong 0
+while and lt k0 stem_len lt k0 30 bound 32
+put g_cur_id k0 get g_gal_names add fname_off k0
+k0 = add k0 1
+end
+put g_cur_id_n 0 k0
+if eq rlen 0
+ret
+end
+pos = ulong 0
+found = uint 0
+line_s = ulong 0
+line_e = ulong 0
+while lt pos rlen bound 100000
+ls = pos
+lend = pos
+while and lt lend rlen ne get g_rec_buf lend 10 bound 4096
+lend = add lend 1
+end
+if and gt lend ls eq get g_rec_buf sub lend 1 13
+lend = sub lend 1
+end
+t0 = ls
+while and lt t0 lend ne get g_rec_buf t0 9 bound 256
+t0 = add t0 1
+end
+f0_len = sub t0 ls
+if eq f0_len stem_len
+eqm = uint 1
+k = ulong 0
+while lt k stem_len bound 128
+if ne get g_rec_buf add ls k get g_gal_names add fname_off k
+eqm = uint 0
+break
+end
+k = add k 1
+end
+if eq eqm 1
+found = uint 1
+line_s = ls
+line_e = lend
+end
+end
+pos = lend
+while and lt pos rlen or eq get g_rec_buf pos 10 eq get g_rec_buf pos 13 bound 8
+pos = add pos 1
+end
+end
+if eq found 0
+ret
+end
+put g_cur_has 0 1
+f_start = line_s
+f_idx = uint 0
+p8_off = ulong 0
+p8_len = ulong 0
+p9_off = ulong 0
+p9_len = ulong 0
+nf = uint 0
+p = line_s
+while le p line_e bound 4096
+is_sep = uint 0
+if eq p line_e
+is_sep = uint 1
+else
+if eq get g_rec_buf p 9
+is_sep = uint 1
+end
+end
+if ne is_sep 0
+flen = sub p f_start
+if eq f_idx 0
+put g_cur_id_n 0 rec_copy_to 0 31 f_start flen
+end
+if eq f_idx 1
+put g_cur_model_n 0 rec_copy_to 1 63 f_start flen
+end
+if eq f_idx 2
+put g_cur_w 0 uint rec_parse_u64 f_start flen
+end
+if eq f_idx 3
+put g_cur_h 0 uint rec_parse_u64 f_start flen
+end
+if eq f_idx 4
+put g_cur_steps 0 uint rec_parse_u64 f_start flen
+end
+if eq f_idx 5
+put g_cur_cfg_n 0 rec_copy_to 2 15 f_start flen
+end
+if eq f_idx 6
+put g_cur_seed_n 0 rec_copy_to 3 31 f_start flen
+end
+if eq f_idx 8
+p8_off = f_start
+p8_len = flen
+end
+if eq f_idx 9
+p9_off = f_start
+p9_len = flen
+end
+if eq f_idx 10
+put g_cur_ref_n 0 rec_copy_to 4 511 f_start flen
+end
+if eq f_idx 12
+put g_cur_neg_n 0 rec_copy_to 5 1023 f_start flen
+end
+if eq f_idx 13
+put g_cur_lora_n 0 rec_copy_to 6 127 f_start flen
+end
+if eq f_idx 14
+put g_cur_ts_n 0 rec_copy_to 7 31 f_start flen
+end
+f_idx = add f_idx 1
+nf = f_idx
+f_start = add p 1
+end
+p = add p 1
+end
+if eq nf 9
+put g_cur_prompt_n 0 rec_copy_to 8 4095 p8_off p8_len
+else
+if ge nf 10
+put g_cur_ms 0 rec_parse_u64 p8_off p8_len
+put g_cur_prompt_n 0 rec_copy_to 8 4095 p9_off p9_len
+end
+end
+note Format ISO timestamp YYYY-MM-DDTHH:MM:SSZ as YYYY-MM-DD HH:MM:SS
+if eq get g_cur_ts_n 0 20
+if eq get g_cur_ts 10 84
+put g_cur_ts 10 uchar 32
+end
+if eq get g_cur_ts 19 90
+put g_cur_ts_n 0 19
+end
+end
+end
+
+fn cv_load_image a view uchar * off ulong plen ulong lw uint lh uint to int
+if or eq plen 0 gt plen 1020
+ret -1
+end
+i = ulong 0
+while lt i plen bound 1024
+b = get a add off i
+put g_path1 i b
+put g_img_path i b
+i = add i 1
+end
+put g_path1_n 0 plen
+put g_img_plen 0 plen
+if lt file_read_all 1 0
+cv_set_msg t_cv_err_dec
+ret -1
+end
+if lt cv_detect_and_decode 0
+cv_set_msg t_cv_err_dec
+ret -1
+end
+w = get g_w 0
+h = get g_h 0
+if or eq w 0 eq h 0
+cv_set_msg t_cv_err_dec
+ret -1
+end
+npix = mul w h
+nbytes = mul npix 4
+rc_i = enlarge g_img_rgba nbytes
+if lt rc_i 0
+ret -1
+end
+k = ulong 0
+while lt k nbytes bound 67108864
+put g_img_rgba k get g_rgba k
+k = add k 1
+end
+rc_m = enlarge g_mask npix
+if lt rc_m 0
+ret -1
+end
+m = ulong 0
+while lt m npix bound 16777216
+put g_mask m uchar 0
+m = add m 1
+end
+put g_img_w 0 uint w
+put g_img_h 0 uint h
+brad = uint w
+if gt brad uint h
+brad = uint h
+end
+brad = div brad 64
+if lt brad 6
+brad = uint 6
+end
+if gt brad 48
+brad = uint 48
+end
+put g_msk_rad 0 brad
+put g_img_ok 0 1
+put g_msk_cnt 0 0
+ed_set_sel_path a off plen
+cv_fit lw lh
+put g_cv_mlen 0 0
+ret 0
+end
+
+fn gal_is_png_nonmask a view uchar * off ulong n ulong to uint
+if lt n 5
+ret 0
+end
+c0 = get a add off sub n 4
+c1 = get a add off sub n 3
+c2 = get a add off sub n 2
+c3 = get a add off sub n 1
+if ne c0 46
+ret 0
+end
+if and ne c1 112 ne c1 80
+ret 0
+end
+if and ne c2 110 ne c2 78
+ret 0
+end
+if and ne c3 103 ne c3 71
+ret 0
+end
+if eq n 8
+if and eq get a off 109 and eq get a add off 1 97 and eq get a add off 2 115 eq get a add off 3 107
+ret 0
+end
+end
+if ge n 9
+if and eq get a add off sub n 9 46 and eq get a add off sub n 8 109 and eq get a add off sub n 7 97 and eq get a add off sub n 6 115 eq get a add off sub n 5 107
+ret 0
+end
+end
+ret 1
+end
+
+fn gal_num_len off ulong n ulong to ulong
+if le n 4
+ret 0
+end
+k = ulong 0
+while lt k sub n 4 bound 256
+c = get g_gal_names add off k
+if or lt c 48 gt c 57
+ret 0
+end
+k = add k 1
+end
+ret sub n 4
+end
+
+fn gal_cmp_desc ia ulong ib ulong to int
+oa = get g_gal_noff ia
+la = get g_gal_nlen ia
+ob = get g_gal_noff ib
+lb = get g_gal_nlen ib
+na = gal_num_len oa la
+nb = gal_num_len ob lb
+if and gt na 0 eq nb 0
+ret -1
+end
+if and eq na 0 gt nb 0
+ret 1
+end
+if and gt na 0 gt nb 0
+if ne na nb
+if gt na nb
+ret -1
+end
+ret 1
+end
+end
+if and eq na 0 ne la lb
+if gt la lb
+ret -1
+end
+ret 1
+end
+i = ulong 0
+while lt i la bound 256
+ca = get g_gal_names add oa i
+cb = get g_gal_names add ob i
+if ne ca cb
+if gt ca cb
+ret -1
+end
+ret 1
+end
+i = add i 1
+end
+ret 0
+end
+
+fn gal_add_name nm_src view uchar * off ulong n ulong to uint
+cnt = get g_gal_cnt 0
+used = get g_gal_nused 0
+if or ge cnt GAL_MAX gt add used n GAL_NBUF
+ret 0
+end
+k = ulong 0
+while lt k n bound 1024
+put g_gal_names add used k get nm_src add off k
+k = add k 1
+end
+put g_gal_noff ulong cnt used
+put g_gal_nlen ulong cnt n
+put g_gal_th_ok ulong cnt uchar 0
+put g_gal_nused 0 add used n
+put g_gal_cnt 0 add cnt 1
+ret 1
+end
+
+fn gal_drop_last to void
+cnt = get g_gal_cnt 0
+if eq cnt 0
+ret
+end
+cnt = sub cnt 1
+put g_gal_cnt 0 cnt
+put g_gal_nused 0 get g_gal_noff ulong cnt
+end
+
+note 0.3.1 filmstrip = recipes.tsv newest-first (last row = index 0); returns count of existing recipe images
+fn gal_from_recipes to uint
+rlen = get g_rec_len 0
+if eq rlen 0
+ret 0
+end
+out_sub = uint 0
+if gt get g_gal_olen 0 get g_gal_dlen 0
+out_sub = uint 1
+end
+ls = ulong 0
+while lt ls rlen bound 100000
+lend = ls
+while and lt lend rlen ne get g_rec_buf lend 10 bound 8192
+lend = add lend 1
+end
+nl_next = lend
+if and gt lend ls eq get g_rec_buf sub lend 1 13
+lend = sub lend 1
+end
+c0 = get g_rec_buf ls
+if and gt lend ls and ge c0 48 le c0 57
+f = uint 0
+p = ls
+ps = ls
+pl = ulong 0
+while and le p lend lt f 8 bound 8192
+if or eq p lend eq get g_rec_buf p 9
+if eq f 7
+pl = sub p ps
+f = uint 8
+end
+if lt f 8
+f = add f 1
+ps = add p 1
+end
+end
+p = add p 1
+end
+if and ge f 7 gt pl 0
+if and ne out_sub 0 gt pl 4
+if and eq get g_rec_buf ps 111 and eq get g_rec_buf add ps 1 117 and eq get g_rec_buf add ps 2 116 eq get g_rec_buf add ps 3 47
+ps = add ps 4
+pl = sub pl 4
+end
+end
+if ne get g_rec_buf ps 47
+cpk = ulong 0
+while and lt cpk pl lt cpk 1000 bound 1024
+put g_tmp_path cpk get g_rec_buf add ps cpk
+cpk = add cpk 1
+end
+ok_add = gal_add_name g_tmp_path 0 pl
+if ne ok_add 0
+plen = gal_build_item_path ulong sub get g_gal_cnt 0 1
+put g_tmp_path plen uchar 0
+fdx = fopen g_tmp_path 0 plen O_RDONLY 0
+if lt fdx 0
+gal_drop_last
+else
+ign_c = fclose int fdx
+end
+end
+end
+end
+end
+ls = nl_next
+if lt ls rlen
+ls = add ls 1
+end
+end
+note reverse to newest-first
+cnt = get g_gal_cnt 0
+if gt cnt 1
+i = ulong 0
+j = ulong sub cnt 1
+while lt i j bound 2048
+to_ = get g_gal_noff i
+tl_ = get g_gal_nlen i
+th_ = get g_gal_th_ok i
+put g_gal_noff i get g_gal_noff j
+put g_gal_nlen i get g_gal_nlen j
+put g_gal_th_ok i get g_gal_th_ok j
+put g_gal_noff j to_
+put g_gal_nlen j tl_
+put g_gal_th_ok j th_
+i = add i 1
+j = sub j 1
+end
+end
+ret cnt
+end
+
+fn gal_build_item_path idx ulong to ulong
+ol = get g_gal_olen 0
+p = ulong 0
+i = ulong 0
+while and lt i ol lt p 1000 bound 1024
+put g_tmp_path p get g_gal_out i
+p = add p 1
+i = add i 1
+end
+if and gt p 0 ne get g_tmp_path sub p 1 47
+put g_tmp_path p uchar 47
+p = add p 1
+end
+no = get g_gal_noff idx
+nl = get g_gal_nlen idx
+j = ulong 0
+while and lt j nl lt p 1020 bound 256
+put g_tmp_path p get g_gal_names add no j
+p = add p 1
+j = add j 1
+end
+ret p
+end
+
+fn gal_select idx int lw uint lh uint to void
+put g_sp_pr_scrl 0 0
+cnt = int get g_gal_cnt 0
+if or lt idx 0 ge idx cnt
+ret
+end
+put g_gal_sel 0 idx
+vis = sub int sp_cw lw 32
+if gt vis 0
+ix = mul idx int TH_STEP
+ir = add ix int TH_DISP
+sc = get g_gal_scrl 0
+if lt ix sc
+sc = ix
+else
+if gt ir add sc vis
+sc = sub ir vis
+end
+end
+tot = mul cnt int TH_STEP
+max_s = sub tot vis
+if lt max_s 0
+max_s = int 0
+end
+if lt sc 0
+sc = int 0
+end
+if gt sc max_s
+sc = max_s
+end
+put g_gal_scrl 0 sc
+end
+plen = gal_build_item_path ulong idx
+if eq cv_load_image g_tmp_path 0 plen lw lh 0
+gal_match_recipe get g_gal_noff ulong idx get g_gal_nlen ulong idx
+end
+end
+
+fn cv_is_dir a view uchar * off ulong plen ulong to uint
+fdr = fopen a off plen O_RDONLY 0
+if lt fdr 0
+ret 0
+end
+fd = int fdr
+rd = getdnts fd g_dent_buf 0 8192
+ign = fclose fd
+if ge rd 0
+ret 1
+end
+ret 0
+end
+
+fn gal_scan_dir a view uchar * off ulong plen ulong lw uint lh uint to int
+if or eq plen 0 gt plen 980
+ret -1
+end
+dl = plen
+while and gt dl 1 eq get a add off sub dl 1 47 bound 1024
+dl = sub dl 1
+end
+i = ulong 0
+while lt i dl bound 1024
+b = get a add off i
+put g_gal_dir i b
+put g_gal_out i b
+i = add i 1
+end
+put g_gal_dlen 0 dl
+olen = dl
+j = ulong 0
+while lt j len t_cv_out bound 16
+put g_gal_out olen get t_cv_out j
+olen = add olen 1
+j = add j 1
+end
+if eq cv_is_dir g_gal_out 0 olen 0
+olen = dl
+end
+fdr = fopen g_gal_out 0 olen O_RDONLY 0
+if lt fdr 0
+ret -1
+end
+put g_gal_olen 0 olen
+put g_gal_cnt 0 0
+put g_gal_nused 0 0
+put g_gal_sel 0 -1
+put g_gal_scrl 0 0
+put g_gal_hov 0 -1
+gal_load_recipes
+if gt gal_from_recipes 0
+ign_f = fclose int fdr
+ign_t = enlarge g_gal_thumbs mul ulong get g_gal_cnt 0 TH_BYTES
+gal_select 0 lw lh
+ret 0
+end
+fd = int fdr
+loop = uint 0
+while lt loop 128 bound 128
+rd = getdnts fd g_dent_buf 0 8192
+if le rd 0
+break
+end
+pos = ulong 0
+tot = ulong rd
+while lt pos tot bound 512
+reclen = or ulong get g_dent_buf add pos 16 shl ulong get g_dent_buf add pos 17 8
+if lt reclen 20
+break
+end
+noff = add pos 19
+nl = ulong 0
+while and lt add noff nl add pos reclen ne get g_dent_buf add noff nl 0 bound 256
+nl = add nl 1
+end
+if eq gal_is_png_nonmask g_dent_buf noff nl 1
+cnt = get g_gal_cnt 0
+used = get g_gal_nused 0
+if and lt cnt GAL_MAX le add used nl GAL_NBUF
+k = ulong 0
+while lt k nl bound 256
+put g_gal_names add used k get g_dent_buf add noff k
+k = add k 1
+end
+put g_gal_noff ulong cnt used
+put g_gal_nlen ulong cnt nl
+put g_gal_th_ok ulong cnt uchar 0
+put g_gal_nused 0 add used nl
+put g_gal_cnt 0 add cnt 1
+end
+end
+pos = add pos reclen
+end
+loop = add loop 1
+end
+ign = fclose fd
+cnt = get g_gal_cnt 0
+if eq cnt 0
+ret 0
+end
+si = ulong 1
+while lt si ulong cnt bound 2048
+ko = get g_gal_noff si
+kl = get g_gal_nlen si
+sj = si
+while gt sj 0 bound 2048
+pv = sub sj 1
+put g_gal_noff sj ko
+put g_gal_nlen sj kl
+if le gal_cmp_desc pv sj 0
+break
+end
+put g_gal_noff sj get g_gal_noff pv
+put g_gal_nlen sj get g_gal_nlen pv
+put g_gal_noff pv ko
+put g_gal_nlen pv kl
+sj = pv
+end
+si = add si 1
+end
+ign_t = enlarge g_gal_thumbs mul ulong cnt TH_BYTES
+gal_select 0 lw lh
+ret 0
+end
+
+fn cv_open_path a view uchar * off ulong plen ulong lw uint lh uint to int
+if or eq plen 0 gt plen 1020
+ret -1
+end
+if eq cv_is_dir a off plen 1
+ret gal_scan_dir a off plen lw lh
+end
+put g_cur_has 0 0
+ret cv_load_image a off plen lw lh
+end
+
+fn cv_try_cwd_gallery lw uint lh uint to void
+if eq cv_is_dir t_cv_dot_out 0 len t_cv_dot_out 1
+ign2 = gal_scan_dir t_cv_dot 0 1 lw lh
+end
+end
+
+fn gal_decode_thumb idx ulong to void
+if ne get g_gal_th_ok idx 0
+ret
+end
+put g_gal_th_ok idx uchar 2
+plen = gal_build_item_path idx
+i = ulong 0
+while lt i plen bound 1024
+put g_path1 i get g_tmp_path i
+i = add i 1
+end
+put g_path1_n 0 plen
+if lt file_read_all 1 0
+ret
+end
+if lt png_decode 0
+ret
+end
+sw = get g_w 0
+sh = get g_h 0
+if or eq sw 0 eq sh 0
+ret
+end
+base = mul idx TH_BYTES
+ty = uint 0
+while lt ty TH_H bound 64
+sy = div mul ulong ty sh ulong TH_H
+row_s = mul sy sw
+tx = uint 0
+while lt tx TH_W bound 128
+sx = div mul ulong tx sw ulong TH_W
+so = mul add row_s sx 4
+do = add base mul add mul ulong ty ulong TH_W ulong tx 4
+put g_gal_thumbs do get g_rgba so
+put g_gal_thumbs add do 1 get g_rgba add so 1
+put g_gal_thumbs add do 2 get g_rgba add so 2
+put g_gal_thumbs add do 3 uchar 255
+tx = add tx 1
+end
+ty = add ty 1
+end
+put g_gal_th_ok idx uchar 1
+end
+
+
+fn cv_screen_to_img mx uint my uint lw uint lh uint to ulong
+if eq get g_img_ok 0 0
+ret 18446744073709551615
+end
+cx = int sc_px cv_x
+cy = int sc_px cv_y
+cw = int sc_px cv_w lw
+ch = int sc_px cv_h lh
+iw = int get g_img_w 0
+ih = int get g_img_h 0
+z = int get g_cv_zoom 0
+if le z 0
+ret 18446744073709551615
+end
+dw = int div mul long iw long z 1024
+dh = int div mul long ih long z 1024
+x0 = add add cx div sub cw dw 2 sc_px_i get g_cv_pan_x 0
+y0 = add add cy div sub ch dh 2 sc_px_i get g_cv_pan_y 0
+px = int sc_px mx
+py = int sc_px my
+if or lt px x0 ge px add x0 dw
+ret 18446744073709551615
+end
+if or lt py y0 ge py add y0 dh
+ret 18446744073709551615
+end
+ix = int div mul long sub px x0 1024 long z
+iy = int div mul long sub py y0 1024 long z
+if or lt ix 0 ge ix iw
+ret 18446744073709551615
+end
+if or lt iy 0 ge iy ih
+ret 18446744073709551615
+end
+ret or ulong uint ix shl ulong uint iy 32
+end
+
+fn msk_stamp_circle cx int cy int rad int val uchar to void
+iw = int get g_img_w 0
+ih = int get g_img_h 0
+if or le iw 0 le ih 0
+ret
+end
+x0 = sub cx rad
+y0 = sub cy rad
+x1 = add cx rad
+y1 = add cy rad
+if lt x0 0
+x0 = int 0
+end
+if lt y0 0
+y0 = int 0
+end
+if ge x1 iw
+x1 = sub iw 1
+end
+if ge y1 ih
+y1 = sub ih 1
+end
+if eq get g_msk_dirty 0 0
+put g_msk_dirty 0 1
+put g_msk_dx0 0 x0
+put g_msk_dy0 0 y0
+put g_msk_dx1 0 add x1 1
+put g_msk_dy1 0 add y1 1
+else
+if lt x0 get g_msk_dx0 0
+put g_msk_dx0 0 x0
+end
+if lt y0 get g_msk_dy0 0
+put g_msk_dy0 0 y0
+end
+if gt add x1 1 get g_msk_dx1 0
+put g_msk_dx1 0 add x1 1
+end
+if gt add y1 1 get g_msk_dy1 0
+put g_msk_dy1 0 add y1 1
+end
+end
+r2 = mul rad rad
+y = y0
+while le y y1 bound 512
+dy = sub y cy
+dy2 = mul dy dy
+row = mul ulong uint y ulong uint iw
+x = x0
+while le x x1 bound 512
+dx = sub x cx
+if le add mul dx dx dy2 r2
+idx = add row ulong uint x
+old = get g_mask idx
+if ne old val
+put g_mask idx val
+if ne val 0
+put g_msk_cnt 0 add get g_msk_cnt 0 1
+else
+if gt get g_msk_cnt 0 0
+put g_msk_cnt 0 sub get g_msk_cnt 0 1
+end
+end
+end
+end
+x = add x 1
+end
+y = add y 1
+end
+end
+
+fn msk_stamp_line x0 int y0 int x1 int y1 int val uchar to void
+rad = int get g_msk_rad 0
+dx = sub x1 x0
+dy = sub y1 y0
+adx = dx
+if lt adx 0
+adx = sub 0 adx
+end
+ady = dy
+if lt ady 0
+ady = sub 0 ady
+end
+dist = adx
+if gt ady dist
+dist = ady
+end
+step_px = div rad 3
+if lt step_px 1
+step_px = int 1
+end
+steps = div dist step_px
+if lt steps 1
+msk_stamp_circle x1 y1 rad val
+ret
+end
+if gt steps 256
+steps = int 256
+end
+i = int 0
+while le i steps bound 260
+px = add x0 div mul dx i steps
+py = add y0 div mul dy i steps
+msk_stamp_circle px py rad val
+i = add i 1
+end
+end
+
+fn msk_clear to void
+if eq get g_img_ok 0 0
+ret
+end
+npix = mul ulong get g_img_w 0 ulong get g_img_h 0
+i = ulong 0
+while lt i npix bound 16777216
+put g_mask i uchar 0
+i = add i 1
+end
+put g_msk_cnt 0 0
+cv_set_msg t_cv_mclr
+end
+
+
+fn msk_stamp_rect x0 int y0 int x1 int y1 int val uchar to void
+if eq get g_img_ok 0 0
+ret
+end
+iw = int get g_img_w 0
+ih = int get g_img_h 0
+ax = x0
+bx = x1
+if gt ax bx
+ax = x1
+bx = x0
+end
+ay = y0
+by = y1
+if gt ay by
+ay = y1
+by = y0
+end
+if lt ax 0
+ax = int 0
+end
+if lt ay 0
+ay = int 0
+end
+if ge bx iw
+bx = sub iw 1
+end
+if ge by ih
+by = sub ih 1
+end
+if or gt ax bx gt ay by
+ret
+end
+cnt = get g_msk_cnt 0
+yy = ay
+while le yy by bound 4096
+row = mul ulong uint yy ulong uint iw
+xx = ax
+while le xx bx bound 4096
+idx = add row ulong uint xx
+old = get g_mask idx
+if ne old val
+put g_mask idx val
+if ne val 0
+cnt = add cnt 1
+else
+if gt cnt 0
+cnt = sub cnt 1
+end
+end
+end
+xx = add xx 1
+end
+yy = add yy 1
+end
+put g_msk_cnt 0 cnt
+end
+
+fn msk_save to int
+if eq get g_img_ok 0 0
+ret -1
+end
+w = ulong get g_img_w 0
+h = ulong get g_img_h 0
+if lt rgba_alloc w h 0
+sp_set_err t_cv_err_enc
+ret -1
+end
+put g_w 0 w
+put g_h 0 h
+put g_ch 0 4
+npix = mul w h
+i = ulong 0
+while lt i npix bound 16777216
+o = mul i 4
+if ne get g_mask i 0
+put g_rgba o uchar 255
+put g_rgba add o 1 uchar 255
+put g_rgba add o 2 uchar 255
+put g_rgba add o 3 uchar 255
+else
+put g_rgba o uchar 0
+put g_rgba add o 1 uchar 0
+put g_rgba add o 2 uchar 0
+put g_rgba add o 3 uchar 255
+end
+i = add i 1
+end
+if lt png_encode 0
+sp_set_err t_cv_err_enc
+ret -1
+end
+plen = get g_img_plen 0
+slash = ulong 0
+has_s = uint 0
+k = ulong 0
+while lt k plen bound 1024
+if eq get g_img_path k 47
+slash = k
+has_s = uint 1
+end
+k = add k 1
+end
+op = ulong 0
+if ne has_s 0
+j = ulong 0
+while le j slash bound 1024
+put g_path2 op get g_img_path j
+op = add op 1
+j = add j 1
+end
+end
+idn = get g_cur_id_n 0
+if gt idn 0
+m = ulong 0
+while and lt m idn lt op 1000 bound 64
+put g_path2 op get g_cur_id m
+op = add op 1
+m = add m 1
+end
+m = ulong 0
+while and lt m len t_cv_mask_ext lt op 1020 bound 32
+put g_path2 op get t_cv_mask_ext m
+op = add op 1
+m = add m 1
+end
+else
+m = ulong 0
+while lt m len t_cv_mask_fn bound 32
+put g_path2 op get t_cv_mask_fn m
+op = add op 1
+m = add m 1
+end
+end
+put g_path2_n 0 op
+if lt file_write_all 2 0
+sp_set_err t_cv_err_enc
+ret -1
+end
+ret 0
+end
+
+fn note_app a view uchar * off ulong n ulong to void
+p = get g_note_n 0
+i = ulong 0
+while and lt i n lt p 8180 bound 4096
+put g_note_buf p get a add off i
+p = add p 1
+i = add i 1
+end
+put g_note_n 0 p
+end
+
+fn note_app_s s view uchar * to void
+note_app s 0 len s
+end
+
+fn note_app_u64 v ulong to void
+tb_reset
+tb_app_u64 v
+note_app g_tbuf 0 tb_len
+end
+
+fn msk_save_note to int
+if or eq get g_img_ok 0 0 eq get g_msk_cnt 0 0
+ret -1
+end
+iw = int get g_img_w 0
+ih = int get g_img_h 0
+x0 = iw
+y0 = ih
+x1 = int -1
+y1 = int -1
+yy = int 0
+while lt yy ih bound 4096
+row = mul ulong uint yy ulong uint iw
+xx = int 0
+while lt xx iw bound 4096
+if ne get g_mask add row ulong uint xx 0
+if lt xx x0
+x0 = xx
+end
+if lt yy y0
+y0 = yy
+end
+if gt xx x1
+x1 = xx
+end
+if gt yy y1
+y1 = yy
+end
+end
+xx = add xx 1
+end
+yy = add yy 1
+end
+if or lt x1 x0 lt y1 y0
+ret -1
+end
+if lt msk_save 0
+ret -1
+end
+put g_note_n 0 0
+note_app_s t_note_a
+note_app g_cur_id 0 get g_cur_id_n 0
+note_app_s t_note_b
+note_app g_img_path 0 get g_img_plen 0
+note_app_s t_note_c
+note_app g_path2 0 get g_path2_n 0
+note_app_s t_note_d
+note_app_u64 ulong uint x0
+put g_note_buf get g_note_n 0 uchar 44
+put g_note_n 0 add get g_note_n 0 1
+note_app_u64 ulong uint y0
+put g_note_buf get g_note_n 0 uchar 44
+put g_note_n 0 add get g_note_n 0 1
+note_app_u64 ulong uint add sub x1 x0 1
+put g_note_buf get g_note_n 0 uchar 44
+put g_note_n 0 add get g_note_n 0 1
+note_app_u64 ulong uint add sub y1 y0 1
+if gt get g_ed_len 0 0
+note_app_s t_note_e
+note_app g_ed_buf 0 get g_ed_len 0
+end
+put g_note_buf get g_note_n 0 uchar 10
+put g_note_n 0 add get g_note_n 0 1
+put g_note_buf get g_note_n 0 uchar 10
+put g_note_n 0 add get g_note_n 0 1
+np = ulong 0
+dlen = get g_gal_dlen 0
+if gt dlen 0
+i = ulong 0
+while and lt i dlen lt np 1000 bound 1024
+put g_note_path np get g_gal_dir i
+np = add np 1
+i = add i 1
+end
+end
+j = ulong 0
+while and lt j len t_cv_notes lt np 1020 bound 32
+put g_note_path np get t_cv_notes j
+np = add np 1
+j = add j 1
+end
+if eq dlen 0
+put g_note_path 0 uchar 110
+put g_note_path 1 uchar 111
+put g_note_path 2 uchar 116
+put g_note_path 3 uchar 101
+put g_note_path 4 uchar 115
+put g_note_path 5 uchar 46
+put g_note_path 6 uchar 116
+put g_note_path 7 uchar 120
+put g_note_path 8 uchar 116
+np = ulong 9
+end
+fdr = fopen g_note_path 0 np or O_WRONLY or O_CREAT 1024 MODE_0644
+if ge fdr 0
+fd = int fdr
+ign = write fd g_note_buf 0 get g_note_n 0
+ign2 = fclose fd
+end
+tb_reset
+tb_app t_cv_saved
+tb_app_slice g_cur_id 0 get g_cur_id_n 0
+sp_set_toast g_tbuf 2500
+ret 0
+end
+
+fn cv_zoom_at mx uint my uint lw uint lh uint dir int to void
+if eq get g_img_ok 0 0
+ret
+end
+old_z = get g_cv_zoom 0
+new_z = old_z
+if gt dir 0
+new_z = div mul old_z 115 100
+else
+new_z = div mul old_z 100 115
+end
+if lt new_z 128
+new_z = uint 128
+end
+if gt new_z 8192
+new_z = uint 8192
+end
+if eq new_z old_z
+ret
+end
+cx = add int cv_x div int cv_w lw 2
+cy = add int cv_y div int cv_h lh 2
+dx = sub int mx cx
+dy = sub int my cy
+ox = get g_cv_pan_x 0
+oy = get g_cv_pan_y 0
+nx = sub dx int div mul long sub dx ox long new_z long old_z
+ny = sub dy int div mul long sub dy oy long new_z long old_z
+put g_cv_zoom 0 new_z
+put g_cv_pan_x 0 nx
+put g_cv_pan_y 0 ny
+end
+
+fn cv_strip_hit mx uint my uint lw uint lh uint to int
+if ne get g_sp_full 0 0
+ret -1
+end
+cnt = get g_gal_cnt 0
+if eq cnt 0
+ret -1
+end
+sh = sp_strip_h
+sy = sub lh sh
+cw = sp_cw lw
+if eq ui_inrc mx my 0 sy cw sh 1
+rel = add sub int mx 16 get g_gal_scrl 0
+if lt rel 0
+ret -1
+end
+idx = div rel int TH_STEP
+remx = rem rel int TH_STEP
+if and and ge idx 0 lt uint idx cnt lt remx int TH_DISP
+ret idx
+end
+end
+ret -1
+end
+
+fn cv_strip_scroll dx int lw uint to void
+cnt = get g_gal_cnt 0
+if eq cnt 0
+ret
+end
+tot = mul int cnt int TH_STEP
+vis = sub int sp_cw lw 32
+max_s = sub tot vis
+if lt max_s 0
+max_s = int 0
+end
+ns = add get g_gal_scrl 0 dx
+if lt ns 0
+ns = int 0
+end
+if gt ns max_s
+ns = max_s
+end
+put g_gal_scrl 0 ns
+end
+
+fn cv_blit_canvas_box lw uint lh uint bx0 int by0 int bx1 int by1 int to void
+if eq get g_img_ok 0 0
+ret
+end
+cx = int sc_px cv_x
+cy = int sc_px cv_y
+cw = int sc_px cv_w lw
+ch = int sc_px cv_h lh
+fbw = int get g_fb_w 0
+fbh = int get g_fb_h 0
+if lt cx 0
+cx = int 0
+end
+if lt cy 0
+cy = int 0
+end
+cx1 = add cx cw
+cy1 = add cy ch
+if gt cx1 fbw
+cx1 = fbw
+end
+if gt cy1 fbh
+cy1 = fbh
+end
+iw = int get g_img_w 0
+ih = int get g_img_h 0
+z = int get g_cv_zoom 0
+if le z 0
+ret
+end
+dw = int div mul long iw long z 1024
+dh = int div mul long ih long z 1024
+x0 = add add cx div sub cw dw 2 sc_px_i get g_cv_pan_x 0
+y0 = add add cy div sub ch dh 2 sc_px_i get g_cv_pan_y 0
+x1 = add x0 dw
+y1 = add y0 dh
+dx0 = x0
+if lt dx0 cx
+dx0 = cx
+end
+if lt dx0 bx0
+dx0 = bx0
+end
+dy0 = y0
+if lt dy0 cy
+dy0 = cy
+end
+if lt dy0 by0
+dy0 = by0
+end
+dx1 = x1
+if gt dx1 cx1
+dx1 = cx1
+end
+if gt dx1 bx1
+dx1 = bx1
+end
+dy1 = y1
+if gt dy1 cy1
+dy1 = cy1
+end
+if gt dy1 by1
+dy1 = by1
+end
+if or ge dx0 dx1 ge dy0 dy1
+ret
+end
+rad_p = sc_px 8
+if ne get g_sp_full 0 0
+rad_p = uint 0
+end
+if gt mul rad_p 2 uint dw
+rad_p = shr uint dw 1
+end
+if gt mul rad_p 2 uint dh
+rad_p = shr uint dh 1
+end
+step_fp = div long 67108864 long z
+sy_fp = mul long sub dy0 y0 step_fp
+iw_m1 = sub ulong uint iw 1
+ih_m1 = sub ulong uint ih 1
+fbw_u = ulong uint fbw
+iw_u = ulong uint iw
+has_m = gt get g_msk_cnt 0 0
+mr_h = shr get g_msk_r 0 1
+mg_h = shr get g_msk_g 0 1
+mb_h = shr get g_msk_b 0 1
+py = dy0
+while lt py dy1 bound 2160
+ins = uint 0
+if ne rad_p 0
+ins = fb_rrect_ins uint sub py y0 uint dh rad_p
+end
+rx0 = dx0
+rx1 = dx1
+if ne ins 0
+lx_lim = add x0 int ins
+rx_lim = sub x1 int ins
+if gt lx_lim rx0
+rx0 = lx_lim
+end
+if lt rx_lim rx1
+rx1 = rx_lim
+end
+end
+if lt rx0 rx1
+sy_u = ulong shr sy_fp 16
+if gt sy_u ih_m1
+sy_u = ih_m1
+end
+srow = mul sy_u iw_u
+drow = mul ulong uint py fbw_u
+sx_fp = mul long sub rx0 x0 step_fp
+px = rx0
+while lt px rx1 bound 3840
+sx_u = ulong shr sx_fp 16
+if gt sx_u iw_m1
+sx_u = iw_m1
+end
+mi = add srow sx_u
+so = mul mi 4
+r = get g_img_rgba so
+g = get g_img_rgba add so 1
+b = get g_img_rgba add so 2
+if and has_m ne get g_mask mi 0
+r = add shr r 1 mr_h
+g = add shr g 1 mg_h
+b = add shr b 1 mb_h
+end
+do = mul add drow ulong uint px 4
+put g_fb do b
+put g_fb add do 1 g
+put g_fb add do 2 r
+put g_fb add do 3 uchar 255
+sx_fp = add sx_fp step_fp
+px = add px 1
+end
+end
+sy_fp = add sy_fp step_fp
+py = add py 1
+end
+end
+
+fn cv_blit_canvas lw uint lh uint to void
+cx = cv_x
+cy = cv_y
+cw = cv_w lw
+ch = cv_h lh
+fb_set_clip cx cy cw ch
+fb_rect cx cy cw ch COL_BG
+cv_blit_canvas_box lw lh 0 0 int get g_fb_w 0 int get g_fb_h 0
+if and ne get g_msk_boxing 0 0 ne get g_img_ok 0 0
+note Draw live box mask preview outline
+cpx = int sc_px cx
+cpy = int sc_px cy
+cpw = int sc_px cw
+cph = int sc_px ch
+iw = int get g_img_w 0
+ih = int get g_img_h 0
+z = int get g_cv_zoom 0
+if gt z 0
+dw = int div mul long iw long z 1024
+dh = int div mul long ih long z 1024
+x0 = add add cpx div sub cpw dw 2 sc_px_i get g_cv_pan_x 0
+y0 = add add cpy div sub cph dh 2 sc_px_i get g_cv_pan_y 0
+ax = get g_msk_bx0 0
+bx = get g_msk_bx1 0
+if gt ax bx
+ax = get g_msk_bx1 0
+bx = get g_msk_bx0 0
+end
+ay = get g_msk_by0 0
+by = get g_msk_by1 0
+if gt ay by
+ay = get g_msk_by1 0
+by = get g_msk_by0 0
+end
+sx0 = add x0 int div mul long ax long z 1024
+sy0 = add y0 int div mul long ay long z 1024
+sx1 = add x0 int div mul long bx long z 1024
+sy1 = add y0 int div mul long by long z 1024
+if and ge sx0 0 and ge sy0 0 and gt sx1 sx0 gt sy1 sy0
+fb_rrect_stroke_phys uint sx0 uint sy0 uint sub sx1 sx0 uint sub sy1 sy0 0 2 COL_WHITE
+end
+end
+end
+fb_set_clip 0 0 0 0
+end
+
+fn cv_blit_mask_dirty lw uint lh uint to uint
+if or eq get g_img_ok 0 0 eq get g_msk_dirty 0 0
+ret 0
+end
+cx = int sc_px cv_x
+cy = int sc_px cv_y
+cw = int sc_px cv_w lw
+ch = int sc_px cv_h lh
+iw = int get g_img_w 0
+ih = int get g_img_h 0
+z = int get g_cv_zoom 0
+if le z 0
+put g_msk_dirty 0 0
+ret 0
+end
+dw = int div mul long iw long z 1024
+dh = int div mul long ih long z 1024
+x0 = add add cx div sub cw dw 2 sc_px_i get g_cv_pan_x 0
+y0 = add add cy div sub ch dh 2 sc_px_i get g_cv_pan_y 0
+bx0 = sub add x0 int div mul long get g_msk_dx0 0 long z 1024 2
+by0 = sub add y0 int div mul long get g_msk_dy0 0 long z 1024 2
+bx1 = add add x0 int div mul long add get g_msk_dx1 0 1 long z 1024 2
+by1 = add add y0 int div mul long add get g_msk_dy1 0 1 long z 1024 2
+if lt bx0 cx
+bx0 = cx
+end
+if lt by0 cy
+by0 = cy
+end
+if gt bx1 add cx cw
+bx1 = add cx cw
+end
+if gt by1 add cy ch
+by1 = add cy ch
+end
+fbw = int get g_fb_w 0
+fbh = int get g_fb_h 0
+if lt bx0 0
+bx0 = int 0
+end
+if lt by0 0
+by0 = int 0
+end
+if gt bx1 fbw
+bx1 = fbw
+end
+if gt by1 fbh
+by1 = fbh
+end
+put g_msk_dirty 0 0
+if or ge bx0 bx1 ge by0 by1
+ret 0
+end
+cv_blit_canvas_box lw lh bx0 by0 bx1 by1
+put g_cv_fl_x0 0 uint bx0
+put g_cv_fl_y0 0 uint by0
+put g_cv_fl_x1 0 uint bx1
+put g_cv_fl_y1 0 uint by1
+ret 1
+end
+
+fn cv_blit_thumb_rect idx ulong lx uint ly uint lsz uint lrad uint dim uint to void
+if ne get g_gal_th_ok idx 1
+fb_rrect lx ly lsz lsz lrad COL_CHIP
+ret
+end
+px0 = int sc_px lx
+py0 = int sc_px ly
+pw = int sc_px lsz
+ph = int sc_px lsz
+rad_p = sc_px lrad
+fbw = int get g_fb_w 0
+fbh = int get g_fb_h 0
+if or le pw 0 le ph 0
+ret
+end
+cx0 = int get g_clip 0
+cy0 = int get g_clip 1
+cx1 = int get g_clip 2
+cy1 = int get g_clip 3
+base = mul idx TH_BYTES
+fbw_u = ulong uint fbw
+step_x = div shl ulong TH_W 16 ulong uint pw
+step_y = div shl ulong TH_H 16 ulong uint ph
+sy_fp = ulong 0
+dy = int 0
+while lt dy ph bound 256
+fy = add py0 dy
+if and ge fy cy0 lt fy cy1
+ins = uint 0
+if ne rad_p 0
+ins = fb_rrect_ins uint dy uint ph rad_p
+end
+sy = shr sy_fp 16
+if ge sy ulong TH_H
+sy = sub ulong TH_H 1
+end
+srow = add base mul mul sy ulong TH_W 4
+drow = mul ulong uint fy fbw_u
+sx_fp = ulong 0
+dx = int 0
+while lt dx pw bound 256
+if and ge uint dx ins lt add uint dx ins uint pw
+fx = add px0 dx
+if and ge fx cx0 lt fx cx1
+sx = shr sx_fp 16
+if ge sx ulong TH_W
+sx = sub ulong TH_W 1
+end
+so = add srow mul sx 4
+r = uint get g_gal_thumbs so
+g = uint get g_gal_thumbs add so 1
+b = uint get g_gal_thumbs add so 2
+if lt dim 255
+r = shr mul r dim 8
+g = shr mul g dim 8
+b = shr mul b dim 8
+end
+do = mul add drow ulong uint fx 4
+put g_fb do uchar b
+put g_fb add do 1 uchar g
+put g_fb add do 2 uchar r
+put g_fb add do 3 uchar 255
+end
+end
+sx_fp = add sx_fp step_x
+dx = add dx 1
+end
+end
+sy_fp = add sy_fp step_y
+dy = add dy 1
+end
+end
+
+note Brush circle ring drawn in physical pixels; centre may sit near an edge so bounds are signed and clipped
+fn fb_brush_ring cx int cy int rp int col uint to void
+x0 = get g_clip 0
+y0 = get g_clip 1
+x1 = get g_clip 2
+y1 = get g_clip 3
+fw = ulong get g_fb_w 0
+b = uchar and col 255
+g = uchar and shr col 8 255
+r = uchar and shr col 16 255
+ro = add mul rp 2 1
+ri = sub mul rp 2 3
+if lt ri 0
+ri = int 0
+end
+ro2 = mul ro ro
+ri2 = mul ri ri
+py = sub cy add rp 2
+if lt py int y0
+py = int y0
+end
+pye = add cy add rp 3
+if gt pye int y1
+pye = int y1
+end
+while lt py pye bound 2160
+if lt py 0
+py = int 0
+end
+px = sub cx add rp 2
+if lt px int x0
+px = int x0
+end
+if lt px 0
+px = int 0
+end
+pxe = add cx add rp 3
+if gt pxe int x1
+pxe = int x1
+end
+while lt px pxe bound 3840
+dx = sub add mul px 2 1 mul cx 2
+dy = sub add mul py 2 1 mul cy 2
+d2 = add mul dx dx mul dy dy
+if and le d2 ro2 ge d2 ri2
+o = mul add mul ulong uint py fw ulong uint px 4
+put g_fb o b
+put g_fb add o 1 g
+put g_fb add o 2 r
+put g_fb add o 3 uchar 255
+end
+px = add px 1
+end
+py = add py 1
+end
+end
+
+fn fb_isqrt v int to int
+r = int 0
+while le mul add r 1 add r 1 v bound 4096
+r = add r 1
+end
+ret r
+end
+
+fn fb_seg_d px int py int ax int ay int bx int by int to int
+vx = sub bx ax
+vy = sub by ay
+wx = sub px ax
+wy = sub py ay
+den = add mul vx vx mul vy vy
+t = int 0
+if gt den 0
+t = div mul add mul wx vx mul wy vy 256 den
+end
+if lt t 0
+t = int 0
+end
+if gt t 256
+t = int 256
+end
+dx = sub wx div mul vx t 256
+dy = sub wy div mul vy t 256
+ret fb_isqrt add mul dx dx mul dy dy
+end
+
+fn fb_check lx uint ly uint col uint to void
+s = int get g_scale 0
+if le s 0
+s = int 120
+end
+ox = sc_px_i int lx
+oy = sc_px_i int ly
+bw = div add mul 12 s 60 120
+bh = div add mul 10 s 60 120
+hw = div mul 11 s 120
+if lt hw 8
+hw = int 8
+end
+ax = div mul 16 s 120
+ay = div mul 80 s 120
+mx = div mul 64 s 120
+my = div mul 128 s 120
+bx = div mul 176 s 120
+by = div mul 24 s 120
+py = int 0
+while lt py bh bound 128
+fx = add oy py
+px = int 0
+while lt px bw bound 128
+cx = add mul px 16 8
+cy = add mul py 16 8
+d1 = fb_seg_d cx cy ax ay mx my
+d2 = fb_seg_d cx cy mx my bx by
+d = d1
+if lt d2 d
+d = d2
+end
+cov = add sub hw d 8
+if gt cov 16
+cov = int 16
+end
+if gt cov 0
+if and ge fx 0 lt fx int get g_fb_h 0
+fb_blend_px uint add ox px uint fx col uint div mul cov 255 16
+end
+end
+px = add px 1
+end
+py = add py 1
+end
+end
+
+note Layer C bridge: replay shared draw-command list (01_ui_core.om) onto wl_shm framebuffer
+fn dl_replay_fb lw uint lh uint pw uint ph uint scale120 uint to int
+if lt fb_ensure pw ph 0
+ret -1
+end
+put g_scale 0 scale120
+cnt = get g_dl_cnt 0
+i = uint 0
+while lt i cnt bound 2048
+u = ulong i
+op = uint get g_dl_op u
+p1 = uint get g_dl_p1 u
+p2 = uint get g_dl_p2 u
+x = get g_dl_x u
+y = get g_dl_y u
+w = get g_dl_w u
+h = get g_dl_h u
+col = get g_dl_col u
+if eq op CMD_CLR
+fb_clear col
+end
+if eq op CMD_RECT
+fb_rect x y w h col
+end
+if eq op CMD_RREC
+fb_rrect x y w h p1 col
+end
+if eq op CMD_RSTR
+fb_rrect_stroke x y w h p1 p2 col
+end
+if eq op CMD_LINE
+fb_line x y w h col
+end
+if eq op CMD_CHECK
+fb_check x y col
+end
+if eq op CMD_BRUSH
+fb_set_clip cv_x cv_y cv_w lw cv_h lh
+fb_brush_ring sc_px_i int x sc_px_i int y int add sc_px p1 1 1845493760
+fb_brush_ring sc_px_i int x sc_px_i int y int sc_px p1 2868903935
+fb_set_clip 0 0 0 0
+end
+if eq op CMD_CLIP
+fb_set_clip x y w h
+end
+if eq op CMD_TEXT
+ign = fb_draw_utf8 or ulong x shl ulong y 32 g_dl_tbuf ulong w ulong h or shl ulong col 32 ulong p1
+end
+if eq op CMD_IMG
+if eq col 0
+cv_blit_canvas lw lh
+else
+cv_blit_thumb_rect sub ulong col 1 x y w p1 p2
+end
+end
+i = add i 1
+end
+fb_set_clip 0 0 0 0
+ret 0
+end
+
+note Decode at most 1 uncached thumbnail visible in the filmstrip; 1 if one was decoded
+fn gal_thumb_tick lw uint to uint
+cnt = get g_gal_cnt 0
+if or eq cnt 0 ne get g_sp_full 0 0
+ret 0
+end
+cw = int sp_cw lw
+i = uint 0
+while lt i cnt bound 1024
+tx = sub add 16 mul int i int TH_STEP get g_gal_scrl 0
+if and and gt add tx int TH_DISP 0 lt tx cw eq get g_gal_th_ok ulong i 0
+gal_decode_thumb ulong i
+ret 1
+end
+i = add i 1
+end
+ret 0
+end

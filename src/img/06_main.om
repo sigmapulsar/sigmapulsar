@@ -1,0 +1,261 @@
+
+note omimg 06_main.om: CLI dispatch, format detection, info & convert commands.
+
+text t_usage "usage: omimg info <file> | omimg <in> <out>\n"
+text t_eopen "omimg: cannot read input file\n"
+text t_ewrite "omimg: cannot write output file\n"
+text t_efmt "omimg: unrecognized input format\n"
+text t_eext "omimg: unsupported output extension (.png .qoi .bmp .ppm .tga)\n"
+text t_edec "omimg: decode failed\n"
+text t_edepth "omimg: unsupported PNG bit depth (only 8-bit supported)\n"
+text t_einter "omimg: unsupported interlaced PNG (Adam7)\n"
+text t_eenc "omimg: encode failed\n"
+text t_info "info"
+text t_f_png "PNG"
+text t_f_qoi "QOI"
+text t_f_bmp "BMP"
+text t_f_ppm "PPM"
+text t_f_tga "TGA"
+
+fn lower_ascii b uchar to uchar
+if ge b 65
+if le b 90
+ret add b 32
+end
+end
+ret b
+end
+
+fn detect_input_fmt to ulong
+if eq png_check_sig 1
+ret FMT_PNG
+end
+if eq qoi_check_sig 1
+ret FMT_QOI
+end
+if eq bmp_check_sig 1
+ret FMT_BMP
+end
+if eq ppm_check_sig 1
+ret FMT_PPM
+end
+if eq tga_check_sig 1
+ret FMT_TGA
+end
+ret FMT_NONE
+end
+
+fn detect_output_fmt to ulong
+n = get g_path2_n 0
+if lt n 4
+ret FMT_NONE
+end
+dot = sub n 4
+if ne get g_path2 dot 46
+ret FMT_NONE
+end
+c1 = lower_ascii get g_path2 add dot 1
+c2 = lower_ascii get g_path2 add dot 2
+c3 = lower_ascii get g_path2 add dot 3
+if eq c1 112
+if eq c2 110
+if eq c3 103
+ret FMT_PNG
+end
+end
+if eq c2 112
+if eq c3 109
+ret FMT_PPM
+end
+end
+end
+if eq c1 113
+if eq c2 111
+if eq c3 105
+ret FMT_QOI
+end
+end
+end
+if eq c1 98
+if eq c2 109
+if eq c3 112
+ret FMT_BMP
+end
+end
+end
+if eq c1 116
+if eq c2 103
+if eq c3 97
+ret FMT_TGA
+end
+end
+end
+ret FMT_NONE
+end
+
+fn is_info_arg to int
+if ne get g_path1_n 0 4
+ret 0
+end
+if ne get g_path1 0 105
+ret 0
+end
+if ne get g_path1 1 110
+ret 0
+end
+if ne get g_path1 2 102
+ret 0
+end
+if ne get g_path1 3 111
+ret 0
+end
+ret 1
+end
+
+fn decode_by_fmt fmt ulong to int
+if eq fmt FMT_PNG
+ret png_decode
+end
+if eq fmt FMT_QOI
+ret qoi_decode
+end
+if eq fmt FMT_BMP
+ret bmp_decode
+end
+if eq fmt FMT_PPM
+ret ppm_decode
+end
+if eq fmt FMT_TGA
+ret tga_decode
+end
+ret -1
+end
+
+fn encode_by_fmt fmt ulong to int
+if eq fmt FMT_PNG
+ret png_encode
+end
+if eq fmt FMT_QOI
+ret qoi_encode
+end
+if eq fmt FMT_BMP
+ret bmp_encode
+end
+if eq fmt FMT_PPM
+ret ppm_encode
+end
+if eq fmt FMT_TGA
+ret tga_encode
+end
+ret -1
+end
+
+fn print_fmt_name fmt ulong to void
+if eq fmt FMT_PNG
+put_t 1 t_f_png
+ret
+end
+if eq fmt FMT_QOI
+put_t 1 t_f_qoi
+ret
+end
+if eq fmt FMT_BMP
+put_t 1 t_f_bmp
+ret
+end
+if eq fmt FMT_PPM
+put_t 1 t_f_ppm
+ret
+end
+put_t 1 t_f_tga
+end
+
+fn print_dec_err rc int to void
+if eq rc -2
+put_t 2 t_edepth
+ret
+end
+if eq rc -3
+put_t 2 t_einter
+ret
+end
+put_t 2 t_edec
+end
+
+fn main to int
+ac = argcnt
+if ne ac 3
+put_t 2 t_usage
+ret 1
+end
+n1 = argread 1 g_path1 0 4096
+if le n1 0
+put_t 2 t_usage
+ret 1
+end
+put g_path1_n 0 ulong n1
+n2 = argread 2 g_path2 0 4096
+if le n2 0
+put_t 2 t_usage
+ret 1
+end
+put g_path2_n 0 ulong n2
+
+if eq is_info_arg 1
+if lt file_read_all 2 0
+put_t 2 t_eopen
+ret 1
+end
+ifmt = detect_input_fmt
+if eq ifmt FMT_NONE
+put_t 2 t_efmt
+ret 1
+end
+rc = decode_by_fmt ifmt
+if lt rc 0
+print_dec_err rc
+ret 1
+end
+print_fmt_name ifmt
+put_t 1 t_sp
+put_u64 1 get g_w 0
+put_t 1 t_x
+put_u64 1 get g_h 0
+put_t 1 t_sp
+put_u64 1 get g_ch 0
+put_t 1 t_ch
+put_u64 1 get g_in_len 0
+put_t 1 t_b
+ret 0
+end
+
+ofmt = detect_output_fmt
+if eq ofmt FMT_NONE
+put_t 2 t_eext
+ret 1
+end
+if lt file_read_all 1 0
+put_t 2 t_eopen
+ret 1
+end
+ifmt = detect_input_fmt
+if eq ifmt FMT_NONE
+put_t 2 t_efmt
+ret 1
+end
+rc = decode_by_fmt ifmt
+if lt rc 0
+print_dec_err rc
+ret 1
+end
+rc = encode_by_fmt ofmt
+if lt rc 0
+put_t 2 t_eenc
+ret 1
+end
+if lt file_write_all 2 0
+put_t 2 t_ewrite
+ret 1
+end
+ret 0
+end

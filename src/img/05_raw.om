@@ -1,0 +1,532 @@
+
+note omimg 05_raw.om: BMP (24/32-bit BI_RGB), PPM (P6), TGA (24/32-bit raw & RLE).
+
+fn bmp_check_sig to int
+if lt get g_in_len 0 54
+ret 0
+end
+if ne get g_in 0 66
+ret 0
+end
+if ne get g_in 1 77
+ret 0
+end
+ret 1
+end
+
+fn bmp_decode to int
+if eq bmp_check_sig 0
+ret -1
+end
+px_off = rd_u32_le 10
+dib_sz = rd_u32_le 14
+if lt dib_sz 40
+ret -1
+end
+ws = rd_i32_le 18
+hs = rd_i32_le 22
+planes = rd_u16_le 26
+bpp = rd_u16_le 28
+comp = rd_u32_le 30
+if le ws 0
+ret -1
+end
+if eq hs 0
+ret -1
+end
+if ne planes 1
+ret -1
+end
+if ne comp 0
+ret -1
+end
+if ne bpp 24
+if ne bpp 32
+ret -1
+end
+end
+w = ulong ws
+top_down = ulong 0
+h = ulong 0
+if lt hs 0
+top_down = 1
+h = ulong neg hs
+else
+h = ulong hs
+end
+bypp = div bpp 8
+stride = and add mul w bypp 3 4294967292
+if gt add px_off mul h stride get g_in_len 0
+ret -1
+end
+rc = rgba_alloc w h
+if lt rc 0
+ret -1
+end
+put g_ch 0 bypp
+
+y = ulong 0
+while lt y h bound 65536
+sy = sub sub h 1 y
+if eq top_down 1
+sy = y
+end
+srow = add px_off mul sy stride
+drow = mul mul y w 4
+x = ulong 0
+while lt x w bound 65536
+sp = add srow mul x bypp
+dp = add drow mul x 4
+put g_rgba dp get g_in add sp 2
+put g_rgba add dp 1 get g_in add sp 1
+put g_rgba add dp 2 get g_in sp
+if eq bypp 4
+put g_rgba add dp 3 get g_in add sp 3
+else
+put g_rgba add dp 3 255
+end
+x = add x 1
+end
+y = add y 1
+end
+ret 0
+end
+
+fn bmp_encode to int
+w = get g_w 0
+h = get g_h 0
+bypp = ulong 4
+if eq rgba_is_opaque 1
+bypp = 3
+end
+bpp = mul bypp 8
+stride = and add mul w bypp 3 4294967292
+pad = sub stride mul w bypp
+img_sz = mul h stride
+file_sz = add 54 img_sz
+out_reset
+rc = out_reserve file_sz
+if lt rc 0
+ret -1
+end
+
+out_u8 66
+out_u8 77
+out_u32_le file_sz
+out_u16_le 0
+out_u16_le 0
+out_u32_le 54
+
+out_u32_le 40
+out_u32_le w
+out_u32_le h
+out_u16_le 1
+out_u16_le bpp
+out_u32_le 0
+out_u32_le img_sz
+out_u32_le 2835
+out_u32_le 2835
+out_u32_le 0
+out_u32_le 0
+
+y = ulong 0
+while lt y h bound 65536
+sy = sub sub h 1 y
+srow = mul mul sy w 4
+op = get g_out_len 0
+x = ulong 0
+while lt x w bound 65536
+sp = add srow mul x 4
+put g_out op get g_rgba add sp 2
+put g_out add op 1 get g_rgba add sp 1
+put g_out add op 2 get g_rgba sp
+if eq bypp 4
+put g_out add op 3 get g_rgba add sp 3
+op = add op 4
+else
+op = add op 3
+end
+x = add x 1
+end
+p = ulong 0
+while lt p pad bound 4
+put g_out op 0
+op = add op 1
+p = add p 1
+end
+put g_out_len 0 op
+y = add y 1
+end
+ret 0
+end
+
+fn ppm_check_sig to int
+if lt get g_in_len 0 11
+ret 0
+end
+if ne get g_in 0 80
+ret 0
+end
+if ne get g_in 1 54
+ret 0
+end
+c = get g_in 2
+if le c 32
+ret 1
+end
+if eq c 35
+ret 1
+end
+ret 0
+end
+
+global g_ppm_pos ulong 1
+global g_ppm_val ulong 1
+
+fn ppm_next_uint to int
+tot = get g_in_len 0
+p = get g_ppm_pos 0
+while lt p tot bound 1000000
+c = get g_in p
+if eq c 35
+while lt p tot bound 1000000
+if eq get g_in p 10
+p = add p 1
+break
+end
+p = add p 1
+end
+else
+if le c 32
+p = add p 1
+else
+break
+end
+end
+end
+if ge p tot
+ret -1
+end
+c = get g_in p
+if lt c 48
+ret -1
+end
+if gt c 57
+ret -1
+end
+v = ulong 0
+while lt p tot bound 32
+c = get g_in p
+if lt c 48
+break
+end
+if gt c 57
+break
+end
+v = add mul v 10 sub ulong c 48
+p = add p 1
+end
+put g_ppm_pos 0 p
+put g_ppm_val 0 v
+ret 0
+end
+
+fn ppm_decode to int
+if eq ppm_check_sig 0
+ret -1
+end
+put g_ppm_pos 0 2
+if lt ppm_next_uint 0
+ret -1
+end
+w = get g_ppm_val 0
+if lt ppm_next_uint 0
+ret -1
+end
+h = get g_ppm_val 0
+if lt ppm_next_uint 0
+ret -1
+end
+maxv = get g_ppm_val 0
+if ne maxv 255
+ret -1
+end
+p = get g_ppm_pos 0
+if ge p get g_in_len 0
+ret -1
+end
+if gt get g_in p 32
+ret -1
+end
+p = add p 1
+need = mul mul w h 3
+if gt add p need get g_in_len 0
+ret -1
+end
+rc = rgba_alloc w h
+if lt rc 0
+ret -1
+end
+put g_ch 0 3
+
+tot_px = mul w h
+dst = ulong 0
+i = ulong 0
+while lt i tot_px bound 268435456
+put g_rgba dst get g_in p
+put g_rgba add dst 1 get g_in add p 1
+put g_rgba add dst 2 get g_in add p 2
+put g_rgba add dst 3 255
+p = add p 3
+dst = add dst 4
+i = add i 1
+end
+ret 0
+end
+
+fn ppm_encode to int
+w = get g_w 0
+h = get g_h 0
+tot_px = mul w h
+out_reset
+rc = out_reserve add 64 mul tot_px 3
+if lt rc 0
+ret -1
+end
+out_u8 80
+out_u8 54
+out_u8 10
+out_u64_ascii w
+out_u8 32
+out_u64_ascii h
+out_u8 10
+out_u8 50
+out_u8 53
+out_u8 53
+out_u8 10
+
+op = get g_out_len 0
+src = ulong 0
+i = ulong 0
+while lt i tot_px bound 268435456
+put g_out op get g_rgba src
+put g_out add op 1 get g_rgba add src 1
+put g_out add op 2 get g_rgba add src 2
+op = add op 3
+src = add src 4
+i = add i 1
+end
+put g_out_len 0 op
+ret 0
+end
+
+fn tga_check_sig to int
+if lt get g_in_len 0 18
+ret 0
+end
+cmap = ulong get g_in 1
+itype = ulong get g_in 2
+w = rd_u16_le 12
+h = rd_u16_le 14
+bpp = ulong get g_in 16
+if ne cmap 0
+ret 0
+end
+if ne itype 2
+if ne itype 10
+ret 0
+end
+end
+if ne bpp 24
+if ne bpp 32
+ret 0
+end
+end
+if eq w 0
+ret 0
+end
+if eq h 0
+ret 0
+end
+ret 1
+end
+
+fn tga_decode to int
+if eq tga_check_sig 0
+ret -1
+end
+id_len = ulong get g_in 0
+itype = ulong get g_in 2
+w = rd_u16_le 12
+h = rd_u16_le 14
+bpp = ulong get g_in 16
+desc = ulong get g_in 17
+bypp = div bpp 8
+top_down = and shr desc 5 1
+p = add 18 id_len
+tot = get g_in_len 0
+if gt p tot
+ret -1
+end
+rc = rgba_alloc w h
+if lt rc 0
+ret -1
+end
+put g_ch 0 bypp
+tot_px = mul w h
+
+if eq itype 2
+if gt add p mul tot_px bypp tot
+ret -1
+end
+y = ulong 0
+while lt y h bound 65536
+dy = sub sub h 1 y
+if eq top_down 1
+dy = y
+end
+drow = mul mul dy w 4
+x = ulong 0
+while lt x w bound 65536
+dp = add drow mul x 4
+put g_rgba dp get g_in add p 2
+put g_rgba add dp 1 get g_in add p 1
+put g_rgba add dp 2 get g_in p
+if eq bypp 4
+put g_rgba add dp 3 get g_in add p 3
+p = add p 4
+else
+put g_rgba add dp 3 255
+p = add p 3
+end
+x = add x 1
+end
+y = add y 1
+end
+ret 0
+end
+
+idx = ulong 0
+while lt idx tot_px bound 268435456
+if ge p tot
+ret -1
+end
+hdr = ulong get g_in p
+p = add p 1
+cnt = add and hdr 127 1
+if gt add idx cnt tot_px
+ret -1
+end
+if ge hdr 128
+if gt add p bypp tot
+ret -1
+end
+b = get g_in p
+g = get g_in add p 1
+r = get g_in add p 2
+a = uchar 255
+if eq bypp 4
+a = get g_in add p 3
+end
+p = add p bypp
+k = ulong 0
+while lt k cnt bound 128
+ry = div idx w
+rx = rem idx w
+dy = sub sub h 1 ry
+if eq top_down 1
+dy = ry
+end
+dp = mul add mul dy w rx 4
+put g_rgba dp r
+put g_rgba add dp 1 g
+put g_rgba add dp 2 b
+put g_rgba add dp 3 a
+idx = add idx 1
+k = add k 1
+end
+else
+if gt add p mul cnt bypp tot
+ret -1
+end
+k = ulong 0
+while lt k cnt bound 128
+ry = div idx w
+rx = rem idx w
+dy = sub sub h 1 ry
+if eq top_down 1
+dy = ry
+end
+dp = mul add mul dy w rx 4
+put g_rgba dp get g_in add p 2
+put g_rgba add dp 1 get g_in add p 1
+put g_rgba add dp 2 get g_in p
+if eq bypp 4
+put g_rgba add dp 3 get g_in add p 3
+p = add p 4
+else
+put g_rgba add dp 3 255
+p = add p 3
+end
+idx = add idx 1
+k = add k 1
+end
+end
+end
+ret 0
+end
+
+fn tga_encode to int
+w = get g_w 0
+h = get g_h 0
+if gt w 65535
+ret -1
+end
+if gt h 65535
+ret -1
+end
+bypp = ulong 4
+desc = ulong 40
+if eq rgba_is_opaque 1
+bypp = 3
+desc = 32
+end
+tot_px = mul w h
+out_reset
+rc = out_reserve add 18 mul tot_px bypp
+if lt rc 0
+ret -1
+end
+
+out_u8 0
+out_u8 0
+out_u8 2
+out_u16_le 0
+out_u16_le 0
+out_u8 0
+out_u16_le 0
+out_u16_le 0
+out_u16_le w
+out_u16_le h
+out_u8 mul bypp 8
+out_u8 desc
+
+op = get g_out_len 0
+src = ulong 0
+i = ulong 0
+while lt i tot_px bound 268435456
+put g_out op get g_rgba add src 2
+put g_out add op 1 get g_rgba add src 1
+put g_out add op 2 get g_rgba src
+if eq bypp 4
+put g_out add op 3 get g_rgba add src 3
+op = add op 4
+else
+op = add op 3
+end
+src = add src 4
+i = add i 1
+end
+put g_out_len 0 op
+ret 0
+end

@@ -1,0 +1,2242 @@
+note om-ui 06_plat_wayland.om: 100% pure-Omega Linux Wayland backend.
+note Supports fractional scaling, viewporter, cursor shapes, scroll, key repeat, bidirectional clipboard (sendfd/recvfd), DnD, and zwp_text_input_v3 IME.
+
+const AF_UNIX int 1
+const SOCK_STREAM int 1
+const POLLIN int 1
+const BTN_LEFT uint 272
+const BTN_RIGHT uint 273
+const BTN_MIDDLE uint 274
+const SHM_XRGB8888 uint 1
+
+const ID_DISPLAY uint 1
+const ID_REGISTRY uint 2
+const ID_SYNC uint 3
+
+const MIME_UTF8 uint 1
+const MIME_PLAIN uint 2
+const MIME_URI uint 4
+const DIRTY_FULL uint 1
+const DIRTY_ED uint 2
+const DIRTY_STAT uint 3
+const DIRTY_CANVAS uint 4
+const DIRTY_MASK uint 5
+const DIRTY_CARD uint 6
+const DIRTY_INSP uint 7
+const DIRTY_BOTH uint 8
+const DIRTY_GAL uint 9
+
+global g_wl_fd int 1
+global g_tx uchar 8192
+global g_tx_n ulong 1
+global g_rx uchar 32768
+global g_rx_n ulong 1
+global g_rx_fd_tmp uchar 4
+global g_rx_fds int 32
+global g_rx_fd_hd uint 1
+global g_rx_fd_tl uint 1
+global g_env uchar 4096
+global g_xrd uchar 1024
+global g_xrd_n ulong 1
+global g_wld uchar 256
+global g_wld_n ulong 1
+global g_saddr uchar 112
+global g_pipe_buf uchar 8
+global g_paste_buf uchar 16384
+global g_uri_buf uchar 1024
+global g_farg uchar 1024
+global g_parg uchar 1024
+global g_parg_n ulong 1
+global g_cv_fitted uint 1
+global g_frame_cb uint 1
+global g_frame_pend uint 1
+
+global g_has_comp uint 1
+global g_comp_ver uint 1
+global g_has_shm uint 1
+global g_has_xdg uint 1
+global g_has_seat uint 1
+global g_seat_ver uint 1
+global g_has_deco uint 1
+global g_has_iconmgr uint 1
+global g_id_iconmgr uint 1
+global g_icon_px uchar 4
+global g_has_fscale uint 1
+global g_has_vport uint 1
+global g_has_cshape uint 1
+global g_has_ddm uint 1
+global g_ddm_ver uint 1
+global g_has_tim uint 1
+global g_synced uint 1
+global g_conf uint 1
+global g_has_ptr uint 1
+global g_has_kbd uint 1
+
+global g_win_w uint 1
+global g_win_h uint 1
+global g_pend_w uint 1
+global g_pend_h uint 1
+global g_scale_120 uint 1
+global g_shm_fd int 1
+global g_shm_map long 1
+global g_shm_sz ulong 1
+global g_shm_w uint 1
+global g_shm_h uint 1
+global g_fb_init uint 1
+global g_pool_id uint 1
+global g_buf_id uint 1
+global g_next_id uint 1
+
+global g_id_comp uint 1
+global g_id_shm uint 1
+global g_id_xdg uint 1
+global g_id_seat uint 1
+global g_id_dmgr uint 1
+global g_id_fscale_mgr uint 1
+global g_id_vport_mgr uint 1
+global g_id_cshape_mgr uint 1
+global g_id_ddm uint 1
+global g_id_tim uint 1
+
+global g_id_surf uint 1
+global g_id_xsurf uint 1
+global g_id_top uint 1
+global g_id_deco uint 1
+global g_id_fscale uint 1
+global g_id_vport uint 1
+global g_id_ptr uint 1
+global g_id_cshape uint 1
+global g_id_kbd uint 1
+global g_id_ddev uint 1
+global g_id_ti uint 1
+
+global g_ui_st ulong 1
+global g_mx uint 1
+global g_my uint 1
+global g_ptr_in uint 1
+global g_ptr_enter_ser uint 1
+global g_cur_shape uint 1
+global g_cur_hidden uint 1
+global g_last_ser uint 1
+global g_kbd_mods uint 1
+global g_rep_rate uint 1
+global g_rep_delay uint 1
+global g_rep_active uint 1
+global g_rep_key uint 1
+global g_rep_next long 1
+global g_rep_iv long 1
+
+global g_dirty uint 1
+global g_card_h_prev uint 1
+global g_quit uint 1
+
+global g_off_id uint 16
+global g_off_flags uint 16
+global g_sel_offer uint 1
+global g_our_src_id uint 1
+global g_dnd_offer uint 1
+global g_dnd_ser uint 1
+
+global g_ime_entered uint 1
+global g_ime_en uint 1
+global g_ime_last_x int 1
+global g_ime_last_y int 1
+global g_ime_pend_pre uchar 512
+global g_ime_pend_plen ulong 1
+global g_ime_pend_com uchar 512
+global g_ime_pend_clen ulong 1
+global g_ime_pend_del_b uint 1
+global g_ime_pend_del_a uint 1
+
+text t_xrd "XDG_RUNTIME_DIR="
+text t_wld "WAYLAND_DISPLAY="
+text t_defw "wayland-0"
+text t_comp "wl_compositor"
+text t_shm "wl_shm"
+text t_xdg "xdg_wm_base"
+text t_seat "wl_seat"
+text t_deco "zxdg_decoration_manager_v1"
+text t_iconmgr "xdg_toplevel_icon_manager_v1"
+text t_icon_rel "src/ui/icon.png"
+text t_icon_slash "/src/ui/icon.png"
+text t_fscale "wp_fractional_scale_manager_v1"
+text t_vport "wp_viewporter"
+text t_cshape "wp_cursor_shape_manager_v1"
+text t_ddm "wl_data_device_manager"
+text t_tim "zwp_text_input_manager_v3"
+text t_title "SigmaPulsar"
+text t_app_id "com.sigmapulsar.ui"
+text t_mname "om-ui-shm"
+text t_font_arg "--font"
+text t_dir_arg "--dir"
+text t_mime_utf8 "text/plain;charset=utf-8"
+text t_mime_plain "text/plain"
+text t_mime_uri "text/uri-list"
+text t_err_conn "om-ui: failed to connect to Wayland display\n"
+text t_err_glob "om-ui: compositor missing wl_compositor/wl_shm/xdg_wm_base\n"
+text t_err_wl "om-ui: wl_display.error: "
+text t_err_wl_none "om-ui: wl_display.error (no message)\n"
+text t_err_pump "om-ui: Wayland connection lost or protocol read failed (wl_pump)\n"
+text t_err_present "om-ui: failed to present frame (wl_present)\n"
+text t_err_wait "om-ui: waitio failed on Wayland fd\n"
+text t_nl "\n"
+
+fn tx_u32 v uint to void
+p = get g_tx_n 0
+if gt add p 4 8192
+ret
+end
+put g_tx p uchar and v 255
+put g_tx add p 1 uchar and shr v 8 255
+put g_tx add p 2 uchar and shr v 16 255
+put g_tx add p 3 uchar and shr v 24 255
+put g_tx_n 0 add p 4
+end
+
+fn tx_str s view uchar * to void
+sl = add len s 1
+tx_u32 uint sl
+p = get g_tx_n 0
+i = ulong 0
+while lt i len s bound 256
+put g_tx add p i get s i
+i = add i 1
+end
+put g_tx add p len s uchar 0
+p = add p sl
+while ne and p 3 0 bound 4
+put g_tx p uchar 0
+p = add p 1
+end
+put g_tx_n 0 p
+end
+
+fn tx_flush to int
+n = get g_tx_n 0
+if eq n 0
+ret 0
+end
+sent = ulong 0
+while lt sent n bound 1024
+r = send get g_wl_fd 0 g_tx sent sub n sent 0
+if le r 0
+ret -1
+end
+sent = add sent ulong r
+end
+put g_tx_n 0 0
+ret 0
+end
+
+fn tx_flush_fd fd int to int
+n = get g_tx_n 0
+if eq n 0
+ret 0
+end
+r = sendfd get g_wl_fd 0 fd g_tx 0 n
+if lt r 0
+ret -1
+end
+sent = ulong r
+while lt sent n bound 1024
+r2 = send get g_wl_fd 0 g_tx sent sub n sent 0
+if le r2 0
+ret -1
+end
+sent = add sent ulong r2
+end
+put g_tx_n 0 0
+ret 0
+end
+
+fn wl_hdr obj uint op uint sz uint to void
+tx_u32 obj
+tx_u32 or shl sz 16 and op 65535
+end
+
+fn wl_bind name uint iface view uchar * ver uint new_id uint to void
+sl = add len iface 1
+pad = and sub 4 and sl 3 3
+sz = uint add 24 add sl pad
+wl_hdr ID_REGISTRY 0 sz
+tx_u32 name
+tx_str iface
+tx_u32 ver
+tx_u32 new_id
+end
+
+fn get_u32_le off ulong to uint
+b0 = uint get g_rx off
+b1 = uint get g_rx add off 1
+b2 = uint get g_rx add off 2
+b3 = uint get g_rx add off 3
+ret or or b0 shl b1 8 or shl b2 16 shl b3 24
+end
+
+fn get_i32_le off ulong to int
+u = get_u32_le off
+if ge u 2147483648
+ret int sub long u 4294967296
+end
+ret int u
+end
+
+fn str_eq_rx off ulong slen ulong s view uchar * to uint
+if ne slen add len s 1
+ret 0
+end
+i = ulong 0
+while lt i len s bound 256
+if ne get g_rx add off i get s i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn rx_fd_push fd int to void
+if lt fd 0
+ret
+end
+tl = get g_rx_fd_tl 0
+nt = and add tl 1 31
+if eq nt get g_rx_fd_hd 0
+ign = fclose fd
+ret
+end
+put g_rx_fds ulong tl fd
+put g_rx_fd_tl 0 nt
+end
+
+fn rx_fd_pop to int
+hd = get g_rx_fd_hd 0
+if eq hd get g_rx_fd_tl 0
+ret -1
+end
+fd = get g_rx_fds ulong hd
+put g_rx_fd_hd 0 and add hd 1 31
+ret fd
+end
+
+fn env_starts_with n ulong pfx view uchar * to uint
+if lt n len pfx
+ret 0
+end
+i = ulong 0
+while lt i len pfx bound 64
+if ne get g_env i get pfx i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn wl_connect to int
+put g_xrd_n 0 0
+put g_wld_n 0 0
+ec = ulong envcnt
+i = ulong 0
+while lt i ec bound 1024
+n = envread i g_env 0 4095
+if gt n 0
+un = ulong n
+if eq env_starts_with un t_xrd 1
+vl = sub un len t_xrd
+j = ulong 0
+while and lt j vl lt j 1023 bound 1024
+put g_xrd j get g_env add len t_xrd j
+j = add j 1
+end
+put g_xrd_n 0 j
+end
+if eq env_starts_with un t_wld 1
+vl = sub un len t_wld
+j = ulong 0
+while and lt j vl lt j 255 bound 256
+put g_wld j get g_env add len t_wld j
+j = add j 1
+end
+put g_wld_n 0 j
+end
+end
+i = add i 1
+end
+if eq get g_wld_n 0 0
+j = ulong 0
+while lt j len t_defw bound 32
+put g_wld j get t_defw j
+j = add j 1
+end
+put g_wld_n 0 len t_defw
+end
+put g_saddr 0 uchar 1
+put g_saddr 1 uchar 0
+pos = ulong 2
+if and gt get g_wld_n 0 0 eq get g_wld 0 47
+j = ulong 0
+while and lt j get g_wld_n 0 lt pos 109 bound 108
+put g_saddr pos get g_wld j
+pos = add pos 1
+j = add j 1
+end
+else
+if eq get g_xrd_n 0 0
+ret -1
+end
+j = ulong 0
+while and lt j get g_xrd_n 0 lt pos 108 bound 108
+put g_saddr pos get g_xrd j
+pos = add pos 1
+j = add j 1
+end
+put g_saddr pos uchar 47
+pos = add pos 1
+j = ulong 0
+while and lt j get g_wld_n 0 lt pos 109 bound 108
+put g_saddr pos get g_wld j
+pos = add pos 1
+j = add j 1
+end
+end
+put g_saddr pos uchar 0
+fd = socknew AF_UNIX SOCK_STREAM 0
+if lt fd 0
+ret -1
+end
+rc = connect int fd g_saddr 0 add pos 1
+if lt rc 0
+ign = fclose int fd
+ret -1
+end
+put g_wl_fd 0 int fd
+ret 0
+end
+
+fn set_dirty mode uint to void
+cur = get g_dirty 0
+if eq cur 0
+put g_dirty 0 mode
+ret
+end
+if and ne cur mode or eq cur DIRTY_GAL eq mode DIRTY_GAL
+put g_dirty 0 DIRTY_FULL
+ret
+end
+if and ne cur mode or eq cur DIRTY_INSP eq mode DIRTY_INSP
+if or or eq cur DIRTY_INSP eq mode DIRTY_INSP or eq cur DIRTY_BOTH eq mode DIRTY_BOTH
+put g_dirty 0 DIRTY_FULL
+ret
+end
+end
+if lt mode cur
+put g_dirty 0 mode
+end
+end
+
+fn shm_cleanup to void
+if ne get g_buf_id 0 0
+wl_hdr get g_buf_id 0 0 8
+put g_buf_id 0 0
+end
+if ne get g_pool_id 0 0
+wl_hdr get g_pool_id 0 1 8
+put g_pool_id 0 0
+end
+ign_f = tx_flush
+if ge get g_shm_map 0 0
+ign_m = mapdrop get g_shm_map 0
+put g_shm_map 0 -1
+end
+if ge get g_shm_fd 0 0
+ign_c = fclose get g_shm_fd 0
+put g_shm_fd 0 -1
+end
+put g_shm_sz 0 0
+put g_shm_w 0 0
+put g_shm_h 0 0
+end
+
+fn shm_resize pw uint ph uint to int
+if and eq pw get g_shm_w 0 eq ph get g_shm_h 0
+if ge get g_shm_fd 0 0
+ret 0
+end
+end
+shm_cleanup
+sz = mul mul ulong pw ulong ph 4
+mfd = memfd t_mname 0 len t_mname 0
+if lt mfd 0
+ret -1
+end
+if lt ftrunc int mfd long sz 0
+ign = fclose int mfd
+ret -1
+end
+mh = mapnew int mfd 0 sz 3 1
+if lt mh 0
+ign = fclose int mfd
+ret -1
+end
+put g_shm_fd 0 int mfd
+put g_shm_map 0 mh
+put g_shm_sz 0 sz
+put g_shm_w 0 pw
+put g_shm_h 0 ph
+put g_fb_init 0 0
+
+pid = get g_next_id 0
+bid = add pid 1
+put g_next_id 0 add pid 2
+put g_pool_id 0 pid
+put g_buf_id 0 bid
+
+wl_hdr get g_id_shm 0 0 16
+tx_u32 pid
+tx_u32 uint sz
+if lt tx_flush_fd int mfd 0
+ret -1
+end
+wl_hdr pid 0 32
+tx_u32 bid
+tx_u32 0
+tx_u32 pw
+tx_u32 ph
+tx_u32 mul pw 4
+tx_u32 SHM_XRGB8888
+ret tx_flush
+end
+
+fn shm_flush_rows y0 uint y1 uint to int
+pw = get g_shm_w 0
+ph = get g_shm_h 0
+ry0 = y0
+ry1 = y1
+if gt ry0 ph
+ry0 = ph
+end
+if gt ry1 ph
+ry1 = ph
+end
+if ge ry0 ry1
+ret 0
+end
+boff = mul mul ulong ry0 ulong pw 4
+blen = mul mul ulong sub ry1 ry0 ulong pw 4
+mfd = get g_shm_fd 0
+ign_s = fseek mfd long boff 0
+sent = ulong 0
+while lt sent blen bound 64
+wr = write mfd g_fb add boff sent sub blen sent
+if le wr 0
+ret -1
+end
+sent = add sent ulong wr
+end
+ret 0
+end
+
+fn shm_flush_fb to int
+ret shm_flush_rows 0 get g_shm_h 0
+end
+
+fn cur_update to void
+if or eq get g_has_cshape 0 0 eq get g_ptr_in 0 0
+ret
+end
+if and ne get g_has_cshape 0 0 ne brush_on get g_win_w 0 get g_win_h 0 0
+wl_hdr get g_id_ptr 0 0 24
+tx_u32 get g_ptr_enter_ser 0
+tx_u32 0
+tx_u32 0
+tx_u32 0
+ign = tx_flush
+put g_cur_hidden 0 1
+ret
+end
+if ne get g_cur_hidden 0 0
+put g_cur_hidden 0 0
+put g_cur_shape 0 0
+end
+sh = sp_cursor_at get g_mx 0 get g_my 0 get g_win_w 0 get g_win_h 0
+if eq sh get g_cur_shape 0
+ret
+end
+put g_cur_shape 0 sh
+wl_hdr get g_id_cshape 0 1 16
+tx_u32 get g_ptr_enter_ser 0
+tx_u32 sh
+ign = tx_flush
+end
+
+fn ime_sync enable uint to void
+ti = get g_id_ti 0
+if or eq ti 0 eq get g_ime_entered 0 0
+ret
+end
+if ne enable 0
+wl_hdr ti 1 8
+wl_hdr ti 5 16
+tx_u32 0
+tx_u32 0
+wl_hdr ti 6 24
+crx = get g_cur_rx 0
+cry = get g_cur_ry 0
+crh = get g_cur_rh 0
+if lt crx 0
+crx = int 0
+end
+if lt cry 0
+cry = int 0
+end
+if lt crh 1
+crh = int 16
+end
+tx_u32 uint crx
+tx_u32 uint cry
+tx_u32 2
+tx_u32 uint crh
+wl_hdr ti 7 8
+put g_ime_en 0 1
+put g_ime_last_x 0 get g_cur_rx 0
+put g_ime_last_y 0 get g_cur_ry 0
+else
+wl_hdr ti 2 8
+wl_hdr ti 7 8
+put g_ime_en 0 0
+end
+ign = tx_flush
+end
+
+fn ime_update_rect to void
+ti = get g_id_ti 0
+if or eq ti 0 eq get g_ime_en 0 0
+ret
+end
+rx = get g_cur_rx 0
+ry = get g_cur_ry 0
+if and eq rx get g_ime_last_x 0 eq ry get g_ime_last_y 0
+ret
+end
+put g_ime_last_x 0 rx
+put g_ime_last_y 0 ry
+wl_hdr ti 6 24
+crx2 = rx
+cry2 = ry
+crh2 = get g_cur_rh 0
+if lt crx2 0
+crx2 = int 0
+end
+if lt cry2 0
+cry2 = int 0
+end
+if lt crh2 1
+crh2 = int 16
+end
+tx_u32 uint crx2
+tx_u32 uint cry2
+tx_u32 2
+tx_u32 uint crh2
+wl_hdr ti 7 8
+ign = tx_flush
+end
+
+fn offer_slot oid uint to ulong
+i = ulong 0
+while lt i 16 bound 16
+if eq get g_off_id i oid
+ret i
+end
+i = add i 1
+end
+i = ulong 0
+while lt i 16 bound 16
+if eq get g_off_id i 0
+put g_off_id i oid
+put g_off_flags i 0
+ret i
+end
+i = add i 1
+end
+put g_off_id 0 oid
+put g_off_flags 0 0
+ret 0
+end
+
+fn offer_flags oid uint to uint
+i = ulong 0
+while lt i 16 bound 16
+if eq get g_off_id i oid
+ret get g_off_flags i
+end
+i = add i 1
+end
+ret 0
+end
+
+fn offer_drop oid uint to void
+if eq oid 0
+ret
+end
+wl_hdr oid 2 8
+ign = tx_flush
+i = ulong 0
+while lt i 16 bound 16
+if eq get g_off_id i oid
+put g_off_id i 0
+put g_off_flags i 0
+end
+i = add i 1
+end
+end
+
+fn offer_receive_pipe oid uint mime view uchar * to ulong
+if lt pipefds g_pipe_buf 0 8 0 0
+ret 0
+end
+rfd = int or or uint get g_pipe_buf 0 shl uint get g_pipe_buf 1 8 or shl uint get g_pipe_buf 2 16 shl uint get g_pipe_buf 3 24
+wfd = int or or uint get g_pipe_buf 4 shl uint get g_pipe_buf 5 8 or shl uint get g_pipe_buf 6 16 shl uint get g_pipe_buf 7 24
+sl = add len mime 1
+pad = and sub 4 and sl 3 3
+wl_hdr oid 1 uint add 12 add sl pad
+tx_str mime
+if lt tx_flush_fd wfd 0
+ign1 = fclose wfd
+ign2 = fclose rfd
+ret 0
+end
+ign3 = fclose wfd
+got = ulong 0
+loop = uint 0
+while and lt got 16384 lt loop 256 bound 256
+wr = waitio rfd POLLIN 200000000
+if le wr 0
+break
+end
+rd = read rfd g_paste_buf got sub 16384 got
+if le rd 0
+break
+end
+got = add got ulong rd
+loop = add loop 1
+end
+ign4 = fclose rfd
+ret got
+end
+
+fn wl_paste to void
+if ne get g_our_src_id 0 0
+if gt get g_clip_len 0 0
+ed_insert_slice g_clip_buf 0 get g_clip_len 0
+end
+ret
+end
+oid = get g_sel_offer 0
+if eq oid 0
+if gt get g_clip_len 0 0
+ed_insert_slice g_clip_buf 0 get g_clip_len 0
+end
+ret
+end
+fl = offer_flags oid
+n = ulong 0
+if ne and fl MIME_UTF8 0
+n = offer_receive_pipe oid t_mime_utf8
+else
+if ne and fl MIME_PLAIN 0
+n = offer_receive_pipe oid t_mime_plain
+end
+end
+if gt n 0
+ed_insert_slice g_paste_buf 0 n
+end
+end
+
+fn wl_set_selection to void
+if or eq get g_id_ddm 0 0 eq get g_id_ddev 0 0
+ret
+end
+old = get g_our_src_id 0
+if ne old 0
+wl_hdr old 1 8
+put g_our_src_id 0 0
+end
+sid = get g_next_id 0
+put g_next_id 0 add sid 1
+put g_our_src_id 0 sid
+
+wl_hdr get g_id_ddm 0 0 12
+tx_u32 sid
+
+sl1 = add len t_mime_utf8 1
+p1 = and sub 4 and sl1 3 3
+wl_hdr sid 0 uint add 12 add sl1 p1
+tx_str t_mime_utf8
+
+sl2 = add len t_mime_plain 1
+p2 = and sub 4 and sl2 3 3
+wl_hdr sid 0 uint add 12 add sl2 p2
+tx_str t_mime_plain
+
+wl_hdr get g_id_ddev 0 1 16
+tx_u32 sid
+tx_u32 get g_last_ser 0
+ign = tx_flush
+end
+
+fn hex_val b uchar to uint
+if and ge b 48 le b 57
+ret uint sub b 48
+end
+if and ge b 65 le b 70
+ret uint add sub b 65 10
+end
+if and ge b 97 le b 102
+ret uint add sub b 97 10
+end
+ret 255
+end
+
+fn decode_uri_drop n ulong to void
+i = ulong 0
+while and lt i n or eq get g_paste_buf i 35 or eq get g_paste_buf i 10 eq get g_paste_buf i 13 bound 1024
+if eq get g_paste_buf i 35
+while and lt i n ne get g_paste_buf i 10 bound 1024
+i = add i 1
+end
+end
+if lt i n
+if or eq get g_paste_buf i 10 eq get g_paste_buf i 13
+i = add i 1
+end
+end
+end
+start = i
+endp = start
+while and lt endp n and ne get g_paste_buf endp 10 ne get g_paste_buf endp 13 bound 1024
+endp = add endp 1
+end
+if ge sub endp start 7
+if and eq get g_paste_buf start 102 and eq get g_paste_buf add start 1 105 and eq get g_paste_buf add start 2 108 eq get g_paste_buf add start 3 101
+if and eq get g_paste_buf add start 4 58 and eq get g_paste_buf add start 5 47 eq get g_paste_buf add start 6 47
+start = add start 7
+if and ge sub endp start 9 eq get g_paste_buf start 108
+if eq get g_paste_buf add start 9 47
+start = add start 9
+end
+end
+end
+end
+end
+olen = ulong 0
+p = start
+while and lt p endp lt olen 1023 bound 1024
+b = get g_paste_buf p
+if and eq b 37 lt add p 2 endp
+h1 = hex_val get g_paste_buf add p 1
+h2 = hex_val get g_paste_buf add p 2
+if and lt h1 16 lt h2 16
+put g_uri_buf olen uchar or shl h1 4 h2
+olen = add olen 1
+p = add p 3
+else
+put g_uri_buf olen b
+olen = add olen 1
+p = add p 1
+end
+else
+put g_uri_buf olen b
+olen = add olen 1
+p = add p 1
+end
+end
+if gt olen 0
+ri = ulong 0
+while and lt ri olen lt ri 1020 bound 1024
+put g_sd_ref_path ri get g_uri_buf ri
+ri = add ri 1
+end
+put g_sd_ref_len 0 ri
+end
+end
+
+fn wl_present to int
+lw = get g_win_w 0
+lh = get g_win_h 0
+sc = get g_scale_120 0
+if eq sc 0
+sc = uint 120
+end
+d120 = uint 120
+pw = div add mul lw sc 60 d120
+ph = div add mul lh sc 60 d120
+if gt pw 3840
+pw = uint 3840
+end
+if gt ph 2160
+ph = uint 2160
+end
+if or eq pw 0 eq ph 0
+ret 0
+end
+if lt shm_resize pw ph 0
+ret -1
+end
+mode = get g_dirty 0
+if eq get g_fb_init 0 0
+mode = uint DIRTY_FULL
+end
+dx0 = uint 0
+dx1 = pw
+dy0 = uint 0
+dy1 = ph
+put g_ui_lw 0 lw
+sp_sync_flags
+card_now = sp_card_h
+if ne card_now get g_card_h_prev 0
+put g_card_h_prev 0 card_now
+if ne mode DIRTY_FULL
+mode = uint DIRTY_FULL
+end
+end
+if or eq mode DIRTY_INSP eq mode DIRTY_BOTH
+if or or eq get g_fb_init 0 0 eq sp_insp_w lw 0 or ne get g_fp_open 0 0 ne get g_sp_pop 0 POP_NONE
+mode = uint DIRTY_FULL
+else
+if or ne sp_tip_crosses lw lh 0 ne get g_tip_spill 0 0
+mode = uint DIRTY_FULL
+end
+end
+end
+if eq mode DIRTY_GAL
+if or or eq get g_fb_init 0 0 ne get g_fp_open 0 0 ne get g_sp_pop 0 POP_NONE
+mode = uint DIRTY_FULL
+end
+end
+if eq mode DIRTY_CARD
+if or eq get g_fb_init 0 0 or ne get g_sp_full 0 0 or ne get g_fp_open 0 0 ne get g_sp_pop 0 POP_NONE
+mode = uint DIRTY_FULL
+end
+end
+if eq mode DIRTY_INSP
+put g_scale 0 sc
+dl_reset
+ixp = sp_cw lw
+dl_clip ixp 0 sub lw ixp lh
+sp_emit_inspector lw lh
+sp_emit_tip lw lh
+if lt dl_replay_fb lw lh pw ph sc 0
+ret -1
+end
+dx0 = sc_px ixp
+dy0 = uint 0
+dx1 = pw
+dy1 = ph
+put g_tip_spill 0 0
+if eq mode DIRTY_BOTH
+dl_reset
+dl_clip sp_card_x lw sp_card_y lh sp_card_w lw sp_card_h
+sp_emit_composer lw lh
+if lt dl_replay_fb lw lh pw ph sc 0
+ret -1
+end
+dx0 = uint 0
+end
+else
+if eq mode DIRTY_CARD
+put g_scale 0 sc
+dl_reset
+ccx = sp_card_x lw
+ccy = sp_card_y lh
+dl_clip ccx ccy sp_card_w lw sp_card_h
+sp_emit_composer lw lh
+if lt dl_replay_fb lw lh pw ph sc 0
+ret -1
+end
+dx0 = sc_px ccx
+dy0 = sc_px ccy
+dx1 = sc_px add ccx sp_card_w lw
+dy1 = sc_px add ccy sp_card_h
+if gt dx1 pw
+dx1 = pw
+end
+if gt dy1 ph
+dy1 = ph
+end
+else
+if eq mode DIRTY_GAL
+put g_scale 0 sc
+dl_reset
+gsy = sub lh sp_strip_h
+dl_clip 0 gsy sp_cw lw sp_strip_h
+dl_rect 0 gsy sp_cw lw sp_strip_h COL_BG
+sp_emit_filmstrip sp_cw lw lh
+if lt dl_replay_fb lw lh pw ph sc 0
+ret -1
+end
+dx0 = uint 0
+dx1 = sc_px sp_cw lw
+dy0 = sc_px gsy
+dy1 = ph
+else
+if or eq mode DIRTY_FULL eq mode DIRTY_ED
+put g_scale 0 sc
+if and eq get g_cv_fitted 0 0 ne get g_img_ok 0 0
+sp_sync_flags
+cv_fit lw lh
+put g_cv_fitted 0 1
+end
+sp_emit_frame lw lh
+if lt dl_replay_fb lw lh pw ph sc 0
+ret -1
+end
+put g_fb_init 0 1
+else
+if eq mode DIRTY_MASK
+put g_scale 0 sc
+if ne brush_on lw lh 0
+mode = uint DIRTY_CANVAS
+else
+if eq cv_blit_mask_dirty lw lh 0
+put g_dirty 0 0
+ret 0
+end
+dx0 = get g_cv_fl_x0 0
+dy0 = get g_cv_fl_y0 0
+dx1 = get g_cv_fl_x1 0
+dy1 = get g_cv_fl_y1 0
+end
+end
+if eq mode DIRTY_CANVAS
+put g_scale 0 sc
+cv_blit_canvas lw lh
+sp_draw_brush_overlay lw lh
+dy0 = sc_px cv_y
+dy1 = sc_px add cv_y cv_h lh
+if gt dy1 ph
+dy1 = ph
+end
+else
+if ne mode DIRTY_MASK
+put g_scale 0 sc
+sp_emit_frame lw lh
+if lt dl_replay_fb lw lh pw ph sc 0
+ret -1
+end
+end
+end
+end
+end
+end
+end
+if lt shm_flush_rows dy0 dy1 0
+ret -1
+end
+put g_tip_spill 0 sp_tip_crosses lw lh
+if ne get g_id_vport 0 0
+wl_hdr get g_id_vport 0 2 16
+tx_u32 lw
+tx_u32 lh
+end
+wl_hdr get g_id_surf 0 1 20
+tx_u32 get g_buf_id 0
+tx_u32 0
+tx_u32 0
+if ge get g_comp_ver 0 4
+wl_hdr get g_id_surf 0 9 24
+else
+wl_hdr get g_id_surf 0 2 24
+end
+tx_u32 dx0
+tx_u32 dy0
+tx_u32 sub dx1 dx0
+tx_u32 sub dy1 dy0
+if and eq get g_frame_pend 0 0 or ne get g_msk_drag 0 0 ne get g_cv_pan_drag 0 0
+fcb = get g_next_id 0
+put g_next_id 0 add fcb 1
+put g_frame_cb 0 fcb
+put g_frame_pend 0 1
+wl_hdr get g_id_surf 0 3 12
+tx_u32 fcb
+end
+wl_hdr get g_id_surf 0 6 8
+if lt tx_flush 0
+ret -1
+end
+if ne mode DIRTY_STAT
+ime_update_rect
+end
+put g_dirty 0 0
+ret 0
+end
+
+fn wl_handle_registry off ulong to void
+name = get_u32_le add off 8
+slen = ulong get_u32_le add off 12
+soff = add off 16
+pad = and sub 4 and slen 3 3
+ver = get_u32_le add add soff slen pad
+if and eq get g_has_comp 0 0 eq str_eq_rx soff slen t_comp 1
+v = ver
+if gt v 4
+v = uint 4
+end
+nid = get g_next_id 0
+put g_id_comp 0 nid
+put g_next_id 0 add nid 1
+put g_has_comp 0 1
+put g_comp_ver 0 v
+wl_bind name t_comp v nid
+end
+if and eq get g_has_shm 0 0 eq str_eq_rx soff slen t_shm 1
+nid = get g_next_id 0
+put g_id_shm 0 nid
+put g_next_id 0 add nid 1
+put g_has_shm 0 1
+wl_bind name t_shm 1 nid
+end
+if and eq get g_has_xdg 0 0 eq str_eq_rx soff slen t_xdg 1
+nid = get g_next_id 0
+put g_id_xdg 0 nid
+put g_next_id 0 add nid 1
+put g_has_xdg 0 1
+wl_bind name t_xdg 1 nid
+end
+if and eq get g_has_seat 0 0 eq str_eq_rx soff slen t_seat 1
+v = ver
+if gt v 5
+v = uint 5
+end
+nid = get g_next_id 0
+put g_id_seat 0 nid
+put g_next_id 0 add nid 1
+put g_has_seat 0 1
+put g_seat_ver 0 v
+wl_bind name t_seat v nid
+end
+if and eq get g_has_deco 0 0 eq str_eq_rx soff slen t_deco 1
+nid = get g_next_id 0
+put g_id_dmgr 0 nid
+put g_next_id 0 add nid 1
+put g_has_deco 0 1
+wl_bind name t_deco 1 nid
+end
+if and eq get g_has_iconmgr 0 0 eq str_eq_rx soff slen t_iconmgr 1
+nid = get g_next_id 0
+put g_id_iconmgr 0 nid
+put g_next_id 0 add nid 1
+put g_has_iconmgr 0 1
+wl_bind name t_iconmgr 1 nid
+end
+if and eq get g_has_fscale 0 0 eq str_eq_rx soff slen t_fscale 1
+nid = get g_next_id 0
+put g_id_fscale_mgr 0 nid
+put g_next_id 0 add nid 1
+put g_has_fscale 0 1
+wl_bind name t_fscale 1 nid
+end
+if and eq get g_has_vport 0 0 eq str_eq_rx soff slen t_vport 1
+nid = get g_next_id 0
+put g_id_vport_mgr 0 nid
+put g_next_id 0 add nid 1
+put g_has_vport 0 1
+wl_bind name t_vport 1 nid
+end
+if and eq get g_has_cshape 0 0 eq str_eq_rx soff slen t_cshape 1
+nid = get g_next_id 0
+put g_id_cshape_mgr 0 nid
+put g_next_id 0 add nid 1
+put g_has_cshape 0 1
+wl_bind name t_cshape 1 nid
+end
+if and eq get g_has_ddm 0 0 eq str_eq_rx soff slen t_ddm 1
+v = ver
+if gt v 3
+v = uint 3
+end
+nid = get g_next_id 0
+put g_id_ddm 0 nid
+put g_next_id 0 add nid 1
+put g_has_ddm 0 1
+put g_ddm_ver 0 v
+wl_bind name t_ddm v nid
+end
+if and eq get g_has_tim 0 0 eq str_eq_rx soff slen t_tim 1
+nid = get g_next_id 0
+put g_id_tim 0 nid
+put g_next_id 0 add nid 1
+put g_has_tim 0 1
+wl_bind name t_tim 1 nid
+end
+end
+
+fn handle_key_action code uint to void
+lw = get g_win_w 0
+lh = get g_win_h 0
+kr = sp_handle_key code get g_kbd_mods 0 lw lh
+if eq kr 8
+set_dirty DIRTY_BOTH
+ret
+end
+if eq kr 7
+set_dirty DIRTY_INSP
+ret
+end
+if ne kr 0
+set_dirty DIRTY_FULL
+ret
+end
+if eq get g_sp_focus 0 FOC_PROMPT
+if ne get g_ed_foc 0 0
+act = ed_handle_key code get g_kbd_mods 0
+if eq act 4
+put g_quit 0 1
+ret
+end
+if eq act 2
+wl_set_selection
+set_dirty DIRTY_CARD
+ret
+end
+if eq act 3
+wl_paste
+set_dirty DIRTY_CARD
+ret
+end
+if eq act 1
+set_dirty DIRTY_CARD
+end
+end
+end
+end
+
+fn wl_handle_ptr op uint off ulong to void
+if eq op 0
+put g_ptr_enter_ser 0 get_u32_le add off 8
+put g_ptr_in 0 1
+put g_cur_shape 0 0
+fx = get_u32_le add off 16
+fy = get_u32_le add off 20
+mx = shr fx 8
+my = shr fy 8
+put g_mx 0 mx
+put g_my 0 my
+put g_sp_mx 0 mx
+put g_sp_my 0 my
+cur_update
+ret
+end
+if eq op 1
+put g_ptr_in 0 0
+put g_ed_drag 0 0
+put g_msk_drag 0 0
+put g_msk_boxing 0 0
+put g_cv_pan_drag 0 0
+put g_sp_drag_hue 0 0
+put g_frame_pend 0 0
+ret
+end
+if eq op 2
+fx = get_u32_le add off 12
+fy = get_u32_le add off 16
+mx = shr fx 8
+my = shr fy 8
+put g_mx 0 mx
+put g_my 0 my
+lw = get g_win_w 0
+lh = get g_win_h 0
+if ne get g_fp_open 0 0
+fp_move mx my lw lh
+cur_update
+set_dirty DIRTY_FULL
+ret
+end
+if ne get g_ed_drag 0 0
+put g_ed_cur 0 ed_hit_pos mx my lw lh
+set_dirty DIRTY_CARD
+ret
+end
+cm = sp_handle_move mx my lw lh
+if eq cm 3
+set_dirty DIRTY_MASK
+cur_update
+ret
+end
+if eq cm 2
+set_dirty DIRTY_CANVAS
+cur_update
+ret
+end
+if eq cm 7
+set_dirty DIRTY_INSP
+end
+if eq cm 8
+set_dirty DIRTY_BOTH
+end
+if eq cm 1
+if and ne get g_sp_tuning 0 0 and gt sp_insp_w lw 0 ge mx sp_cw lw
+set_dirty DIRTY_INSP
+else
+set_dirty DIRTY_FULL
+end
+end
+cur_update
+ret
+end
+if eq op 3
+ser = get_u32_le add off 8
+btn = get_u32_le add off 16
+bst = get_u32_le add off 20
+put g_last_ser 0 ser
+mx = get g_mx 0
+my = get g_my 0
+lw = get g_win_w 0
+lh = get g_win_h 0
+if ne get g_fp_open 0 0
+if and eq btn BTN_LEFT ne bst 0
+fp_click mx my lw lh
+if and eq get g_fp_open 0 0 gt get g_sel_plen 0 0
+pl = get g_sel_plen 0
+ri = ulong 0
+while and lt ri pl lt ri 1020 bound 1024
+put g_sd_ref_path ri get g_sel_path ri
+ri = add ri 1
+end
+put g_sd_ref_len 0 ri
+end
+cur_update
+set_dirty DIRTY_FULL
+end
+ret
+end
+if or eq btn BTN_LEFT or eq btn BTN_RIGHT eq btn BTN_MIDDLE
+if and eq btn BTN_LEFT ne bst 0
+if and eq get g_sp_full 0 0 eq get g_sp_pop 0 POP_NONE
+if eq ui_inrc mx my ui_ed_x lw ui_ed_y lh ui_ed_w lw ui_ed_h 1
+put g_sp_focus 0 FOC_PROMPT
+put g_ed_foc 0 1
+put g_ed_drag 0 1
+ed_click mx my lw lh get g_kbd_mods 0
+ime_sync 1
+set_dirty DIRTY_CARD
+ret
+end
+end
+end
+if eq bst 0
+put g_ed_drag 0 0
+end
+cb = sp_handle_btn btn bst mx my lw lh get g_kbd_mods 0
+if ne get g_sp_copy_req 0 0
+put g_sp_copy_req 0 0
+pn = get g_cur_prompt_n 0
+if gt pn ED_CAP
+pn = ED_CAP
+end
+ci = ulong 0
+while lt ci pn bound 16384
+put g_clip_buf ci get g_cur_prompt ci
+ci = add ci 1
+end
+put g_clip_len 0 pn
+wl_set_selection
+end
+if ne cb 0
+if and ne bst 0 eq get g_sp_focus 0 FOC_PROMPT
+if and ne get g_ed_foc 0 0 eq ui_inrc mx my sp_card_x lw sp_card_y lh sp_card_w lw sp_card_h 0
+put g_ed_foc 0 0
+ime_sync 0
+end
+end
+if eq cb 3
+set_dirty DIRTY_MASK
+else
+if eq cb 2
+set_dirty DIRTY_CANVAS
+else
+if eq cb 8
+set_dirty DIRTY_BOTH
+else
+if eq cb 7
+set_dirty DIRTY_INSP
+else
+if eq cb 6
+set_dirty DIRTY_CARD
+else
+set_dirty DIRTY_FULL
+end
+end
+end
+end
+end
+cur_update
+ret
+end
+end
+ret
+end
+if eq op 4
+ax = get_u32_le add off 12
+val = get_i32_le add off 16
+if or eq ax 0 eq ax 1
+d256 = int 256
+step = div mul val 3 d256
+if eq step 0
+if gt val 0
+step = int 4
+else
+if lt val 0
+step = int -4
+end
+end
+end
+if ne get g_fp_open 0 0
+fp_scroll step
+set_dirty DIRTY_FULL
+else
+cw_r = sp_handle_wheel get g_mx 0 get g_my 0 get g_win_w 0 get g_win_h 0 step get g_kbd_mods 0
+if eq cw_r 7
+set_dirty DIRTY_INSP
+end
+if eq cw_r 9
+set_dirty DIRTY_GAL
+end
+if eq cw_r 8
+set_dirty DIRTY_BOTH
+end
+if eq cw_r 2
+set_dirty DIRTY_CANVAS
+else
+if eq cw_r 1
+if and ne get g_sp_tuning 0 0 and gt sp_insp_w get g_win_w 0 0 ge get g_mx 0 sp_cw get g_win_w 0
+set_dirty DIRTY_INSP
+else
+if and eq get g_sp_full 0 0 eq ui_inrc get g_mx 0 get g_my 0 sp_card_x get g_win_w 0 sp_card_y get g_win_h 0 sp_card_w get g_win_w 0 sp_card_h 1
+set_dirty DIRTY_CARD
+else
+set_dirty DIRTY_FULL
+end
+end
+end
+end
+end
+end
+ret
+end
+end
+
+fn wl_handle_kbd op uint off ulong to void
+if eq op 0
+fd = rx_fd_pop
+if ge fd 0
+ign = fclose fd
+end
+ret
+end
+if eq op 1
+put g_last_ser 0 get_u32_le add off 8
+ret
+end
+if eq op 2
+put g_rep_active 0 0
+ret
+end
+if eq op 3
+ser = get_u32_le add off 8
+code = get_u32_le add off 16
+kst = get_u32_le add off 20
+put g_last_ser 0 ser
+if or eq code 42 eq code 54
+if ne kst 0
+put g_kbd_mods 0 or get g_kbd_mods 0 1
+else
+put g_kbd_mods 0 and get g_kbd_mods 0 4294967294
+end
+ret
+end
+if or eq code 29 eq code 97
+if ne kst 0
+put g_kbd_mods 0 or get g_kbd_mods 0 4
+else
+put g_kbd_mods 0 and get g_kbd_mods 0 4294967291
+end
+ret
+end
+if ne kst 0
+handle_key_action code
+if and eq and get g_kbd_mods 0 4 0 ne code 1
+if gt get g_rep_rate 0 0
+put g_rep_key 0 code
+put g_rep_active 0 1
+put g_rep_next 0 add monons mul long get g_rep_delay 0 1000000
+end
+end
+else
+if eq code get g_rep_key 0
+put g_rep_active 0 0
+end
+end
+ret
+end
+if eq op 4
+dep = get_u32_le add off 12
+m = uint 0
+if ne and dep 1 0
+m = or m 1
+end
+if ne and dep 4 0
+m = or m 4
+end
+put g_kbd_mods 0 m
+ret
+end
+if eq op 5
+rate = get_i32_le add off 8
+delay = get_i32_le add off 12
+if lt rate 0
+rate = int 0
+end
+if lt delay 50
+delay = int 50
+end
+put g_rep_rate 0 uint rate
+put g_rep_delay 0 uint delay
+if gt rate 0
+put g_rep_iv 0 div long 1000000000 long rate
+else
+put g_rep_iv 0 0
+end
+end
+end
+
+fn wl_handle_ddev op uint off ulong to void
+if eq op 0
+oid = get_u32_le add off 8
+ign = offer_slot oid
+ret
+end
+if eq op 1
+ser = get_u32_le add off 8
+oid = get_u32_le add off 24
+put g_dnd_offer 0 oid
+put g_dnd_ser 0 ser
+if ne and offer_flags oid MIME_URI 0
+sl = add len t_mime_uri 1
+pad = and sub 4 and sl 3 3
+wl_hdr oid 0 uint add 16 add sl pad
+tx_u32 ser
+tx_str t_mime_uri
+if ge get g_ddm_ver 0 3
+wl_hdr oid 4 16
+tx_u32 3
+tx_u32 1
+end
+ign = tx_flush
+end
+ret
+end
+if eq op 2
+put g_dnd_offer 0 0
+ret
+end
+if eq op 3
+oid = get g_dnd_offer 0
+if and ne oid 0 ne and offer_flags oid MIME_URI 0
+sl = add len t_mime_uri 1
+pad = and sub 4 and sl 3 3
+wl_hdr oid 0 uint add 16 add sl pad
+tx_u32 get g_dnd_ser 0
+tx_str t_mime_uri
+ign = tx_flush
+end
+ret
+end
+if eq op 4
+oid = get g_dnd_offer 0
+if ne oid 0
+if ne and offer_flags oid MIME_URI 0
+n = offer_receive_pipe oid t_mime_uri
+if gt n 0
+decode_uri_drop n
+set_dirty DIRTY_FULL
+end
+if ge get g_ddm_ver 0 3
+wl_hdr oid 3 8
+end
+end
+offer_drop oid
+put g_dnd_offer 0 0
+end
+ret
+end
+if eq op 5
+oid = get_u32_le add off 8
+old = get g_sel_offer 0
+if and ne old 0 ne old oid
+offer_drop old
+end
+put g_sel_offer 0 oid
+end
+end
+
+fn wl_handle_ime op uint off ulong to void
+if eq op 0
+put g_ime_entered 0 1
+if ne get g_ed_foc 0 0
+ime_sync 1
+end
+ret
+end
+if eq op 1
+put g_ime_entered 0 0
+put g_ime_en 0 0
+put g_pre_len 0 0
+set_dirty DIRTY_FULL
+ret
+end
+if eq op 2
+slen = ulong get_u32_le add off 8
+put g_ime_pend_plen 0 0
+if gt slen 1
+cnt = sub slen 1
+if gt cnt 511
+cnt = ulong 511
+end
+i = ulong 0
+while lt i cnt bound 512
+put g_ime_pend_pre i get g_rx add add off 12 i
+i = add i 1
+end
+put g_ime_pend_plen 0 cnt
+end
+ret
+end
+if eq op 3
+slen = ulong get_u32_le add off 8
+put g_ime_pend_clen 0 0
+if gt slen 1
+cnt = sub slen 1
+if gt cnt 511
+cnt = ulong 511
+end
+i = ulong 0
+while lt i cnt bound 512
+put g_ime_pend_com i get g_rx add add off 12 i
+i = add i 1
+end
+put g_ime_pend_clen 0 cnt
+end
+ret
+end
+if eq op 4
+put g_ime_pend_del_b 0 get_u32_le add off 8
+put g_ime_pend_del_a 0 get_u32_le add off 12
+ret
+end
+if eq op 5
+if or ne get g_ime_pend_del_b 0 0 ne get g_ime_pend_del_a 0 0
+ed_del_surrounding get g_ime_pend_del_b 0 get g_ime_pend_del_a 0
+put g_ime_pend_del_b 0 0
+put g_ime_pend_del_a 0 0
+end
+if gt get g_ime_pend_clen 0 0
+ed_insert_slice g_ime_pend_com 0 get g_ime_pend_clen 0
+put g_ime_pend_clen 0 0
+end
+ed_set_preedit g_ime_pend_pre 0 get g_ime_pend_plen 0
+put g_ime_pend_plen 0 0
+set_dirty DIRTY_CARD
+end
+end
+
+fn wl_handle_event obj uint op uint off ulong sz ulong to void
+if eq obj ID_DISPLAY
+if eq op 0
+if ge sz 20
+mlen = ulong get_u32_le add off 16
+if gt mlen 1
+ign1 = write 2 t_err_wl 0 len t_err_wl
+ign2 = write 2 g_rx add off 20 sub mlen 1
+ign3 = write 2 t_nl 0 1
+else
+ign1 = write 2 t_err_wl_none 0 len t_err_wl_none
+end
+else
+ign4 = write 2 t_err_wl_none 0 len t_err_wl_none
+end
+put g_quit 0 1
+end
+ret
+end
+if eq obj ID_REGISTRY
+if eq op 0
+wl_handle_registry off
+end
+ret
+end
+if eq obj ID_SYNC
+if eq op 0
+put g_synced 0 1
+end
+ret
+end
+if and ne get g_frame_cb 0 0 eq obj get g_frame_cb 0
+if eq op 0
+put g_frame_cb 0 0
+put g_frame_pend 0 0
+end
+ret
+end
+if and ne get g_id_xdg 0 0 eq obj get g_id_xdg 0
+if eq op 0
+ser = get_u32_le add off 8
+wl_hdr get g_id_xdg 0 3 12
+tx_u32 ser
+ign = tx_flush
+end
+ret
+end
+if and ne get g_id_xsurf 0 0 eq obj get g_id_xsurf 0
+if eq op 0
+ser = get_u32_le add off 8
+wl_hdr get g_id_xsurf 0 4 12
+tx_u32 ser
+ign = tx_flush
+if and gt get g_pend_w 0 0 gt get g_pend_h 0 0
+put g_win_w 0 get g_pend_w 0
+put g_win_h 0 get g_pend_h 0
+end
+put g_conf 0 1
+set_dirty DIRTY_FULL
+end
+ret
+end
+if and ne get g_id_top 0 0 eq obj get g_id_top 0
+if eq op 0
+nw = get_u32_le add off 8
+nh = get_u32_le add off 12
+if and gt nw 0 gt nh 0
+put g_pend_w 0 nw
+put g_pend_h 0 nh
+end
+end
+if eq op 1
+put g_quit 0 1
+end
+ret
+end
+if and ne get g_id_fscale 0 0 eq obj get g_id_fscale 0
+if eq op 0
+sc = get_u32_le add off 8
+if and ge sc 60 le sc 480
+if ne sc get g_scale_120 0
+put g_scale_120 0 sc
+set_dirty DIRTY_FULL
+end
+end
+end
+ret
+end
+if and ne get g_id_seat 0 0 eq obj get g_id_seat 0
+if eq op 0
+caps = get_u32_le add off 8
+if and ne and caps 1 0 eq get g_has_ptr 0 0
+nid = get g_next_id 0
+put g_id_ptr 0 nid
+put g_next_id 0 add nid 1
+put g_has_ptr 0 1
+wl_hdr get g_id_seat 0 0 12
+tx_u32 nid
+if ne get g_id_cshape_mgr 0 0
+cid = get g_next_id 0
+put g_id_cshape 0 cid
+put g_next_id 0 add cid 1
+wl_hdr get g_id_cshape_mgr 0 1 16
+tx_u32 cid
+tx_u32 nid
+end
+ign = tx_flush
+end
+if and ne and caps 2 0 eq get g_has_kbd 0 0
+nid = get g_next_id 0
+put g_id_kbd 0 nid
+put g_next_id 0 add nid 1
+put g_has_kbd 0 1
+wl_hdr get g_id_seat 0 1 12
+tx_u32 nid
+ign = tx_flush
+end
+end
+ret
+end
+if and ne get g_id_ptr 0 0 eq obj get g_id_ptr 0
+wl_handle_ptr op off
+ret
+end
+if and ne get g_id_kbd 0 0 eq obj get g_id_kbd 0
+wl_handle_kbd op off
+ret
+end
+if and ne get g_id_ddev 0 0 eq obj get g_id_ddev 0
+wl_handle_ddev op off
+ret
+end
+if and ne get g_id_ti 0 0 eq obj get g_id_ti 0
+wl_handle_ime op off
+ret
+end
+if and ne get g_our_src_id 0 0 eq obj get g_our_src_id 0
+if eq op 1
+fd = rx_fd_pop
+if ge fd 0
+cl = get g_clip_len 0
+sent = ulong 0
+while lt sent cl bound 1024
+wr = write fd g_clip_buf sent sub cl sent
+if le wr 0
+break
+end
+sent = add sent ulong wr
+end
+ign = fclose fd
+end
+end
+if eq op 2
+wl_hdr obj 1 8
+ign = tx_flush
+put g_our_src_id 0 0
+end
+ret
+end
+i = ulong 0
+while lt i 16 bound 16
+if eq get g_off_id i obj
+if eq op 0
+slen = ulong get_u32_le add off 8
+soff = add off 12
+fl = get g_off_flags i
+if eq str_eq_rx soff slen t_mime_utf8 1
+fl = or fl MIME_UTF8
+end
+if eq str_eq_rx soff slen t_mime_plain 1
+fl = or fl MIME_PLAIN
+end
+if eq str_eq_rx soff slen t_mime_uri 1
+fl = or fl MIME_URI
+end
+put g_off_flags i fl
+end
+ret
+end
+i = add i 1
+end
+end
+
+fn wl_pump to int
+cur = get g_rx_n 0
+avail = sub 32768 cur
+if eq avail 0
+ret -1
+end
+r = recvfd get g_wl_fd 0 g_rx cur avail g_rx_fd_tmp 0 4
+if le r 0
+ret -1
+end
+ufd = or or uint get g_rx_fd_tmp 0 shl uint get g_rx_fd_tmp 1 8 or shl uint get g_rx_fd_tmp 2 16 shl uint get g_rx_fd_tmp 3 24
+if lt ufd 2147483648
+rx_fd_push int ufd
+end
+tot = add cur ulong r
+off = ulong 0
+while le add off 8 tot bound 512
+obj = get_u32_le off
+w1 = get_u32_le add off 4
+op = and w1 65535
+sz = ulong shr w1 16
+if lt sz 8
+ret -1
+end
+if gt add off sz tot
+break
+end
+wl_handle_event obj op off sz
+off = add off sz
+end
+remb = sub tot off
+if gt off 0
+i = ulong 0
+while lt i remb bound 32768
+put g_rx i get g_rx add off i
+i = add i 1
+end
+end
+put g_rx_n 0 remb
+ret 0
+end
+
+note Window icon via xdg_toplevel_icon_manager_v1 (manager: create_icon=1, set_icon=2; icon: add_buffer=2)
+fn wl_icon_try to int
+if lt file_read_all ulong 1 0
+ret -1
+end
+if lt cv_detect_and_decode 0
+ret -1
+end
+if eq get g_w 0 0
+ret -1
+end
+if ne get g_w 0 get g_h 0
+ret -1
+end
+ret 0
+end
+
+fn wl_set_window_icon to void
+if eq get g_has_iconmgr 0 0
+ret
+end
+n = len t_icon_rel
+i = ulong 0
+while lt i n bound 64
+put g_path1 i get t_icon_rel i
+i = add i 1
+end
+put g_path1 n uchar 0
+put g_path1_n 0 n
+ok = uint 0
+if eq wl_icon_try 0
+ok = uint 1
+end
+if and eq ok 0 gt get g_sd_dlen 0 0
+p = ulong 0
+i = ulong 0
+dl = get g_sd_dlen 0
+while and lt i dl lt p 1000 bound 1024
+put g_path1 p get g_sd_dir i
+p = add p 1
+i = add i 1
+end
+j = ulong 0
+while lt j len t_icon_slash bound 32
+put g_path1 p get t_icon_slash j
+p = add p 1
+j = add j 1
+end
+put g_path1 p uchar 0
+put g_path1_n 0 p
+if eq wl_icon_try 0
+ok = uint 1
+end
+end
+if eq ok 0
+ret
+end
+w = uint get g_w 0
+h = uint get g_h 0
+sz = mul mul ulong w ulong h 4
+mfd = memfd t_mname 0 len t_mname 0
+if lt mfd 0
+ret
+end
+if lt ftrunc int mfd long sz 0
+ign = fclose int mfd
+ret
+end
+mh = mapnew int mfd 0 sz 3 1
+if lt mh 0
+ign = fclose int mfd
+ret
+end
+k = ulong 0
+npix = mul ulong w ulong h
+while lt k npix bound 16777216
+o = mul k 4
+r = uint get g_rgba o
+g = uint get g_rgba add o 1
+b = uint get g_rgba add o 2
+a = uint get g_rgba add o 3
+put g_icon_px 0 uchar div mul b a 255
+put g_icon_px 1 uchar div mul g a 255
+put g_icon_px 2 uchar div mul r a 255
+put g_icon_px 3 uchar a
+ign_w = write int mfd g_icon_px 0 4
+k = add k 1
+end
+pid = get g_next_id 0
+bid = add pid 1
+iid = add pid 2
+put g_next_id 0 add pid 3
+wl_hdr get g_id_shm 0 0 16
+tx_u32 pid
+tx_u32 uint sz
+if lt tx_flush_fd int mfd 0
+ret
+end
+wl_hdr pid 0 32
+tx_u32 bid
+tx_u32 0
+tx_u32 w
+tx_u32 h
+tx_u32 mul w 4
+tx_u32 0
+note manager.create_icon
+wl_hdr get g_id_iconmgr 0 1 12
+tx_u32 iid
+note icon.add_buffer(buffer, scale=1)
+wl_hdr iid 2 16
+tx_u32 bid
+tx_u32 1
+note manager.set_icon(toplevel, icon)
+wl_hdr get g_id_iconmgr 0 2 16
+tx_u32 get g_id_top 0
+tx_u32 iid
+ign_f = tx_flush
+end
+
+fn wl_create_window to int
+nid = get g_next_id 0
+put g_id_surf 0 nid
+put g_id_xsurf 0 add nid 1
+put g_id_top 0 add nid 2
+put g_next_id 0 add nid 3
+wl_hdr get g_id_comp 0 0 12
+tx_u32 get g_id_surf 0
+wl_hdr get g_id_xdg 0 2 16
+tx_u32 get g_id_xsurf 0
+tx_u32 get g_id_surf 0
+wl_hdr get g_id_xsurf 0 1 12
+tx_u32 get g_id_top 0
+sl = add len t_title 1
+pad = and sub 4 and sl 3 3
+wl_hdr get g_id_top 0 2 uint add 12 add sl pad
+tx_str t_title
+al = add len t_app_id 1
+apad = and sub 4 and al 3 3
+wl_hdr get g_id_top 0 3 uint add 12 add al apad
+tx_str t_app_id
+if ne get g_has_deco 0 0
+nid = get g_next_id 0
+put g_id_deco 0 nid
+put g_next_id 0 add nid 1
+wl_hdr get g_id_dmgr 0 1 16
+tx_u32 get g_id_deco 0
+tx_u32 get g_id_top 0
+wl_hdr get g_id_deco 0 1 12
+tx_u32 2
+end
+if ne get g_has_fscale 0 0
+nid = get g_next_id 0
+put g_id_fscale 0 nid
+put g_next_id 0 add nid 1
+wl_hdr get g_id_fscale_mgr 0 1 16
+tx_u32 nid
+tx_u32 get g_id_surf 0
+end
+if ne get g_has_vport 0 0
+nid = get g_next_id 0
+put g_id_vport 0 nid
+put g_next_id 0 add nid 1
+wl_hdr get g_id_vport_mgr 0 1 16
+tx_u32 nid
+tx_u32 get g_id_surf 0
+end
+if and ne get g_has_ddm 0 0 ne get g_has_seat 0 0
+nid = get g_next_id 0
+put g_id_ddev 0 nid
+put g_next_id 0 add nid 1
+wl_hdr get g_id_ddm 0 1 16
+tx_u32 nid
+tx_u32 get g_id_seat 0
+end
+if and ne get g_has_tim 0 0 ne get g_has_seat 0 0
+nid = get g_next_id 0
+put g_id_ti 0 nid
+put g_next_id 0 add nid 1
+wl_hdr get g_id_tim 0 1 16
+tx_u32 nid
+tx_u32 get g_id_seat 0
+end
+wl_hdr get g_id_surf 0 6 8
+ign_i = tx_flush
+wl_set_window_icon
+ret 0
+end
+
+fn main to int
+font_loaded = int 0
+put g_parg_n 0 0
+put g_cv_fitted 0 0
+if ge argcnt 2
+if eq arg_eq 1 t_web 1
+ret cli_main
+end
+ac = ulong argcnt
+ai = ulong 1
+while lt ai ac bound 16
+if and eq arg_eq ai t_font_arg 1 lt add ai 1 ac
+fn_len = argread add ai 1 g_farg 0 1023
+if gt fn_len 0
+if eq ttf_load_path g_farg 0 ulong fn_len 0
+font_loaded = int 1
+end
+end
+ai = add ai 2
+else
+if and eq arg_eq ai t_dir_arg 1 lt add ai 1 ac
+pn = argread add ai 1 g_parg 0 1023
+if gt pn 0
+put g_parg_n 0 ulong pn
+end
+ai = add ai 2
+else
+pn = argread ai g_parg 0 1023
+if gt pn 0
+put g_parg_n 0 ulong pn
+end
+ai = add ai 1
+end
+end
+end
+end
+if eq font_loaded 0
+ign_f = ttf_load_default
+end
+put g_shm_fd 0 -1
+put g_shm_map 0 -1
+put g_win_w 0 1280
+put g_win_h 0 800
+put g_scale_120 0 120
+put g_scale 0 120
+put g_rep_rate 0 25
+put g_rep_delay 0 400
+put g_rep_iv 0 40000000
+put g_next_id 0 4
+ed_init
+cv_init
+sd_init
+if gt get g_parg_n 0 0
+ign_op = cv_open_path g_parg 0 get g_parg_n 0 1280 800
+if eq cv_is_dir g_parg 0 get g_parg_n 0 1
+sd_set_studio_dir g_parg 0 get g_parg_n 0
+else
+if gt get g_gal_dlen 0 0
+sd_set_studio_dir g_gal_dir 0 get g_gal_dlen 0
+end
+end
+else
+cv_try_cwd_gallery 1280 800
+if gt get g_gal_dlen 0 0
+sd_set_studio_dir g_gal_dir 0 get g_gal_dlen 0
+end
+end
+
+if lt wl_connect 0
+ign = write 2 t_err_conn 0 len t_err_conn
+ret 1
+end
+wl_hdr ID_DISPLAY 1 12
+tx_u32 ID_REGISTRY
+wl_hdr ID_DISPLAY 0 12
+tx_u32 ID_SYNC
+if lt tx_flush 0
+ret 1
+end
+while and eq get g_synced 0 0 eq get g_quit 0 0 bound 4096
+if lt wl_pump 0
+ret 1
+end
+end
+ign_t = tx_flush
+if or or eq get g_has_comp 0 0 eq get g_has_shm 0 0 eq get g_has_xdg 0 0
+ign2 = write 2 t_err_glob 0 len t_err_glob
+ret 1
+end
+if lt wl_create_window 0
+ret 1
+end
+while eq get g_quit 0 0 bound 100000000
+if ne get g_rep_active 0 0
+iv = get g_rep_iv 0
+if gt iv 0
+now_r = monons
+if ge now_r get g_rep_next 0
+handle_key_action get g_rep_key 0
+nx = add get g_rep_next 0 iv
+if le nx now_r
+nx = add now_r iv
+end
+put g_rep_next 0 nx
+end
+end
+end
+if ne sd_poll get g_win_w 0 get g_win_h 0 0
+set_dirty DIRTY_FULL
+end
+if ne get g_sd_state 0 SD_ST_IDLE
+set_dirty DIRTY_CARD
+end
+if and gt get g_sp_toast_n 0 0 ge ulong monons get g_sp_toast_until 0
+put g_sp_toast_n 0 0
+set_dirty DIRTY_FULL
+end
+gth = gal_thumb_tick get g_win_w 0
+if ne gth 0
+set_dirty DIRTY_GAL
+end
+if and ne get g_conf 0 0 ne get g_dirty 0 0
+if or eq get g_frame_pend 0 0 and eq get g_msk_drag 0 0 eq get g_cv_pan_drag 0 0
+if lt wl_present 0
+ign_i = write 2 t_err_present 0 len t_err_present
+break
+end
+end
+end
+tmo = long -1
+if ne get g_sd_state 0 SD_ST_IDLE
+tmo = long 16000000
+end
+if ne get g_rep_active 0 0
+if gt get g_rep_iv 0 0
+now_w = monons
+rem_ns = sub get g_rep_next 0 now_w
+if le rem_ns 0
+tmo = long 0
+else
+tmo = rem_ns
+end
+end
+end
+if and ne gth 0 lt tmo 0
+tmo = long 8000000
+end
+r = waitio get g_wl_fd 0 POLLIN tmo
+if and lt r 0 ne r -4
+ign_i = write 2 t_err_wait 0 len t_err_wait
+break
+end
+if gt r 0
+if lt wl_pump 0
+ign_i = write 2 t_err_pump 0 len t_err_pump
+break
+end
+drain = uint 0
+while and eq get g_quit 0 0 lt drain 64 bound 64
+r2 = waitio get g_wl_fd 0 POLLIN 0
+if le r2 0
+break
+end
+if lt wl_pump 0
+ign_i = write 2 t_err_pump 0 len t_err_pump
+put g_quit 0 1
+break
+end
+drain = add drain 1
+end
+end
+end
+sd_stop_worker
+shm_cleanup
+ign3 = fclose get g_wl_fd 0
+ret 0
+end

@@ -1,0 +1,649 @@
+note SigmaPulsar 02_font_raster.om: Layer C - 4K-safe XRGB8888 framebuffer + HiDPI rasterizer + TTF/8x8 text.
+
+global g_fb uchar *
+global g_fb_cap ulong 1
+global g_fb_w uint 1
+global g_fb_h uint 1
+global g_scale uint 1
+global g_clip uint 4
+global g_tbuf uchar 256
+
+text t_font "0000000000000000183C3C18180018000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000018187E1818000000000000001818300000007E000000000000000000181800060C1830604000003C666E7666663C001838181818187E003C66061C30607E003C66061C06663C000C1C3C6C7E0C0C007E607C0606663C003C607C6666663C007E060C18303030003C66663C66663C003C66663E060C380000181800181800000000000000000000000000000000000000000000000000000000000000000000183C66667E6666007C66667C66667C003C66606060663C00786C6666666C78007E60607860607E007E606078606060003C66606E66663E006666667E666666003C18181818183C001E0C0C0C6C6C3800666C7870786C66006060606060607E0063777F6B6363630066767E7E6E6666003C66666666663C007C66667C606060003C6666666A6C36007C66667C6C6666003C66603C06663C007E181818181818006666666666663C0066666666663C18006363636B7F77630066663C183C6666006666663C181818007E060C1830607E0000000000000000000000000000000000000000000000000000000000000000000000000000007E00000000000000000000003C063E663E000060607C66667C0000003C6060603C000006063E66663E0000003C667E603C00001C30783030300000003E66663E063C0060607C666666000018003818183C00000C001C0C0C6C38006060666C786C660038181818183C000000667F7F6B630000007C666666660000003C6666663C0000007C66667C606000003E66663E060600007C666060600000003E603C067C0000307C3030301C000000666666663E0000006666663C18000000636B7F7F36000000663C183C660000006666663E063C00007E0C18307E00"
+
+fn sc_px v uint to uint
+s = get g_scale 0
+if eq s 0
+s = uint 120
+end
+d = uint 120
+ret div add mul v s 60 d
+end
+
+fn sc_px_i v int to int
+s = int get g_scale 0
+if le s 0
+s = int 120
+end
+if ge v 0
+d = int 120
+ret div add mul v s 60 d
+end
+d2 = int 120
+ret sub 0 div add mul sub 0 v s 60 d2
+end
+
+fn unsc_px pv uint to uint
+s = get g_scale 0
+if eq s 0
+s = uint 120
+end
+ret div add mul pv 120 shr s 1 s
+end
+
+fn fb_ensure w uint h uint to int
+if or eq w 0 eq h 0
+ret -1
+end
+if or gt w 3840 gt h 2160
+ret -1
+end
+need = mul mul ulong w ulong h 4
+if gt need get g_fb_cap 0
+r = enlarge g_fb need
+if lt r 0
+ret -1
+end
+put g_fb_cap 0 need
+end
+put g_fb_w 0 w
+put g_fb_h 0 h
+put g_clip 0 0
+put g_clip 1 0
+put g_clip 2 w
+put g_clip 3 h
+ret 0
+end
+
+fn fb_set_clip_phys x uint y uint w uint h uint to void
+fw = get g_fb_w 0
+fh = get g_fb_h 0
+if and eq w 0 eq h 0
+put g_clip 0 0
+put g_clip 1 0
+put g_clip 2 fw
+put g_clip 3 fh
+ret
+end
+x0 = x
+y0 = y
+if gt x0 fw
+x0 = fw
+end
+if gt y0 fh
+y0 = fh
+end
+x1 = add x w
+y1 = add y h
+if gt x1 fw
+x1 = fw
+end
+if gt y1 fh
+y1 = fh
+end
+put g_clip 0 x0
+put g_clip 1 y0
+put g_clip 2 x1
+put g_clip 3 y1
+end
+
+fn fb_set_clip lx uint ly uint lw uint lh uint to void
+if and eq lw 0 eq lh 0
+fb_set_clip_phys 0 0 0 0
+ret
+end
+fb_set_clip_phys sc_px lx sc_px ly sc_px lw sc_px lh
+end
+
+fn fb_clear col uint to void
+b = uchar and col 255
+g = uchar and shr col 8 255
+r = uchar and shr col 16 255
+tot = mul ulong get g_fb_w 0 ulong get g_fb_h 0
+i = ulong 0
+while lt i tot bound 8294400
+o = mul i 4
+put g_fb o b
+put g_fb add o 1 g
+put g_fb add o 2 r
+put g_fb add o 3 uchar 255
+i = add i 1
+end
+end
+
+fn fb_rect_phys x uint y uint w uint h uint col uint to void
+cx0 = get g_clip 0
+cy0 = get g_clip 1
+cx1 = get g_clip 2
+cy1 = get g_clip 3
+x0 = x
+y0 = y
+x1 = add x w
+y1 = add y h
+if lt x0 cx0
+x0 = cx0
+end
+if lt y0 cy0
+y0 = cy0
+end
+if gt x1 cx1
+x1 = cx1
+end
+if gt y1 cy1
+y1 = cy1
+end
+if or ge x0 x1 ge y0 y1
+ret
+end
+b = uchar and col 255
+g = uchar and shr col 8 255
+r = uchar and shr col 16 255
+fw = ulong get g_fb_w 0
+yy = y0
+while lt yy y1 bound 2160
+row = mul mul ulong yy fw 4
+xx = x0
+while lt xx x1 bound 3840
+o = add row mul ulong xx 4
+put g_fb o b
+put g_fb add o 1 g
+put g_fb add o 2 r
+put g_fb add o 3 uchar 255
+xx = add xx 1
+end
+yy = add yy 1
+end
+end
+
+fn fb_rect lx uint ly uint lw uint lh uint col uint to void
+fb_rect_phys sc_px lx sc_px ly sc_px lw sc_px lh col
+end
+
+fn fb_line_phys x0 uint y0 uint x1 uint y1 uint col uint to void
+if eq y0 y1
+lx = x0
+rx = x1
+if gt lx rx
+lx = x1
+rx = x0
+end
+w = add sub rx lx 1
+fb_rect_phys lx y0 w 1 col
+ret
+end
+if eq x0 x1
+ty = y0
+by = y1
+if gt ty by
+ty = y1
+by = y0
+end
+h = add sub by ty 1
+fb_rect_phys x0 ty 1 h col
+ret
+end
+fb_rect_phys x0 y0 1 1 col
+end
+
+fn fb_line lx0 uint ly0 uint lx1 uint ly1 uint col uint to void
+fb_line_phys sc_px lx0 sc_px ly0 sc_px lx1 sc_px ly1 col
+end
+
+fn fb_rrect_ins yy uint h uint r uint to uint
+if eq r 0
+ret 0
+end
+rr = mul r r
+if lt yy r
+dy = sub r yy
+dx = r
+while and gt dx 0 gt add mul dx dx mul dy dy rr bound 64
+dx = sub dx 1
+end
+ret sub r dx
+end
+if ge yy sub h r
+dy = add sub yy sub h r 1
+dx = r
+while and gt dx 0 gt add mul dx dx mul dy dy rr bound 64
+dx = sub dx 1
+end
+ret sub r dx
+end
+ret 0
+end
+
+fn fb_rrect_phys x uint y uint w uint h uint rad uint col uint to void
+if or eq w 0 eq h 0
+ret
+end
+r = rad
+if gt mul r 2 w
+r = shr w 1
+end
+if gt mul r 2 h
+r = shr h 1
+end
+if eq r 0
+fb_rect_phys x y w h col
+ret
+end
+yy = uint 0
+while lt yy h bound 2160
+ins = fb_rrect_ins yy h r
+if gt w mul ins 2
+fb_rect_phys add x ins add y yy sub w mul ins 2 1 col
+end
+yy = add yy 1
+end
+end
+
+fn fb_rrect lx uint ly uint lw uint lh uint lrad uint col uint to void
+fb_rrect_phys sc_px lx sc_px ly sc_px lw sc_px lh sc_px lrad col
+end
+
+fn fb_rrect_stroke_phys x uint y uint w uint h uint rad uint thick uint col uint to void
+if or eq w 0 eq h 0
+ret
+end
+t = thick
+if eq t 0
+t = uint 1
+end
+r = rad
+if gt mul r 2 w
+r = shr w 1
+end
+if gt mul r 2 h
+r = shr h 1
+end
+yy = uint 0
+while lt yy h bound 2160
+ins = fb_rrect_ins yy h r
+if lt yy t
+if gt w mul ins 2
+fb_rect_phys add x ins add y yy sub w mul ins 2 1 col
+end
+else
+if ge yy sub h t
+if gt w mul ins 2
+fb_rect_phys add x ins add y yy sub w mul ins 2 1 col
+end
+else
+ins_in = uint 0
+if and gt yy 0 lt add yy 1 h
+ins_in = fb_rrect_ins yy h r
+end
+bw = t
+if lt yy r
+ins_prev = fb_rrect_ins sub yy 1 h r
+if gt ins_prev ins
+bw = add sub ins_prev ins t
+end
+end
+if ge yy sub h r
+if lt add yy 1 h
+ins_next = fb_rrect_ins add yy 1 h r
+if gt ins_next ins
+bw = add sub ins_next ins t
+end
+end
+end
+if lt add mul ins 2 mul bw 2 w
+fb_rect_phys add x ins add y yy bw 1 col
+fb_rect_phys sub add x w add ins bw add y yy bw 1 col
+else
+if gt w mul ins 2
+fb_rect_phys add x ins add y yy sub w mul ins 2 1 col
+end
+end
+end
+end
+yy = add yy 1
+end
+end
+
+fn fb_rrect_stroke lx uint ly uint lw uint lh uint lrad uint lthick uint col uint to void
+pt = sc_px lthick
+if eq pt 0
+pt = uint 1
+end
+fb_rrect_stroke_phys sc_px lx sc_px ly sc_px lw sc_px lh sc_px lrad pt col
+end
+
+fn fb_blend_px x uint y uint col uint al uint to void
+if eq al 0
+ret
+end
+if or lt x get g_clip 0 ge x get g_clip 2
+ret
+end
+if or lt y get g_clip 1 ge y get g_clip 3
+ret
+end
+o = mul add mul ulong y ulong get g_fb_w 0 ulong x 4
+sr = and shr col 16 255
+sg = and shr col 8 255
+sb = and col 255
+if ge al 255
+put g_fb o uchar sb
+put g_fb add o 1 uchar sg
+put g_fb add o 2 uchar sr
+put g_fb add o 3 uchar 255
+ret
+end
+db = uint get g_fb o
+dg = uint get g_fb add o 1
+dr = uint get g_fb add o 2
+note Dark-on-light text: boost coverage so black-on-white strokes match white-on-dark weight
+fl = add mul sr 54 add mul sg 183 mul sb 19
+bl = add mul dr 54 add mul dg 183 mul db 19
+if lt fl bl
+al = add al shr mul al sub 255 al 8
+end
+inv = sub 255 al
+nb = shr add mul sb al mul db inv 8
+ng = shr add mul sg al mul dg inv 8
+nr = shr add mul sr al mul dr inv 8
+put g_fb o uchar nb
+put g_fb add o 1 uchar ng
+put g_fb add o 2 uchar nr
+put g_fb add o 3 uchar 255
+end
+
+fn fb_hex b uchar to uint
+if and ge b 48 le b 57
+ret uint sub b 48
+end
+if and ge b 65 le b 70
+ret uint add sub b 65 10
+end
+ret 0
+end
+
+fn fb_char8 x int y int c uint sc uint col uint to void
+idx = uint 0
+if and ge c 32 le c 122
+idx = sub c 32
+end
+base = mul ulong idx 16
+row = uint 0
+while lt row 8 bound 8
+hi = fb_hex get t_font add base mul ulong row 2
+lo = fb_hex get t_font add add base mul ulong row 2 1
+bits = or shl hi 4 lo
+colx = uint 0
+while lt colx 8 bound 8
+if ne and bits shl uint 1 sub 7 colx 0
+px = add x int mul colx sc
+py = add y int mul row sc
+if and ge px 0 ge py 0
+fb_rect_phys uint px uint py sc sc col
+end
+end
+colx = add colx 1
+end
+row = add row 1
+end
+end
+
+fn utf8_decode a view uchar * pos ulong n ulong to ulong
+if ge pos n
+ret 0
+end
+b0 = uint get a pos
+if lt b0 128
+ret or shl ulong b0 8 1
+end
+if and eq and b0 224 192 lt add pos 1 n
+b1 = uint get a add pos 1
+cp = or shl and b0 31 6 and b1 63
+ret or shl ulong cp 8 2
+end
+if and eq and b0 240 224 lt add pos 2 n
+b1 = uint get a add pos 1
+b2 = uint get a add pos 2
+cp = or or shl and b0 15 12 shl and b1 63 6 and b2 63
+ret or shl ulong cp 8 3
+end
+if and eq and b0 248 240 lt add pos 3 n
+b1 = uint get a add pos 1
+b2 = uint get a add pos 2
+b3 = uint get a add pos 3
+cp = or or shl and b0 7 18 shl and b1 63 12 or shl and b2 63 6 and b3 63
+ret or shl ulong cp 8 4
+end
+ret or shl ulong 63 8 1
+end
+
+fn fb_measure_cp_phys cp uint px uint to uint
+if ne get g_ttf_ok 0 0
+sl = ttf_get_glyph cp px
+ret get g_gc_adv sl
+end
+sc = div add px 7 8
+if eq sc 0
+sc = uint 1
+end
+ret mul sc 8
+end
+
+fn fb_measure_utf8_phys a view uchar * off ulong n ulong px uint to uint
+endp = add off n
+w = uint 0
+i = ulong 0
+while lt i n bound 4096
+dc = utf8_decode a add off i endp
+bl = and dc 255
+if eq bl 0
+break
+end
+cp = uint shr dc 8
+w = add w fb_measure_cp_phys cp px
+i = add i bl
+end
+ret w
+end
+
+fn fb_measure_utf8 a view uchar * off ulong n ulong lpx uint to uint
+px = sc_px lpx
+if lt px 10
+px = uint 10
+end
+pw = fb_measure_utf8_phys a off n px
+ret unsc_px pw
+end
+
+fn fb_measure_s s view uchar * lpx uint to uint
+ret fb_measure_utf8 s 0 len s lpx
+end
+
+fn fb_line_h_phys px uint to uint
+if ne get g_ttf_ok 0 0
+ret ttf_line_h px
+end
+sc = div add px 7 8
+if eq sc 0
+sc = uint 1
+end
+ret add mul sc 8 4
+end
+
+fn fb_draw_cp_phys x int y int cp uint px uint col uint to uint
+if ne get g_ttf_ok 0 0
+sl = ttf_get_glyph cp px
+bw = get g_gc_bw sl
+bh = get g_gc_bh sl
+bx = get g_gc_bx sl
+by = get g_gc_by sl
+adv = get g_gc_adv sl
+doff = get g_gc_off sl
+base_y = add y ttf_ascent_px px
+gx = add x bx
+gy = add base_y by
+py = uint 0
+while lt py bh bound 96
+sy = add gy int py
+if and ge sy int get g_clip 1 lt sy int get g_clip 3
+pxi = uint 0
+while lt pxi bw bound 96
+al = uint get g_gc_pix add doff add mul ulong py ulong bw ulong pxi
+if ne al 0
+sx = add gx int pxi
+if and ge sx int get g_clip 0 lt sx int get g_clip 2
+fb_blend_px uint sx uint sy col al
+end
+end
+pxi = add pxi 1
+end
+end
+py = add py 1
+end
+ret adv
+end
+sc = div add px 7 8
+if eq sc 0
+sc = uint 1
+end
+fb_char8 x y cp sc col
+ret mul sc 8
+end
+
+fn fb_draw_utf8_phys xy ulong a view uchar * off ulong n ulong pxc ulong to uint
+x = int uint and xy 4294967295
+y = int uint shr xy 32
+px = uint and pxc 4294967295
+col = uint shr pxc 32
+endp = add off n
+cx = x
+i = ulong 0
+while lt i n bound 4096
+dc = utf8_decode a add off i endp
+bl = and dc 255
+if eq bl 0
+break
+end
+cp = uint shr dc 8
+adv = fb_draw_cp_phys cx y cp px col
+cx = add cx int adv
+i = add i bl
+end
+ret uint sub cx x
+end
+
+fn fb_draw_utf8 lxy ulong a view uchar * off ulong n ulong pxc ulong to uint
+lx = int uint and lxy 4294967295
+ly = int uint shr lxy 32
+lpx = uint and pxc 4294967295
+col = uint shr pxc 32
+px = sc_px lpx
+if lt px 10
+px = uint 10
+end
+px_x = sc_px_i lx
+px_y = sc_px_i ly
+xy = or ulong uint px_x shl ulong uint px_y 32
+ret fb_draw_utf8_phys xy a off n or shl ulong col 32 ulong px
+end
+
+fn tb_reset to void
+put g_tbuf 0 uchar 0
+end
+
+fn tb_len to ulong
+i = ulong 0
+while lt i 250 bound 256
+if eq get g_tbuf i 0
+ret i
+end
+i = add i 1
+end
+ret i
+end
+
+fn tb_app a view uchar * to void
+p = tb_len
+i = ulong 0
+n = len a
+while and lt i n lt p 250 bound 256
+put g_tbuf p get a i
+p = add p 1
+i = add i 1
+end
+put g_tbuf p uchar 0
+end
+
+fn tb_app_slice a view uchar * off ulong n ulong to void
+p = tb_len
+i = ulong 0
+while and lt i n lt p 250 bound 256
+put g_tbuf p get a add off i
+p = add p 1
+i = add i 1
+end
+put g_tbuf p uchar 0
+end
+
+fn tb_app_u64 v ulong to void
+p = tb_len
+if eq v 0
+if lt p 250
+put g_tbuf p uchar 48
+put g_tbuf add p 1 uchar 0
+end
+ret
+end
+d = ulong 1000000000000000000
+s = uint 0
+while gt d 0 bound 20
+q = div v d
+v = rem v d
+if or ne q 0 ne s 0
+if lt p 250
+put g_tbuf p uchar add 48 q
+p = add p 1
+end
+s = uint 1
+end
+d = div d 10
+end
+put g_tbuf p uchar 0
+end
+
+fn tb_app_u32 v uint to void
+tb_app_u64 ulong v
+end
+
+fn tb_app_f10 v10 uint to void
+d10 = uint 10
+tb_app_u32 div v10 d10
+p = tb_len
+if lt p 250
+put g_tbuf p uchar 46
+put g_tbuf add p 1 uchar 0
+end
+tb_app_u32 rem v10 d10
+end
+
+fn tb_app_f100 v100 uint to void
+d100 = uint 100
+d10 = uint 10
+tb_app_u32 div v100 d100
+p = tb_len
+if lt p 250
+put g_tbuf p uchar 46
+put g_tbuf add p 1 uchar 0
+end
+remv = rem v100 d100
+tb_app_u32 div remv d10
+tb_app_u32 rem remv d10
+end

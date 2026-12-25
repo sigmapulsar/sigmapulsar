@@ -1,0 +1,3725 @@
+global g_dial_prev uint 1
+global g_sp_num_buf uchar 16
+global g_sp_num_len ulong 1
+global g_sp_num_fresh uint 1
+global g_opt_clk_n uint 1
+global g_opt_clk_t ulong 1
+global g_opt_clk_x uint 1
+global g_opt_clk_y uint 1
+global g_sp_fld_fresh uint 1
+
+note SigmaPulsar 10_studio_ui.om: Layer A - 0.3.1 Studio UI draw-command emitter & interaction controller.
+note Emits 100% via dl_* (zero fb_* calls) and talks to bin/sd-worker only via Layer B functions in 09_sd_worker.om.
+
+text t_sp_empty "No images yet - describe an image and press Generate (Tab = full canvas)"
+text t_sp_hash "#"
+text t_sp_mul "×"
+text t_sp_dot "  ·  "
+text t_sp_steps_u " steps"
+text t_sp_cfg_p "cfg "
+text t_sp_sec_u "s"
+text t_sp_seed_p "seed "
+text t_sp_seed_lk " ·"
+text t_sp_pct "%"
+text t_sp_edit "Edit"
+text t_sp_edit_on "Edit ·"
+text t_sp_opts "Options"
+text t_sp_gen "Generate"
+text t_sp_editm "Edit Masked"
+text t_sp_cancel "Cancel"
+text t_sp_load_m "Loading model..."
+text t_sp_load_p "Loading · "
+text t_sp_def_m "default"
+text t_sp_caret "v"
+text t_sp_x "×"
+text t_sp_ref_p "Ref: "
+text t_sp_seed_c "Seed "
+text t_sp_mask_c "Mask"
+text t_sp_neg_c "neg"
+text t_sp_lora_c "lora"
+text t_sp_n_c "n "
+
+text t_mb_brush "Brush"
+text t_mb_box "Box"
+text t_mb_px " px"
+text t_mb_str "Strength"
+text t_mb_clr "Clear"
+text t_mb_save "Save"
+text t_mb_close "Close"
+text t_mb_minus "-"
+text t_mb_plus "+"
+
+text t_pm_unload "Unload VRAM"
+text t_pe_mask "Mask area"
+text t_pe_h "H"
+text t_pe_refcur "Use current as reference"
+text t_pe_reffile "Choose reference image..."
+text t_pc_ref "Use as reference"
+text t_pc_usep "Use prompt"
+text t_pc_del "Delete"
+
+text t_in_opts_h "Options"
+text t_in_reset "Reset"
+text t_in_r0 "9:16"
+text t_in_r1 "3:4"
+text t_in_r2 "1:1"
+text t_in_r3 "4:3"
+text t_in_r4 "16:9"
+text t_in_w "Width"
+text t_in_h "Height"
+text t_in_st "Steps"
+text t_in_sd "Seed"
+text t_in_sd_ph "Random seed"
+text t_in_adv "Advanced"
+text t_in_cfg "CFG"
+text t_in_bat "Batch"
+text t_in_lora "LoRA"
+text t_in_lora_ph "name[:weight]"
+text t_in_neg "Negative"
+text t_in_neg_ph "Things to avoid (optional)"
+text t_in_pr_s " Prompt"
+text t_in_copied "Prompt copied"
+text t_sp_sl "/"
+
+note Dynamic hit-box cache for variable-width pills
+global g_hb_id_x uint 1
+global g_hb_id_w uint 1
+global g_hb_meta_x uint 1
+global g_hb_meta_w uint 1
+global g_hb_tmod_x uint 1
+global g_hb_tmod_w uint 1
+global g_tip_id uint 1
+global g_tip_seen uint 1
+global g_tip_ax uint 1
+global g_tip_ay uint 1
+global g_tip_aw uint 1
+global g_tip_buf uchar 512
+global g_tip_n ulong 1
+global g_hb_seed_x uint 1
+global g_hb_seed_w uint 1
+global g_hb_zoom_x uint 1
+global g_hb_zoom_w uint 1
+global g_hb_mod_x uint 1
+global g_hb_mod_w uint 1
+global g_hb_ed_x uint 1
+global g_hb_ed_w uint 1
+global g_hb_opt_x uint 1
+global g_hb_opt_w uint 1
+global g_hb_gen_x uint 1
+global g_hb_gen_w uint 1
+global g_hb_can_x uint 1
+global g_hb_can_w uint 1
+global g_hb_hue_x uint 1
+global g_hb_hue_y uint 1
+global g_hb_mb_clr_x uint 1
+global g_hb_mb_save_x uint 1
+global g_hb_mb_cls_x uint 1
+global g_hb_mb_bx_x uint 1
+global g_hb_mb_rd_x uint 1
+global g_hb_mb_ri_x uint 1
+global g_hb_mb_sd_x uint 1
+global g_hb_mb_si_x uint 1
+global g_hb_ch_ref_x uint 1
+global g_hb_ch_ref_w uint 1
+global g_hb_ch_sd_x uint 1
+global g_hb_ch_sd_w uint 1
+global g_hb_ch_mk_x uint 1
+global g_hb_ch_mk_w uint 1
+global g_hb_err_x uint 1
+global g_hb_err_y uint 1
+global g_hb_err_w uint 1
+global g_hb_err_h uint 1
+global g_hb_in_pr_y uint 1
+global g_hb_in_adv_y uint 1
+global g_hb_in_cpy_x uint 1
+global g_hb_in_use_x uint 1
+global g_hb_in_use_w uint 1
+global g_sp_copy_req uint 1
+
+fn sp_sync_flags to void
+ch = uint 0
+if gt get g_sd_ref_len 0 0
+ch = uint 1
+end
+if gt get g_sd_seed_len 0 0
+ch = uint 1
+end
+if gt get g_sd_neg_len 0 0
+ch = uint 1
+end
+if gt get g_sd_lora_len 0 0
+ch = uint 1
+end
+if gt get g_sd_batch 0 1
+ch = uint 1
+end
+if gt get g_msk_cnt 0 0
+ch = uint 1
+end
+put g_sp_chips_on 0 ch
+mb = uint 0
+if and eq get g_sp_full 0 0 or ne get g_msk_on 0 0 gt get g_msk_cnt 0 0
+mb = uint 1
+end
+put g_sp_maskbar_on 0 mb
+end
+
+fn sp_pill xy ulong hp uint cols ulong a view uchar * off ulong n ulong to uint
+x = uint and xy 4294967295
+y = uint shr xy 32
+h = and hp 65535
+lpx = shr hp 16
+bg = uint and cols 4294967295
+fg = uint shr cols 32
+tw = fb_measure_utf8 a off n lpx
+pw = add tw 24
+r = shr h 1
+dl_rrect x y pw h r bg
+ty = add y div sub h lpx 2
+if gt ty 1
+ty = sub ty 1
+end
+dl_text add x 12 ty lpx fg a off n
+ret pw
+end
+
+fn sp_pill_w xy ulong wh ulong col_px ulong a view uchar * off ulong n ulong to void
+x = uint and xy 4294967295
+y = uint shr xy 32
+pw = uint and wh 4294967295
+h = uint and shr wh 32 65535
+lpx = uint shr wh 48
+bg = uint and col_px 4294967295
+fg = uint shr col_px 32
+tw = fb_measure_utf8 a off n lpx
+r = shr h 1
+dl_rrect x y pw h r bg
+tx = add x 10
+if gt pw tw
+tx = add x div sub pw tw 2
+end
+ty = add y div sub h lpx 2
+if gt ty 1
+ty = sub ty 1
+end
+dl_text tx ty lpx fg a off n
+end
+
+fn sp_seed_is_locked to uint
+sn = get g_sd_seed_len 0
+cn = get g_cur_seed_n 0
+if or eq sn 0 ne sn cn
+ret 0
+end
+i = ulong 0
+while lt i sn bound 32
+if ne get g_sd_seed_buf i get g_cur_seed i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn sp_emit_topbar cw uint to void
+th = sp_top_h
+if eq th 0
+ret
+end
+dl_line 0 th cw th COL_DIV
+put g_hb_seed_w 0 0
+put g_hb_zoom_w 0 0
+mx = get g_sp_mx 0
+my = get g_sp_my 0
+
+if eq get g_img_ok 0 0
+dl_text_s 16 18 15 COL_MUTED t_sp_empty
+ret
+end
+
+x = uint 16
+note #id
+tb_reset
+tb_app t_sp_hash
+if gt get g_cur_id_n 0 0
+tb_app_slice g_cur_id 0 get g_cur_id_n 0
+end
+idn = tb_len
+dl_text x 17 16 COL_TEXT g_tbuf 0 idn
+put g_hb_id_x 0 x
+put g_hb_id_w 0 fb_measure_utf8 g_tbuf 0 idn 16
+x = add add x fb_measure_utf8 g_tbuf 0 idn 16 10
+
+note Model pill
+if gt get g_cur_model_n 0 0
+mw = add fb_measure_utf8 g_cur_model 0 get g_cur_model_n 0 15 18
+dl_rrect x 14 mw 24 12 COL_CHIP
+dl_rstr x 14 mw 24 12 1 COL_BORDER
+dl_text add x 9 18 15 COL_TEXT g_cur_model 0 get g_cur_model_n 0
+put g_hb_tmod_x 0 x
+put g_hb_tmod_w 0 mw
+x = add add x mw 12
+end
+
+note WxH · steps · cfg · s
+tb_reset
+mw_v = get g_cur_w 0
+if eq mw_v 0
+mw_v = get g_img_w 0
+end
+mh_v = get g_cur_h 0
+if eq mh_v 0
+mh_v = get g_img_h 0
+end
+tb_app_u32 mw_v
+tb_app t_sp_mul
+tb_app_u32 mh_v
+if gt get g_cur_steps 0 0
+tb_app t_sp_dot
+tb_app_u32 get g_cur_steps 0
+tb_app t_sp_steps_u
+end
+if gt get g_cur_cfg_n 0 0
+tb_app t_sp_dot
+tb_app t_sp_cfg_p
+tb_app_slice g_cur_cfg 0 get g_cur_cfg_n 0
+end
+if gt get g_cur_ms 0 0
+tb_app t_sp_dot
+tb_app_f10 uint div add get g_cur_ms 0 50 100
+tb_app t_sp_sec_u
+end
+mn = tb_len
+dl_text x 18 15 COL_META g_tbuf 0 mn
+put g_hb_meta_x 0 x
+put g_hb_meta_w 0 fb_measure_utf8 g_tbuf 0 mn 15
+x = add add x fb_measure_utf8 g_tbuf 0 mn 15 10
+
+note Seed pill (clickable lock/unlock)
+if gt get g_cur_seed_n 0 0
+tb_reset
+tb_app t_sp_seed_p
+tb_app_slice g_cur_seed 0 get g_cur_seed_n 0
+if ne sp_seed_is_locked 0
+tb_app t_sp_seed_lk
+end
+sn = tb_len
+sw = add fb_measure_utf8 g_tbuf 0 sn 15 18
+hov = ui_inrc mx my x 14 sw 24
+sbg = COL_CHIP
+if ne hov 0
+sbg = COL_CHIPHI
+end
+dl_rrect x 14 sw 24 12 sbg
+dl_rstr x 14 sw 24 12 1 COL_BORDER
+dl_text add x 9 18 15 COL_TEXT g_tbuf 0 sn
+put g_hb_seed_x 0 x
+put g_hb_seed_w 0 sw
+x = add add x sw 10
+end
+
+note Right-aligned timestamp
+rx = uint 0
+if gt cw 16
+rx = sub cw 16
+end
+if gt get g_cur_ts_n 0 0
+tw = fb_measure_utf8 g_cur_ts 0 get g_cur_ts_n 0 15
+if gt rx add add x tw 16
+rx = sub rx tw
+dl_text rx 18 15 COL_TIME g_cur_ts 0 get g_cur_ts_n 0
+end
+end
+
+note Zoom reset pill when zoomed
+z = get g_cv_zoom 0
+fz = get g_cv_fit_z 0
+if eq fz 0
+fz = uint 1024
+end
+diff = uint 0
+if gt z fz
+diff = sub z fz
+else
+diff = sub fz z
+end
+if and gt diff 20 gt rx add x 72
+pct = div mul z 100 fz
+tb_reset
+tb_app_u32 pct
+tb_app t_sp_pct
+zn = tb_len
+zw = add fb_measure_utf8 g_tbuf 0 zn 15 18
+if gt rx add add x zw 12
+rx = sub rx add zw 10
+hovz = ui_inrc mx my rx 14 zw 24
+zbg = COL_CHIP
+if ne hovz 0
+zbg = COL_CHIPHI
+end
+dl_rrect rx 14 zw 24 12 zbg
+dl_rstr rx 14 zw 24 12 1 COL_BORDER
+dl_text add rx 9 18 15 COL_TEXT g_tbuf 0 zn
+put g_hb_zoom_x 0 rx
+put g_hb_zoom_w 0 zw
+end
+end
+end
+
+fn sp_emit_maskbar lw uint lh uint to void
+if eq get g_sp_maskbar_on 0 0
+ret
+end
+cx = sp_card_x lw
+cw = sp_card_w lw
+my = sp_maskbar_y lh
+dl_rrect cx my cw 48 12 COL_MASKBAR
+dl_rstr cx my cw 48 12 1 COL_BORDER
+
+x = add cx 12
+by = add my 10
+bh = uint 28
+
+note Brush / Box pills
+bbg = COL_CHIP
+bfg = COL_MUTED
+xbg = COL_CHIP
+xfg = COL_MUTED
+if eq get g_msk_box 0 0
+bbg = COL_CHIPHI
+bfg = COL_WHITE
+else
+xbg = COL_CHIPHI
+xfg = COL_WHITE
+end
+bw = sp_pill or ulong x shl ulong by 32 or bh shl uint 14 16 or ulong bbg shl ulong bfg 32 t_mb_brush 0 len t_mb_brush
+x = add add x bw 4
+put g_hb_mb_bx_x 0 x
+xw = sp_pill or ulong x shl ulong by 32 or bh shl uint 14 16 or ulong xbg shl ulong xfg 32 t_mb_box 0 len t_mb_box
+x = add add x xw 10
+
+note Brush size - / N px / +
+put g_hb_mb_rd_x 0 0
+put g_hb_mb_ri_x 0 0
+if eq get g_msk_box 0 0
+put g_hb_mb_rd_x 0 x
+sp_pill_w or ulong x shl ulong by 32 or ulong 24 or shl ulong bh 32 shl ulong 14 48 or ulong COL_CHIP shl ulong COL_TEXT 32 t_mb_minus 0 1
+x = add x 26
+tb_reset
+tb_app_u32 get g_msk_rad 0
+tb_app t_mb_px
+dl_rrect x by uint 52 bh 14 COL_INSPIN
+if eq get g_sp_focus 0 FOC_BRUSH
+dl_rstr x by uint 52 bh 14 1 COL_WHITE
+end
+tw = fb_measure_utf8 g_tbuf 0 tb_len 13
+if eq get g_sp_focus 0 FOC_BRUSH
+tw = fb_measure_utf8 g_sp_num_buf 0 get g_sp_num_len 0 13
+tw = add tw fb_measure_s t_mb_px 13
+end
+mkx = add x 10
+if gt uint 52 tw
+mkx = add x div sub uint 52 tw 2
+end
+mky = add by div sub bh 13 2
+if gt mky 1
+mky = sub mky 1
+end
+if eq get g_sp_focus 0 FOC_BRUSH
+mkw = fb_measure_utf8 g_sp_num_buf 0 get g_sp_num_len 0 13
+if and ne get g_sp_num_fresh 0 0 gt get g_sp_num_len 0 0
+dl_rect sub mkx 2 sub mky 1 add mkw 4 17 COL_SEL
+end
+dl_text mkx mky 13 COL_TEXT g_sp_num_buf 0 get g_sp_num_len 0
+dl_text_s add mkx mkw mky 13 COL_TEXT t_mb_px
+dl_rect add mkx add mkw 1 mky 1 14 COL_WHITE
+else
+dl_text mkx mky 13 COL_TEXT g_tbuf 0 tb_len
+end
+x = add x 54
+put g_hb_mb_ri_x 0 x
+sp_pill_w or ulong x shl ulong by 32 or ulong 24 or shl ulong bh 32 shl ulong 14 48 or ulong COL_CHIP shl ulong COL_TEXT 32 t_mb_plus 0 1
+x = add x 34
+end
+
+note Strength label + - / 0.95 / +
+dl_text_s x add by 6 14 COL_MUTED t_mb_str
+x = add add x fb_measure_s t_mb_str 14 8
+put g_hb_mb_sd_x 0 x
+sp_pill_w or ulong x shl ulong by 32 or ulong 24 or shl ulong bh 32 shl ulong 14 48 or ulong COL_CHIP shl ulong COL_TEXT 32 t_mb_minus 0 1
+x = add x 26
+tb_reset
+tb_app_f100 get g_sd_str100 0
+dl_rrect x by uint 46 bh 14 COL_INSPIN
+if eq get g_sp_focus 0 FOC_STR
+dl_rstr x by uint 46 bh 14 1 COL_WHITE
+end
+tw = fb_measure_utf8 g_tbuf 0 tb_len 13
+if eq get g_sp_focus 0 FOC_STR
+tw = fb_measure_utf8 g_sp_num_buf 0 get g_sp_num_len 0 13
+end
+mkx = add x 10
+if gt uint 46 tw
+mkx = add x div sub uint 46 tw 2
+end
+mky = add by div sub bh 13 2
+if gt mky 1
+mky = sub mky 1
+end
+if eq get g_sp_focus 0 FOC_STR
+if and ne get g_sp_num_fresh 0 0 gt get g_sp_num_len 0 0
+dl_rect sub mkx 2 sub mky 1 add tw 4 17 COL_SEL
+end
+dl_text mkx mky 13 COL_TEXT g_sp_num_buf 0 get g_sp_num_len 0
+dl_rect add mkx add tw 1 mky 1 14 COL_WHITE
+else
+dl_text mkx mky 13 COL_TEXT g_tbuf 0 tb_len
+end
+x = add x 48
+put g_hb_mb_si_x 0 x
+sp_pill_w or ulong x shl ulong by 32 or ulong 24 or shl ulong bh 32 shl ulong 14 48 or ulong COL_CHIP shl ulong COL_TEXT 32 t_mb_plus 0 1
+x = add x 36
+
+note Mask hue bar (96x14)
+hx = x
+hy = add by 7
+put g_hb_hue_x 0 hx
+put g_hb_hue_y 0 hy
+dl_rect hx hy 16 14 4294920264
+dl_rect add hx 16 hy 16 14 4294959176
+dl_rect add hx 32 hy 16 14 4282971246
+dl_rect add hx 48 hy 16 14 4282966271
+dl_rect add hx 64 hy 16 14 4284248319
+dl_rect add hx 80 hy 16 14 4293610731
+dl_rstr hx hy 96 14 3 1 COL_BORDER_HI
+tx = add hx div mul rem get g_msk_hue 0 360 90 360
+dl_rrect tx sub hy 2 6 18 3 COL_WHITE
+x = add hx 108
+
+note Clear / Save / Close pills
+has_m = gt get g_msk_cnt 0 0
+cfg_c = COL_MUTED
+if ne has_m 0
+cfg_c = COL_TEXT
+end
+put g_hb_mb_clr_x 0 x
+clrw = sp_pill or ulong x shl ulong by 32 or bh shl uint 14 16 or ulong COL_CHIP shl ulong cfg_c 32 t_mb_clr 0 len t_mb_clr
+x = add add x clrw 6
+put g_hb_mb_save_x 0 x
+svw = sp_pill or ulong x shl ulong by 32 or bh shl uint 14 16 or ulong COL_CHIP shl ulong cfg_c 32 t_mb_save 0 len t_mb_save
+x = add add x svw 6
+put g_hb_mb_cls_x 0 0
+if ne get g_msk_on 0 0
+put g_hb_mb_cls_x 0 x
+ign = sp_pill or ulong x shl ulong by 32 or bh shl uint 14 16 or ulong COL_CHIPHI shl ulong COL_WHITE 32 t_mb_close 0 len t_mb_close
+end
+end
+
+fn sp_check x uint y uint col uint to void
+dl_push CMD_CHECK 0 0 x y 0 0 col
+end
+
+fn sp_ref_is_cur to uint
+rl = get g_sd_ref_len 0
+if or eq rl 0 eq get g_img_ok 0 0
+ret 0
+end
+if ne rl get g_img_plen 0
+ret 0
+end
+i = ulong 0
+while lt i rl bound 1024
+if ne get g_sd_ref_path i get g_img_path i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn sp_tri_down x uint y uint col uint to void
+dl_rect x y 9 1 col
+dl_rect add x 1 add y 1 7 1 col
+dl_rect add x 2 add y 2 5 1 col
+dl_rect add x 3 add y 3 3 1 col
+dl_rect add x 4 add y 4 1 1 col
+end
+
+fn sp_tri_right x uint y uint col uint to void
+dl_rect x y 1 9 col
+dl_rect add x 1 add y 1 1 7 col
+dl_rect add x 2 add y 2 1 5 col
+dl_rect add x 3 add y 3 1 3 col
+dl_rect add x 4 add y 4 1 1 col
+end
+
+fn sp_emit_composer lw uint lh uint to void
+if ne get g_sp_full 0 0
+ret
+end
+cx = sp_card_x lw
+cy = sp_card_y lh
+cw = sp_card_w lw
+ch = sp_card_h
+mx = get g_sp_mx 0
+my = get g_sp_my 0
+
+dl_rrect cx cy cw ch 16 COL_CARD
+dl_rstr cx cy cw ch 16 1 COL_BORDER
+
+note Top progress bar when busy
+busy = ne get g_sd_state 0 SD_ST_IDLE
+if ne busy 0
+px0 = add cx 16
+pw = sub cw 32
+py = add cy 1
+dl_rrect px0 py pw 2 1 COL_BORDER
+pcur = get g_sd_prog_cur 0
+ptot = get g_sd_prog_tot 0
+if and gt ptot 0 gt pcur 0
+fw = div mul pw pcur ptot
+if gt fw pw
+fw = pw
+end
+dl_rrect px0 py fw 2 1 COL_WHITE
+else
+seg = shr pw 2
+ms = rem div ulong sub monons get g_sd_t0 0 1000000 1200
+ox = div mul sub pw seg uint ms 1200
+dl_rrect add px0 ox py seg 2 1 COL_WHITE
+end
+end
+
+note Prompt multiline editor
+ed_render lw lh
+
+note Optional active chips row
+put g_hb_ch_ref_w 0 0
+put g_hb_ch_sd_w 0 0
+put g_hb_ch_mk_w 0 0
+if ne get g_sp_chips_on 0 0
+chx = add cx 14
+chy = sp_chips_y lh
+if gt get g_sd_ref_len 0 0
+rn = get g_sd_ref_len 0
+bs = ulong 0
+k = ulong 0
+while lt k rn bound 1024
+if eq get g_sd_ref_path k 47
+bs = add k 1
+end
+k = add k 1
+end
+tb_reset
+tb_app t_sp_ref_p
+tb_app_slice g_sd_ref_path bs sub rn bs
+tb_app t_sp_dot
+tb_app t_sp_x
+put g_hb_ch_ref_x 0 chx
+rw = sp_pill or ulong chx shl ulong chy 32 or 26 shl uint 13 16 or ulong COL_CHIP shl ulong COL_MUTED 32 g_tbuf 0 tb_len
+put g_hb_ch_ref_w 0 rw
+chx = add add chx rw 6
+end
+if gt get g_sd_seed_len 0 0
+tb_reset
+tb_app t_sp_seed_c
+tb_app_slice g_sd_seed_buf 0 get g_sd_seed_len 0
+tb_app t_sp_dot
+tb_app t_sp_x
+put g_hb_ch_sd_x 0 chx
+sw = sp_pill or ulong chx shl ulong chy 32 or 26 shl uint 13 16 or ulong COL_CHIP shl ulong COL_MUTED 32 g_tbuf 0 tb_len
+put g_hb_ch_sd_w 0 sw
+chx = add add chx sw 6
+end
+if gt get g_msk_cnt 0 0
+tb_reset
+tb_app t_sp_mask_c
+tb_app t_sp_dot
+tb_app t_sp_x
+put g_hb_ch_mk_x 0 chx
+mw = sp_pill or ulong chx shl ulong chy 32 or 26 shl uint 13 16 or ulong COL_CHIP shl ulong COL_MUTED 32 g_tbuf 0 tb_len
+put g_hb_ch_mk_w 0 mw
+chx = add add chx mw 6
+end
+if gt get g_sd_neg_len 0 0
+dl_text_s chx add chy 6 13 COL_MUTED t_sp_neg_c
+chx = add chx 34
+end
+if gt get g_sd_lora_len 0 0
+dl_text_s chx add chy 6 13 COL_MUTED t_sp_lora_c
+chx = add chx 34
+end
+if gt get g_sd_batch 0 1
+tb_reset
+tb_app t_sp_n_c
+tb_app_u32 get g_sd_batch 0
+dl_text chx add chy 6 13 COL_MUTED g_tbuf 0 tb_len
+end
+end
+
+note Bottom toolbar row
+tby = sub add cy ch 42
+tbh = uint 30
+x = add cx 14
+
+note Model dropdown pill (140px wide)
+put g_hb_mod_x 0 x
+put g_hb_mod_w 0 140
+mhov = ui_inrc mx my x tby 140 tbh
+mbg = COL_CHIP
+if or ne mhov 0 eq get g_sp_pop 0 POP_MODEL
+mbg = COL_CHIPHI
+end
+dl_rrect x tby 140 tbh 15 mbg
+if gt get g_sd_pr_cnt 0 0
+sel = ulong get g_sd_pr_sel 0
+dl_clip add x 12 tby 104 tbh
+dl_text add x 12 add tby 6 15 COL_TEXT g_sd_pr_names get g_sd_pr_noff sel get g_sd_pr_nlen sel
+dl_clip_reset
+else
+dl_text_s add x 12 add tby 6 15 COL_TEXT t_sp_def_m
+end
+sp_tri_down add x 121 add tby 13 COL_MUTED
+x = add x 148
+
+note Edit pill
+edit_on = or ne get g_msk_on 0 0 or gt get g_msk_cnt 0 0 gt get g_sd_ref_len 0 0
+put g_hb_ed_x 0 x
+ebg = COL_CHIP
+efg = COL_TEXT
+if or ne get g_msk_on 0 0 eq get g_sp_pop 0 POP_EDIT
+ebg = COL_CHIPHI
+efg = COL_WHITE
+end
+ew = uint 0
+if ne edit_on 0
+ew = sp_pill or ulong x shl ulong tby 32 or tbh shl uint 15 16 or ulong ebg shl ulong efg 32 t_sp_edit_on 0 len t_sp_edit_on
+else
+ew = sp_pill or ulong x shl ulong tby 32 or tbh shl uint 15 16 or ulong ebg shl ulong efg 32 t_sp_edit 0 len t_sp_edit
+end
+put g_hb_ed_w 0 ew
+x = add add x ew 8
+
+note Options pill
+put g_hb_opt_x 0 x
+obg = COL_CHIP
+ofg = COL_TEXT
+if ne get g_sp_tuning 0 0
+obg = COL_CHIPHI
+ofg = COL_WHITE
+end
+ow = sp_pill or ulong x shl ulong tby 32 or tbh shl uint 15 16 or ulong obg shl ulong ofg 32 t_sp_opts 0 len t_sp_opts
+put g_hb_opt_w 0 ow
+
+note Right-aligned Generate / Edit Masked / Progress + Cancel pills
+tb_reset
+if ne busy 0
+el_ms = div ulong sub monons get g_sd_t0 0 1000000
+pcur = get g_sd_prog_cur 0
+ptot = get g_sd_prog_tot 0
+if gt pcur 0
+tb_app_u32 pcur
+tb_app t_sp_sl
+tb_app_u32 ptot
+tb_app t_sp_dot
+tb_app_f10 uint div add el_ms 50 100
+tb_app t_sp_sec_u
+else
+tb_app t_sp_load_p
+tb_app_f10 uint div add el_ms 50 100
+tb_app t_sp_sec_u
+end
+else
+if and gt get g_msk_cnt 0 0 ne get g_img_ok 0 0
+tb_app t_sp_editm
+else
+tb_app t_sp_gen
+end
+end
+gn = tb_len
+gw = add fb_measure_utf8 g_tbuf 0 gn 15 36
+if lt gw 104
+gw = uint 104
+end
+gx = sub sub add cx cw 14 gw
+put g_hb_gen_x 0 gx
+put g_hb_gen_w 0 gw
+
+lit = or gt get g_ed_len 0 0 ne busy 0
+gbg = COL_GEN_DIM
+gfg = COL_GEN_DIMT
+if ne lit 0
+gbg = COL_WHITE
+gfg = COL_BG
+if ne ui_inrc mx my gx tby gw tbh 0
+gbg = COL_WHITEHI
+end
+end
+sp_pill_w or ulong gx shl ulong tby 32 or ulong gw or shl ulong tbh 32 shl ulong 15 48 or ulong gbg shl ulong gfg 32 g_tbuf 0 gn
+
+put g_hb_can_w 0 0
+if ne busy 0
+canw = add fb_measure_s t_sp_cancel 15 28
+canx = sub sub gx canw 8
+put g_hb_can_x 0 canx
+put g_hb_can_w 0 canw
+cbg = COL_CANCEL
+if ne ui_inrc mx my canx tby canw tbh 0
+cbg = COL_CANCELHI
+end
+sp_pill_w or ulong canx shl ulong tby 32 or ulong canw or shl ulong tbh 32 shl ulong 15 48 or ulong cbg shl ulong COL_RED 32 t_sp_cancel 0 len t_sp_cancel
+end
+end
+
+fn sp_emit_toast lw uint lh uint to void
+put g_hb_err_w 0 0
+if ne get g_sp_full 0 0
+ret
+end
+is_err = gt get g_sp_err_n 0 0
+has_msg = uint 0
+if ne is_err 0
+has_msg = uint 1
+else
+if and gt get g_sp_toast_n 0 0 lt ulong monons get g_sp_toast_until 0
+has_msg = uint 2
+else
+if gt get g_sp_status_n 0 0
+has_msg = uint 3
+end
+end
+end
+if eq has_msg 0
+ret
+end
+cx = sp_card_x lw
+cw = sp_card_w lw
+base_y = sp_card_y lh
+if ne get g_sp_maskbar_on 0 0
+base_y = sp_maskbar_y lh
+end
+tw = uint 0
+if eq has_msg 1
+tw = fb_measure_utf8 g_sp_err 0 get g_sp_err_n 0 14
+end
+if eq has_msg 2
+tw = fb_measure_utf8 g_sp_toast 0 get g_sp_toast_n 0 14
+end
+if eq has_msg 3
+tw = fb_measure_utf8 g_sp_status 0 get g_sp_status_n 0 14
+end
+extra = uint 28
+if ne is_err 0
+extra = uint 58
+end
+pw = add tw extra
+if gt pw cw
+pw = cw
+end
+ph = uint 32
+bx = add cx div sub cw pw 2
+by = sub base_y add ph 10
+bcol = COL_BORDER
+tcol = COL_TEXT
+if ne is_err 0
+bcol = COL_BORDER_RED
+tcol = COL_RED
+end
+dl_rrect bx by pw ph 16 COL_TOAST
+dl_rstr bx by pw ph 16 1 bcol
+tx = add bx 14
+if ne is_err 0
+dl_rrect add bx 14 add by 12 7 7 3 COL_RED
+tx = add bx 28
+put g_hb_err_x 0 sub add bx pw 28
+put g_hb_err_y 0 by
+put g_hb_err_w 0 26
+put g_hb_err_h 0 ph
+dl_text_s sub add bx pw 20 add by 8 14 COL_MUTED t_sp_x
+end
+if eq has_msg 1
+dl_text tx add by 8 14 tcol g_sp_err 0 get g_sp_err_n 0
+end
+if eq has_msg 2
+dl_text tx add by 8 14 tcol g_sp_toast 0 get g_sp_toast_n 0
+end
+if eq has_msg 3
+dl_text tx add by 8 14 tcol g_sp_status 0 get g_sp_status_n 0
+end
+end
+
+fn sp_emit_filmstrip cw uint lh uint to void
+if ne get g_sp_full 0 0
+ret
+end
+cnt = get g_gal_cnt 0
+if eq cnt 0
+ret
+end
+sh = sp_strip_h
+sy = sub lh sh
+ty = add sy 8
+dl_clip 0 sy cw sh
+scrl = get g_gal_scrl 0
+sel = get g_gal_sel 0
+hov = get g_gal_hov 0
+i = uint 0
+while lt i cnt bound 1024
+tx = sub add 16 mul int i int TH_STEP scrl
+if and gt add tx int TH_DISP 0 lt tx int cw
+dim = uint 184
+if or eq int i sel eq int i hov
+dim = uint 255
+end
+if ge tx 0
+dl_img uint tx ty TH_DISP TH_DISP 6 dim add i 1
+if eq int i sel
+if ge tx 2
+dl_rstr sub uint tx 2 sub ty 2 62 62 8 2 COL_WHITE
+end
+end
+end
+end
+i = add i 1
+end
+dl_clip_reset
+end
+
+global g_hb_sdx_x uint 1
+global g_hb_sdx_y uint 1
+
+global g_sp_scrub_foc uint 1
+global g_sp_scrub_x0 int 1
+global g_sp_scrub_moved uint 1
+global g_sp_scrub_v0 int 1
+
+fn sp_scrub_arm foc uint mx uint to void
+put g_sp_scrub_foc 0 foc
+put g_sp_scrub_x0 0 int mx
+put g_sp_scrub_moved 0 0
+v = int 0
+if eq foc FOC_W
+v = int get g_sd_w 0
+end
+if eq foc FOC_H
+v = int get g_sd_h 0
+end
+if eq foc FOC_STEPS
+v = int get g_sd_steps 0
+end
+if eq foc FOC_CFG
+v = int get g_sd_cfg10 0
+end
+if eq foc FOC_BATCH
+v = int get g_sd_batch 0
+end
+if eq foc FOC_BRUSH
+v = int get g_msk_rad 0
+end
+if eq foc FOC_STR
+v = int get g_sd_str100 0
+end
+put g_sp_scrub_v0 0 v
+end
+
+note ImGui-style drag: 4 px per step (W/H 64, Steps 1, CFG 0.1, Batch 1)
+fn sp_scrub_move mx uint to void
+dxv = sub int mx get g_sp_scrub_x0 0
+ad = dxv
+if lt ad 0
+ad = sub 0 ad
+end
+if and eq get g_sp_scrub_moved 0 0 le ad 3
+ret
+end
+put g_sp_scrub_moved 0 1
+st = div dxv 4
+foc = get g_sp_scrub_foc 0
+v = add get g_sp_scrub_v0 0 st
+if or eq foc FOC_W eq foc FOC_H
+v = add get g_sp_scrub_v0 0 mul st 64
+if lt v 64
+v = int 64
+end
+if gt v 4096
+v = int 4096
+end
+if eq foc FOC_W
+put g_sd_w 0 uint v
+else
+put g_sd_h 0 uint v
+end
+ret
+end
+if eq foc FOC_STEPS
+if lt v 1
+v = int 1
+end
+if gt v 100
+v = int 100
+end
+put g_sd_steps 0 uint v
+ret
+end
+if eq foc FOC_CFG
+if lt v 0
+v = int 0
+end
+if gt v 300
+v = int 300
+end
+put g_sd_cfg10 0 uint v
+ret
+end
+if eq foc FOC_BATCH
+if lt v 1
+v = int 1
+end
+if gt v 16
+v = int 16
+end
+put g_sd_batch 0 uint v
+ret
+end
+if eq foc FOC_BRUSH
+v = add get g_sp_scrub_v0 0 div dxv 2
+if lt v 4
+v = int 4
+end
+if gt v 200
+v = int 200
+end
+put g_msk_rad 0 uint v
+ret
+end
+if eq foc FOC_STR
+v = add get g_sp_scrub_v0 0 div dxv 2
+if lt v 0
+v = int 0
+end
+if gt v 100
+v = int 100
+end
+put g_sd_str100 0 uint v
+end
+end
+
+fn sp_scrub_release to uint
+foc = get g_sp_scrub_foc 0
+if eq foc 0
+ret 0
+end
+moved = get g_sp_scrub_moved 0
+put g_sp_scrub_foc 0 0
+put g_sp_scrub_moved 0 0
+if eq moved 0
+sp_num_begin foc
+end
+ret 1
+end
+
+fn sp_num_focused to uint
+f = get g_sp_focus 0
+if and ge f FOC_W le f FOC_STR
+ret 1
+end
+ret 0
+end
+
+fn sp_num_seed foc uint to void
+tb_reset
+if eq foc FOC_W
+tb_app_u32 get g_sd_w 0
+end
+if eq foc FOC_H
+tb_app_u32 get g_sd_h 0
+end
+if eq foc FOC_STEPS
+tb_app_u32 get g_sd_steps 0
+end
+if eq foc FOC_CFG
+tb_app_f10 get g_sd_cfg10 0
+end
+if eq foc FOC_BATCH
+tb_app_u32 get g_sd_batch 0
+end
+if eq foc FOC_BRUSH
+tb_app_u32 get g_msk_rad 0
+end
+if eq foc FOC_STR
+tb_app_f100 get g_sd_str100 0
+end
+n = tb_len
+i = ulong 0
+while lt i n bound 16
+put g_sp_num_buf i get g_tbuf i
+i = add i 1
+end
+put g_sp_num_len 0 n
+put g_sp_num_fresh 0 1
+end
+
+fn sp_num_commit to void
+foc = get g_sp_focus 0
+if eq sp_num_focused 0
+ret
+end
+n = get g_sp_num_len 0
+v = ulong 0
+frac = ulong 0
+dot = uint 0
+fdig = uint 0
+i = ulong 0
+while lt i n bound 16
+c = get g_sp_num_buf i
+if eq c 46
+dot = uint 1
+end
+if and ge c 48 le c 57
+if eq dot 0
+if lt v 1000000
+v = add mul v 10 ulong sub c 48
+end
+else
+if lt fdig 2
+frac = add mul frac 10 ulong sub c 48
+fdig = add fdig 1
+end
+end
+end
+i = add i 1
+end
+if gt n 0
+if eq foc FOC_W
+if lt v 64
+v = ulong 64
+end
+if gt v 4096
+v = ulong 4096
+end
+put g_sd_w 0 uint v
+end
+if eq foc FOC_H
+if lt v 64
+v = ulong 64
+end
+if gt v 4096
+v = ulong 4096
+end
+put g_sd_h 0 uint v
+end
+if eq foc FOC_STEPS
+if lt v 1
+v = ulong 1
+end
+if gt v 100
+v = ulong 100
+end
+put g_sd_steps 0 uint v
+end
+if eq foc FOC_BATCH
+if lt v 1
+v = ulong 1
+end
+if gt v 16
+v = ulong 16
+end
+put g_sd_batch 0 uint v
+end
+if eq foc FOC_CFG
+if eq fdig 2
+frac = div frac 10
+end
+v = add mul v 10 frac
+if gt v 300
+v = ulong 300
+end
+put g_sd_cfg10 0 uint v
+end
+if eq foc FOC_BRUSH
+if lt v 4
+v = ulong 4
+end
+if gt v 200
+v = ulong 200
+end
+put g_msk_rad 0 uint v
+end
+if eq foc FOC_STR
+if eq dot 0
+if eq v 1
+v = ulong 100
+end
+else
+if eq fdig 1
+frac = mul frac 10
+end
+v = add mul v 100 frac
+end
+if gt v 100
+v = ulong 100
+end
+put g_sd_str100 0 uint v
+end
+end
+put g_sp_focus 0 FOC_PROMPT
+put g_sp_num_fresh 0 0
+end
+
+fn sp_num_cancel to void
+put g_sp_focus 0 FOC_PROMPT
+put g_sp_num_fresh 0 0
+end
+
+fn sp_num_begin foc uint to void
+if and ne sp_num_focused 0 ne get g_sp_focus 0 foc
+sp_num_commit
+end
+sp_num_seed foc
+put g_sp_focus 0 foc
+end
+
+fn sp_num_key code uint mods uint to uint
+sh = and mods 1
+d = int 0
+if or or eq code 103 eq code 13 eq code 78
+d = int 1
+end
+if or or eq code 108 eq code 12 eq code 74
+d = int -1
+end
+foc = get g_sp_focus 0
+if and ne d 0 or ne sp_opt_is_num foc 0 or eq foc FOC_BRUSH eq foc FOC_STR
+c0 = sp_chip_sig
+sp_num_commit
+sp_dial_step foc d
+sp_num_seed foc
+put g_sp_focus 0 foc
+if or eq foc FOC_BRUSH eq foc FOC_STR
+ret 1
+end
+ret sp_insp_dirty c0
+end
+if eq code 1
+sp_num_cancel
+ret 1
+end
+if or eq code 28 eq code 15
+sp_num_commit
+ret 1
+end
+if eq code 14
+n = get g_sp_num_len 0
+put g_sp_num_fresh 0 0
+if gt n 0
+put g_sp_num_len 0 sub n 1
+end
+ret 1
+end
+ch = evdev_char code sh
+ok = uint 0
+if and ge ch 48 le ch 57
+ok = uint 1
+end
+if and eq ch 46 or eq get g_sp_focus 0 FOC_CFG eq get g_sp_focus 0 FOC_STR
+ok = uint 1
+end
+if eq ok 0
+ret 1
+end
+if ne get g_sp_num_fresh 0 0
+put g_sp_num_len 0 0
+put g_sp_num_fresh 0 0
+end
+n = get g_sp_num_len 0
+if eq ch 46
+has = uint 0
+i = ulong 0
+while lt i n bound 16
+if eq get g_sp_num_buf i 46
+has = uint 1
+end
+i = add i 1
+end
+if ne has 0
+ret 1
+end
+end
+if lt n 8
+put g_sp_num_buf n ch
+put g_sp_num_len 0 add n 1
+end
+ret 1
+end
+
+fn sp_emit_insp_pm xy ulong w uint lbl view uchar * val_n ulong foc_id uint to void
+x = uint and xy 4294967295
+y = uint shr xy 32
+dl_text_s x add y 6 14 COL_MUTED lbl
+vx = add x 86
+vw = sub w 86
+sp_pill_w or ulong vx shl ulong y 32 or ulong 28 or shl ulong 28 32 shl ulong 14 48 or ulong COL_CHIP shl ulong COL_TEXT 32 t_mb_minus 0 1
+midw = sub vw 64
+bcol = COL_BORDER
+foc = uint 0
+if eq get g_sp_focus 0 foc_id
+foc = uint 1
+bcol = COL_WHITE
+end
+dl_rrect add vx 32 y midw 28 8 COL_INSPIN
+dl_rstr add vx 32 y midw 28 8 1 bcol
+vn = val_n
+if ne foc 0
+vn = get g_sp_num_len 0
+end
+tw = fb_measure_utf8 g_tbuf 0 val_n 14
+if ne foc 0
+tw = fb_measure_utf8 g_sp_num_buf 0 vn 14
+end
+tx = add add vx 32 div sub midw tw 2
+if ne foc 0
+if and ne get g_sp_num_fresh 0 0 gt get g_sp_num_len 0 0
+dl_rect sub tx 2 add y 5 add tw 4 18 COL_SEL
+end
+end
+if ne foc 0
+dl_text tx add y 6 14 COL_TEXT g_sp_num_buf 0 vn
+dl_rect add tx add tw 2 add y 6 1 16 COL_WHITE
+else
+dl_text tx add y 6 14 COL_TEXT g_tbuf 0 val_n
+end
+sp_pill_w or ulong sub add vx vw 28 shl ulong y 32 or ulong 28 or shl ulong 28 32 shl ulong 14 48 or ulong COL_CHIP shl ulong COL_TEXT 32 t_mb_plus 0 1
+end
+
+fn sp_emit_insp_txt xy ulong w uint foc_id uint lbl view uchar * to void
+x = uint and xy 4294967295
+y = uint shr xy 32
+dl_text_s x add y 6 14 COL_MUTED lbl
+vx = add x 86
+vw = sub w 86
+bcol = COL_BORDER
+if eq get g_sp_focus 0 foc_id
+bcol = COL_WHITE
+end
+dl_rrect vx y vw 28 8 COL_INSPIN
+dl_rstr vx y vw 28 8 1 bcol
+dl_clip add vx 8 y sub vw 10 28
+if eq foc_id FOC_SEED
+put g_hb_sdx_x 0 0
+if gt get g_sd_seed_len 0 0
+if and eq get g_sp_focus 0 FOC_SEED ne get g_sp_fld_fresh 0 0
+tb_reset
+tb_app_slice g_sd_seed_buf 0 get g_sd_seed_len 0
+hl_w = fb_measure_utf8 g_tbuf 0 tb_len 14
+dl_rect add vx 6 add y 5 add hl_w 4 18 COL_SEL
+end
+dl_text add vx 8 add y 6 14 COL_TEXT g_sd_seed_buf 0 get g_sd_seed_len 0
+cx = sub add vx vw 24
+put g_hb_sdx_x 0 cx
+put g_hb_sdx_y 0 y
+xc = COL_MUTED
+if ne ui_inrc get g_sp_mx 0 get g_sp_my 0 cx y 22 28 0
+xc = COL_WHITE
+dl_rrect add cx 2 add y 4 18 20 6 COL_CHIPHI
+end
+dl_text_s add cx 6 add y 6 14 xc t_sp_x
+else
+dl_text_s add vx 8 add y 6 14 COL_DIM t_in_sd_ph
+end
+end
+if eq foc_id FOC_LORA
+if gt get g_sd_lora_len 0 0
+if and eq get g_sp_focus 0 FOC_LORA ne get g_sp_fld_fresh 0 0
+tb_reset
+tb_app_slice g_sd_lora_buf 0 get g_sd_lora_len 0
+hl_w = fb_measure_utf8 g_tbuf 0 tb_len 14
+dl_rect add vx 6 add y 5 add hl_w 4 18 COL_SEL
+end
+dl_text add vx 8 add y 6 14 COL_TEXT g_sd_lora_buf 0 get g_sd_lora_len 0
+else
+dl_text_s add vx 8 add y 6 14 COL_DIM t_in_lora_ph
+end
+end
+dl_clip_reset
+end
+
+global g_pr_ls ulong 4097
+global g_pr_ln uint 1
+
+fn sp_pr_wrap maxw uint lpx uint to void
+pn = get g_cur_prompt_n 0
+px = sc_px lpx
+if lt px 8
+px = uint 8
+end
+k = uint 0
+put g_pr_ls 0 0
+s = ulong 0
+i = ulong 0
+x = uint 0
+sp = ulong 0
+while lt i pn bound 20000
+if eq get g_cur_prompt i 10
+k = add k 1
+put g_pr_ls ulong k add i 1
+i = add i 1
+s = i
+x = uint 0
+sp = ulong 0
+continue
+end
+dc = utf8_decode g_cur_prompt i pn
+bl = and dc 255
+if eq bl 0
+break
+end
+a = unsc_px fb_measure_cp_phys uint shr dc 8 px
+if and gt i s gt add x a maxw
+b = i
+if and gt sp s le sp i
+b = sp
+end
+k = add k 1
+put g_pr_ls ulong k b
+s = b
+x = uint 0
+sp = ulong 0
+i = b
+continue
+end
+x = add x a
+i = add i bl
+if eq get g_cur_prompt sub i 1 32
+sp = i
+end
+end
+put g_pr_ln 0 add k 1
+end
+
+fn sp_emit_inspector lw uint lh uint to void
+iw = sp_insp_w lw
+if eq iw 0
+ret
+end
+ix = sp_cw lw
+dl_rect ix 0 iw lh COL_INSP
+dl_line ix 0 ix lh COL_DIV
+
+pad = uint 16
+x = add ix pad
+w = sub iw mul pad 2
+y = uint 16
+
+note Header: Options | Reset x
+dl_text_s x add y 3 16 COL_TEXT t_in_opts_h
+rw = fb_measure_s t_in_reset 14
+dl_text_s sub add x w add rw 34 add y 4 14 COL_MUTED t_in_reset
+dl_text_s sub add x w 14 add y 3 15 COL_MUTED t_sp_x
+y = add y 36
+
+note 5 Aspect Ratio pills
+rbw = div sub w 20 5
+w_v = get g_sd_w 0
+h_v = get g_sd_h 0
+k = uint 0
+while lt k 5 bound 5
+rx = add x mul k add rbw 5
+rd = sp_ratio_dims k mul ulong w_v ulong h_v
+act = uint 0
+if and eq w_v uint and rd 4294967295 eq h_v uint shr rd 32
+act = uint 1
+end
+bg = COL_CHIP
+fg = COL_MUTED
+if ne act 0
+bg = COL_CHIPHI
+fg = COL_WHITE
+end
+if eq k 0
+sp_pill_w or ulong rx shl ulong y 32 or ulong rbw or shl ulong 26 32 shl ulong 13 48 or ulong bg shl ulong fg 32 t_in_r0 0 len t_in_r0
+end
+if eq k 1
+sp_pill_w or ulong rx shl ulong y 32 or ulong rbw or shl ulong 26 32 shl ulong 13 48 or ulong bg shl ulong fg 32 t_in_r1 0 len t_in_r1
+end
+if eq k 2
+sp_pill_w or ulong rx shl ulong y 32 or ulong rbw or shl ulong 26 32 shl ulong 13 48 or ulong bg shl ulong fg 32 t_in_r2 0 len t_in_r2
+end
+if eq k 3
+sp_pill_w or ulong rx shl ulong y 32 or ulong rbw or shl ulong 26 32 shl ulong 13 48 or ulong bg shl ulong fg 32 t_in_r3 0 len t_in_r3
+end
+if eq k 4
+sp_pill_w or ulong rx shl ulong y 32 or ulong rbw or shl ulong 26 32 shl ulong 13 48 or ulong bg shl ulong fg 32 t_in_r4 0 len t_in_r4
+end
+k = add k 1
+end
+y = add y 38
+
+note Width / Height / Steps / Seed
+tb_reset
+tb_app_u32 get g_sd_w 0
+sp_emit_insp_pm or ulong x shl ulong y 32 w t_in_w tb_len FOC_W
+y = add y 36
+
+tb_reset
+tb_app_u32 get g_sd_h 0
+sp_emit_insp_pm or ulong x shl ulong y 32 w t_in_h tb_len FOC_H
+y = add y 36
+
+tb_reset
+tb_app_u32 get g_sd_steps 0
+sp_emit_insp_pm or ulong x shl ulong y 32 w t_in_st tb_len FOC_STEPS
+y = add y 36
+
+sp_emit_insp_txt or ulong x shl ulong y 32 w FOC_SEED t_in_sd
+y = add y 44
+
+note Divider + Advanced collapsible
+dl_line x y add x w y COL_DIV
+y = add y 12
+put g_hb_in_adv_y 0 y
+if ne get g_sp_adv 0 0
+sp_tri_down add x 1 add y 6 COL_MUTED
+dl_text_s add x 16 y 15 COL_TEXT t_in_adv
+y = add y 28
+tb_reset
+tb_app_f10 get g_sd_cfg10 0
+sp_emit_insp_pm or ulong x shl ulong y 32 w t_in_cfg tb_len FOC_CFG
+y = add y 36
+tb_reset
+tb_app_u32 get g_sd_batch 0
+sp_emit_insp_pm or ulong x shl ulong y 32 w t_in_bat tb_len FOC_BATCH
+y = add y 36
+sp_emit_insp_txt or ulong x shl ulong y 32 w FOC_LORA t_in_lora
+y = add y 38
+dl_text_s x y 14 COL_MUTED t_in_neg
+y = add y 22
+nbcol = COL_BORDER
+if eq get g_sp_focus 0 FOC_NEG
+nbcol = COL_WHITE
+end
+dl_rrect x y w 56 8 COL_INSPIN
+dl_rstr x y w 56 8 1 nbcol
+dl_clip add x 8 y sub w 16 56
+if gt get g_sd_neg_len 0 0
+if and eq get g_sp_focus 0 FOC_NEG ne get g_sp_fld_fresh 0 0
+tb_reset
+tb_app_slice g_sd_neg_buf 0 get g_sd_neg_len 0
+dl_rect add x 6 add y 7 add fb_measure_utf8 g_tbuf 0 tb_len 14 4 18 COL_SEL
+end
+dl_text add x 8 add y 8 14 COL_TEXT g_sd_neg_buf 0 get g_sd_neg_len 0
+else
+dl_text_s add x 8 add y 8 14 COL_DIM t_in_neg_ph
+end
+dl_clip_reset
+y = add y 68
+else
+sp_tri_right add x 3 add y 4 COL_MUTED
+dl_text_s add x 16 y 15 COL_TEXT t_in_adv
+y = add y 30
+end
+
+note Selected Recipe Prompt section
+put g_hb_in_pr_y 0 0
+if ne get g_cur_has 0 0
+dl_line x y add x w y COL_DIV
+y = add y 14
+put g_hb_in_pr_y 0 y
+tb_reset
+tb_app t_sp_hash
+tb_app_slice g_cur_id 0 get g_cur_id_n 0
+tb_app t_in_pr_s
+dl_text x add y 3 15 COL_TEXT g_tbuf 0 tb_len
+cpyx = sub add x w 26
+put g_hb_in_cpy_x 0 cpyx
+usew = add fb_measure_s t_pc_usep 13 18
+usex = sub sub cpyx usew 4
+put g_hb_in_use_x 0 usex
+put g_hb_in_use_w 0 usew
+dl_text_s add usex 8 add y 4 13 COL_MUTED t_pc_usep
+note Copy icon (double square)
+dl_rstr add cpyx 9 add y 4 9 11 2 1 COL_MUTED
+dl_rrect add cpyx 6 add y 7 9 11 2 COL_INSP
+dl_rstr add cpyx 6 add y 7 9 11 2 1 COL_MUTED
+y = add y 30
+note Pixel-accurate word-wrapped, scrollable recipe prompt
+pn = get g_cur_prompt_n 0
+y0 = y
+vh = int 0
+if gt lh add y 16
+vh = int sub lh add y 16
+end
+tw = sub w 10
+if gt get g_sp_pr_maxs 0 0
+tw = sub tw 6
+end
+sp_pr_wrap tw 14
+if and eq get g_sp_pr_maxs 0 0 gt mul int get g_pr_ln 0 20 vh
+tw = sub tw 6
+sp_pr_wrap tw 14
+end
+tot = mul int get g_pr_ln 0 20
+mx_s = sub tot vh
+if lt mx_s 0
+mx_s = int 0
+end
+put g_sp_pr_maxs 0 mx_s
+if gt get g_sp_pr_scrl 0 mx_s
+put g_sp_pr_scrl 0 mx_s
+end
+if lt get g_sp_pr_scrl 0 0
+put g_sp_pr_scrl 0 0
+end
+if gt vh 0
+dl_clip x y0 w uint vh
+k = uint 0
+while lt k get g_pr_ln 0 bound 4096
+ly = sub add int y0 mul int k 20 get g_sp_pr_scrl 0
+if and ge ly sub int y0 20 lt ly add int y0 vh
+lstart2 = get g_pr_ls ulong k
+lend2 = pn
+if lt add k 1 get g_pr_ln 0
+lend2 = get g_pr_ls ulong add k 1
+end
+while and gt lend2 lstart2 eq get g_cur_prompt sub lend2 1 32 bound 4096
+lend2 = sub lend2 1
+end
+if and gt lend2 lstart2 eq get g_cur_prompt sub lend2 1 10
+lend2 = sub lend2 1
+end
+if gt lend2 lstart2
+dl_text x uint ly 14 COL_INSP_TXT g_cur_prompt lstart2 sub lend2 lstart2
+end
+end
+k = add k 1
+end
+if gt mx_s 0
+th = div mul vh vh tot
+if lt th 16
+th = int 16
+end
+ty = add int y0 div mul get g_sp_pr_scrl 0 sub vh th mx_s
+dl_rrect sub add x w 3 uint ty 3 uint th 1 COL_MUTED
+end
+dl_clip_reset
+end
+end
+end
+
+fn sp_emit_popups lw uint lh uint to void
+pop = get g_sp_pop 0
+if eq pop POP_NONE
+ret
+end
+mx = get g_sp_mx 0
+my = get g_sp_my 0
+px = get g_sp_pop_x 0
+py = get g_sp_pop_y 0
+
+if eq pop POP_MODEL
+cnt = get g_sd_pr_cnt 0
+pw = uint 180
+ph = add mul add cnt 1 28 20
+if lt py ph
+py = ph
+end
+by = sub py ph
+dl_rrect px by pw ph 12 COL_CARD
+dl_rstr px by pw ph 12 1 COL_BORDER
+iy = add by 8
+i = uint 0
+while lt i cnt bound 16
+bg = COL_CARD
+if or eq i get g_sd_pr_sel 0 ne ui_inrc mx my add px 6 iy sub pw 12 26 0
+bg = COL_CHIPHI
+end
+dl_rrect add px 6 iy sub pw 12 26 6 bg
+dl_text add px 14 add iy 5 14 COL_TEXT g_sd_pr_names get g_sd_pr_noff ulong i get g_sd_pr_nlen ulong i
+iy = add iy 28
+i = add i 1
+end
+dl_line add px 8 add iy 2 sub add px pw 8 add iy 2 COL_DIV
+iy = add iy 6
+ubg = COL_CARD
+if ne ui_inrc mx my add px 6 iy sub pw 12 26 0
+ubg = COL_CHIPHI
+end
+dl_rrect add px 6 iy sub pw 12 26 6 ubg
+dl_text_s add px 14 add iy 5 14 COL_MUTED t_pm_unload
+ret
+end
+
+if eq pop POP_EDIT
+pw = uint 230
+ph = add mul uint 3 28 18
+if lt py ph
+py = ph
+end
+by = sub py ph
+dl_rrect px by pw ph 12 COL_CARD
+dl_rstr px by pw ph 12 1 COL_BORDER
+iy = add by 8
+note Row 0: Mask area (H)
+r0bg = COL_CARD
+if ne ui_inrc mx my add px 6 iy sub pw 12 26 0
+r0bg = COL_CHIPHI
+end
+dl_rrect add px 6 iy sub pw 12 26 6 r0bg
+dl_text_s add px 14 add iy 5 14 COL_TEXT t_pe_mask
+if or gt get g_msk_cnt 0 0 ne get g_sp_maskbar_on 0 0
+sp_check sub add px pw 30 add iy 8 COL_TEXT
+end
+iy = add iy 28
+note Row 1: Use current as reference
+r1bg = COL_CARD
+if ne ui_inrc mx my add px 6 iy sub pw 12 26 0
+r1bg = COL_CHIPHI
+end
+dl_rrect add px 6 iy sub pw 12 26 6 r1bg
+dl_text_s add px 14 add iy 5 14 COL_TEXT t_pe_refcur
+if ne sp_ref_is_cur 0
+sp_check sub add px pw 30 add iy 8 COL_TEXT
+end
+iy = add iy 28
+note Row 2: Choose reference image...
+r2bg = COL_CARD
+if ne ui_inrc mx my add px 6 iy sub pw 12 26 0
+r2bg = COL_CHIPHI
+end
+dl_rrect add px 6 iy sub pw 12 26 6 r2bg
+dl_text_s add px 14 add iy 5 14 COL_TEXT t_pe_reffile
+if and gt get g_sd_ref_len 0 0 eq sp_ref_is_cur 0
+sp_check sub add px pw 30 add iy 8 COL_TEXT
+end
+ret
+end
+
+if eq pop POP_CTX
+pw = uint 170
+ph = uint 106
+if gt add px pw lw
+px = sub lw pw
+end
+if lt py ph
+py = ph
+end
+by = sub py ph
+dl_rrect px by pw ph 12 COL_CARD
+dl_rstr px by pw ph 12 1 COL_BORDER
+iy = add by 8
+if ne ui_inrc mx my add px 6 iy sub pw 12 26 0
+dl_rrect add px 6 iy sub pw 12 26 6 COL_CHIPHI
+end
+dl_text_s add px 14 add iy 5 14 COL_TEXT t_pc_ref
+iy = add iy 28
+if ne ui_inrc mx my add px 6 iy sub pw 12 26 0
+dl_rrect add px 6 iy sub pw 12 26 6 COL_CHIPHI
+end
+dl_text_s add px 14 add iy 5 14 COL_TEXT t_pc_usep
+iy = add iy 28
+dl_line add px 8 add iy 2 sub add px pw 8 add iy 2 COL_DIV
+iy = add iy 6
+if ne ui_inrc mx my add px 6 iy sub pw 12 26 0
+dl_rrect add px 6 iy sub pw 12 26 6 COL_CHIPHI
+end
+dl_text_s add px 14 add iy 5 14 COL_RED t_pc_del
+end
+end
+
+note Top-level Layer A frame emitter (100% draw commands, zero fb_* calls)
+
+text t_tip_seed_lk "Seed locked - click to unlock"
+text t_tip_seed_un "Click to lock seed"
+text t_tip_zoom "Reset zoom"
+text t_tip_brush "Paint mask (right-click or Shift erases)"
+text t_tip_box "Drag box to mask (right-click or Shift erases)"
+text t_tip_bsz "Brush size (Ctrl+scroll on canvas)"
+text t_tip_str "How strongly to rewrite masked area"
+text t_tip_hue "Drag to change mask color"
+text t_tip_save "Save mask and prompt to notes.txt (Ctrl+S)"
+text t_tip_edit "Paint mask (H) or set reference image (Ctrl+E)"
+text t_tip_opts "Options (Ctrl+B)"
+text t_tip_cancel "Cancel generation (Esc)"
+text t_tip_reset "Reset to model defaults"
+text t_tip_ratio "Set aspect ratio"
+text t_tip_ratio2 "Click again to match current image"
+text t_tip_steps "More steps = finer detail, slower"
+text t_tip_seed "Fixed seed repeats layout; blank = random"
+text t_tip_cfg "How strictly to follow the prompt"
+text t_tip_batch "Number of variations to generate"
+text t_tip_lora "Style adapter in models/lora (name[:weight])"
+text t_tip_neg "Things to keep out of the image"
+text t_tip_use "Load this image's prompt and settings"
+text t_tip_copy "Copy prompt"
+text t_tip_loaded "loaded"
+text t_tip_loading "loading"
+text t_tip_unloaded "unloaded"
+text t_tip_sep " · "
+text t_tip_steps_u " steps"
+text t_tip_cfg_p "CFG "
+text t_tip_lp "("
+text t_tip_rp ") "
+
+fn tip_set a view uchar * to void
+n = len a
+if gt n 500
+n = ulong 500
+end
+i = ulong 0
+while lt i n bound 512
+put g_tip_buf i get a i
+i = add i 1
+end
+put g_tip_n 0 n
+end
+
+fn tip_push b uchar to void
+n = get g_tip_n 0
+if lt n 500
+put g_tip_buf n b
+put g_tip_n 0 add n 1
+end
+end
+
+fn tip_cat a view uchar * off ulong n ulong to void
+i = ulong 0
+if gt n 500
+n = ulong 500
+end
+while lt i n bound 512
+tip_push get a add off i
+i = add i 1
+end
+end
+
+fn tip_cats a view uchar * to void
+tip_cat a 0 len a
+end
+
+fn tip_u32 vv uint to void
+tb_reset
+tb_app_u32 vv
+tip_cat g_tbuf 0 tb_len
+end
+
+fn tip_anchor id uint ax uint ay uint aw uint to void
+put g_tip_id 0 id
+put g_tip_ax 0 ax
+put g_tip_ay 0 ay
+put g_tip_aw 0 aw
+end
+
+fn sp_tip_pick mx uint my uint lw uint lh uint to uint
+put g_tip_id 0 0
+if ne get g_sp_full 0 0
+ret 0
+end
+if ne get g_sp_pop 0 POP_NONE
+ret 0
+end
+if ne get g_fp_open 0 0
+ret 0
+end
+cw = sp_cw lw
+note Top bar
+if and eq get g_img_ok 0 0 lt my sp_top_h
+ret 0
+end
+if and lt my sp_top_h lt mx cw
+if and gt get g_hb_id_w 0 0 eq ui_inrc mx my get g_hb_id_x 0 14 get g_hb_id_w 0 24 1
+tip_anchor 1 get g_hb_id_x 0 14 get g_hb_id_w 0
+ret 1
+end
+if and gt get g_hb_meta_w 0 0 eq ui_inrc mx my get g_hb_meta_x 0 14 get g_hb_meta_w 0 24 1
+tip_anchor 1 get g_hb_meta_x 0 14 get g_hb_meta_w 0
+ret 1
+end
+if and gt get g_hb_tmod_w 0 0 eq ui_inrc mx my get g_hb_tmod_x 0 14 get g_hb_tmod_w 0 24 1
+tip_anchor 1 get g_hb_tmod_x 0 14 get g_hb_tmod_w 0
+ret 1
+end
+if and gt get g_hb_seed_w 0 0 eq ui_inrc mx my get g_hb_seed_x 0 14 get g_hb_seed_w 0 24 1
+tip_anchor 3 get g_hb_seed_x 0 14 get g_hb_seed_w 0
+ret 3
+end
+if and gt get g_hb_zoom_w 0 0 eq ui_inrc mx my get g_hb_zoom_x 0 14 get g_hb_zoom_w 0 24 1
+tip_anchor 4 get g_hb_zoom_x 0 14 get g_hb_zoom_w 0
+ret 4
+end
+ret 0
+end
+note Mask bar
+if ne get g_sp_maskbar_on 0 0
+mby = sp_maskbar_y lh
+if eq ui_inrc mx my sp_card_x lw mby sp_card_w lw 48 1
+by = add mby 10
+if eq ui_inrc mx my add sp_card_x lw 12 by 60 28 1
+tip_anchor 20 add sp_card_x lw 12 by 60
+ret 20
+end
+if eq ui_inrc mx my get g_hb_mb_bx_x 0 by 50 28 1
+tip_anchor 21 get g_hb_mb_bx_x 0 by 50
+ret 21
+end
+if and gt get g_hb_mb_rd_x 0 0 eq ui_inrc mx my get g_hb_mb_rd_x 0 by 106 28 1
+tip_anchor 22 get g_hb_mb_rd_x 0 by 106
+ret 22
+end
+if eq ui_inrc mx my get g_hb_mb_sd_x 0 by 144 28 1
+tip_anchor 23 get g_hb_mb_sd_x 0 by 144
+ret 23
+end
+if eq ui_inrc mx my get g_hb_hue_x 0 sub get g_hb_hue_y 0 6 96 26 1
+tip_anchor 24 get g_hb_hue_x 0 get g_hb_hue_y 0 96
+ret 24
+end
+if eq ui_inrc mx my get g_hb_mb_save_x 0 by 62 28 1
+tip_anchor 25 get g_hb_mb_save_x 0 by 62
+ret 25
+end
+ret 0
+end
+end
+note Composer toolbar
+cy = sp_card_y lh
+ch = sp_card_h
+if eq ui_inrc mx my sp_card_x lw cy sp_card_w lw ch 1
+tby = sub add cy ch 42
+if eq ui_inrc mx my get g_hb_mod_x 0 tby get g_hb_mod_w 0 30 1
+tip_anchor 5 get g_hb_mod_x 0 tby get g_hb_mod_w 0
+ret 5
+end
+if eq ui_inrc mx my get g_hb_ed_x 0 tby get g_hb_ed_w 0 30 1
+tip_anchor 6 get g_hb_ed_x 0 tby get g_hb_ed_w 0
+ret 6
+end
+if eq ui_inrc mx my get g_hb_opt_x 0 tby get g_hb_opt_w 0 30 1
+tip_anchor 7 get g_hb_opt_x 0 tby get g_hb_opt_w 0
+ret 7
+end
+if and gt get g_hb_can_w 0 0 eq ui_inrc mx my get g_hb_can_x 0 tby get g_hb_can_w 0 30 1
+tip_anchor 8 get g_hb_can_x 0 tby get g_hb_can_w 0
+ret 8
+end
+end
+note Filmstrip
+si = cv_strip_hit mx my lw lh
+if ge si 0
+tip_anchor 19 mx sub lh sp_strip_h 1
+put g_tip_ax 0 mx
+ret 19
+end
+note Options drawer
+iw = sp_insp_w lw
+if eq iw 0
+ret 0
+end
+if lt mx cw
+ret 0
+end
+ix = cw
+x = add ix 16
+w = sub iw 32
+vx = add x 86
+vw = sub w 86
+if and ge my 12 lt my 44
+if and ge mx sub add x w 86 lt mx sub add x w 26
+tip_anchor 9 sub add x w 86 12 60
+ret 9
+end
+ret 0
+end
+if eq ui_inrc mx my x 162 86 28 1
+tip_anchor 11 x 162 86
+ret 11
+end
+if eq ui_inrc mx my x 198 86 28 1
+tip_anchor 12 x 198 86
+ret 12
+end
+advy = get g_hb_in_adv_y 0
+if ne get g_sp_adv 0 0
+y0 = add advy 28
+if eq ui_inrc mx my x y0 86 28 1
+tip_anchor 13 x y0 86
+ret 13
+end
+y1 = add y0 36
+if eq ui_inrc mx my x y1 86 28 1
+tip_anchor 14 x y1 86
+ret 14
+end
+y2 = add y1 36
+if eq ui_inrc mx my x y2 86 28 1
+tip_anchor 15 x y2 86
+ret 15
+end
+y3 = add y2 60
+if and ge my sub y3 22 lt my y3
+if and ge mx x lt mx add x 86
+tip_anchor 16 x sub y3 22 86
+ret 16
+end
+end
+end
+pry = get g_hb_in_pr_y 0
+if and gt pry 0 and ge my pry lt my add pry 28
+if eq ui_inrc mx my get g_hb_in_cpy_x 0 pry 26 26 1
+tip_anchor 18 get g_hb_in_cpy_x 0 pry 26
+ret 18
+end
+if eq ui_inrc mx my get g_hb_in_use_x 0 pry get g_hb_in_use_w 0 26 1
+tip_anchor 17 get g_hb_in_use_x 0 pry get g_hb_in_use_w 0
+ret 17
+end
+end
+ret 0
+end
+
+fn tip_build id uint mx uint lw uint lh uint to void
+put g_tip_n 0 0
+if eq id 1
+tip_cat g_cur_prompt 0 get g_cur_prompt_n 0
+ret
+end
+if eq id 3
+if ne sp_seed_is_locked 0
+tip_set t_tip_seed_lk
+else
+tip_set t_tip_seed_un
+end
+ret
+end
+if eq id 4
+tip_set t_tip_zoom
+ret
+end
+if eq id 5
+sel = ulong get g_sd_pr_sel 0
+tip_cat g_sd_pr_names get g_sd_pr_noff sel get g_sd_pr_nlen sel
+tip_cats t_tip_sep
+tip_u32 get g_sd_steps 0
+tip_cats t_tip_steps_u
+tip_cats t_tip_sep
+tip_cats t_tip_cfg_p
+tb_reset
+tb_app_f10 get g_sd_cfg10 0
+tip_cat g_tbuf 0 tb_len
+tip_cats t_tip_sep
+if ne get g_sd_unloaded 0 0
+tip_cats t_tip_unloaded
+else
+if ne get g_sd_warm 0 0
+tip_cats t_tip_loaded
+else
+tip_cats t_tip_loading
+end
+end
+ret
+end
+if eq id 6
+tip_set t_tip_edit
+ret
+end
+if eq id 7
+tip_set t_tip_opts
+ret
+end
+if eq id 8
+tip_set t_tip_cancel
+ret
+end
+if eq id 9
+tip_set t_tip_reset
+ret
+end
+if eq id 10
+tip_set t_tip_ratio
+ret
+end
+if eq id 11
+tip_set t_tip_steps
+ret
+end
+if eq id 12
+tip_set t_tip_seed
+ret
+end
+if eq id 13
+tip_set t_tip_cfg
+ret
+end
+if eq id 14
+tip_set t_tip_batch
+ret
+end
+if eq id 15
+tip_set t_tip_lora
+ret
+end
+if eq id 16
+tip_set t_tip_neg
+ret
+end
+if eq id 17
+tip_set t_tip_use
+ret
+end
+if eq id 18
+tip_set t_tip_copy
+ret
+end
+if eq id 20
+tip_set t_tip_brush
+ret
+end
+if eq id 21
+tip_set t_tip_box
+ret
+end
+if eq id 22
+tip_set t_tip_bsz
+ret
+end
+if eq id 23
+tip_set t_tip_str
+ret
+end
+if eq id 24
+tip_set t_tip_hue
+ret
+end
+if eq id 25
+tip_set t_tip_save
+ret
+end
+if eq id 19
+si = cv_strip_hit mx get g_sp_my 0 lw lh
+if lt si 0
+ret
+end
+no = get g_gal_noff ulong uint si
+nl = get g_gal_nlen ulong uint si
+if gt nl 4
+nl = sub nl 4
+end
+tip_push uchar 35
+tip_cat g_gal_names no nl
+if eq si get g_gal_sel 0
+if gt get g_cur_model_n 0 0
+tip_cats t_tip_lp
+tip_cat g_cur_model 0 get g_cur_model_n 0
+tip_push uchar 41
+end
+if gt get g_cur_prompt_n 0 0
+tip_push uchar 10
+pn = get g_cur_prompt_n 0
+if gt pn 80
+pn = ulong 80
+end
+tip_cat g_cur_prompt 0 pn
+end
+end
+ret
+end
+end
+
+
+global g_tip_next ulong 1
+global g_tip_lines uint 1
+global g_tip_maxlw uint 1
+
+fn tip_line_end st ulong maxw uint to ulong
+n = get g_tip_n 0
+i = st
+lastsp = n
+while lt i n bound 512
+c = get g_tip_buf i
+if eq c 10
+put g_tip_next 0 add i 1
+ret i
+end
+if eq c 32
+lastsp = i
+end
+w = fb_measure_utf8 g_tip_buf st sub add i 1 st 13
+if and gt w maxw gt lastsp st
+put g_tip_next 0 add lastsp 1
+ret lastsp
+end
+i = add i 1
+end
+put g_tip_next 0 n
+ret n
+end
+
+fn sp_emit_tip lw uint lh uint to void
+id = sp_tip_pick get g_sp_mx 0 get g_sp_my 0 lw lh
+if eq id 0
+ret
+end
+tip_build id get g_sp_mx 0 lw lh
+if eq get g_tip_n 0 0
+ret
+end
+maxw = uint 280
+if gt maxw sub lw 36
+maxw = sub lw 36
+end
+put g_tip_lines 0 0
+put g_tip_maxlw 0 0
+st = ulong 0
+while le st get g_tip_n 0 bound 64
+en = tip_line_end st maxw
+lw1 = fb_measure_utf8 g_tip_buf st sub en st 13
+if gt lw1 get g_tip_maxlw 0
+put g_tip_maxlw 0 lw1
+end
+put g_tip_lines 0 add get g_tip_lines 0 1
+if ge get g_tip_next 0 get g_tip_n 0
+st = add get g_tip_n 0 1
+else
+st = get g_tip_next 0
+end
+end
+tw = add get g_tip_maxlw 0 20
+th = add mul get g_tip_lines 0 18 12
+tx = get g_tip_ax 0
+if gt get g_tip_aw 0 tw
+tx = add tx div sub get g_tip_aw 0 tw 2
+else
+if gt tw get g_tip_aw 0
+if gt tx div sub tw get g_tip_aw 0 2
+tx = sub tx div sub tw get g_tip_aw 0 2
+else
+tx = uint 0
+end
+end
+end
+if gt add tx tw lw
+tx = sub lw tw
+end
+ty = get g_tip_ay 0
+if gt ty add th 6
+ty = sub ty add th 6
+else
+ty = add get g_tip_ay 0 32
+end
+if gt add ty th lh
+ty = sub lh th
+end
+dl_rrect tx ty tw th 8 4279244829
+dl_rstr tx ty tw th 8 1 COL_BORDER
+st = ulong 0
+li = uint 0
+while lt li get g_tip_lines 0 bound 64
+en = tip_line_end st maxw
+if gt en st
+dl_text add tx 10 add ty add 6 mul li 18 13 COL_TEXT g_tip_buf st sub en st
+end
+li = add li 1
+if ge get g_tip_next 0 get g_tip_n 0
+st = add get g_tip_n 0 1
+else
+st = get g_tip_next 0
+end
+end
+end
+
+global g_brush_hov uint 1
+
+fn brush_on lw uint lh uint to uint
+if eq get g_msk_on 0 0
+ret 0
+end
+if ne get g_msk_box 0 0
+ret 0
+end
+if eq get g_img_ok 0 0
+ret 0
+end
+if ne get g_sp_pop 0 POP_NONE
+ret 0
+end
+if ne get g_fp_open 0 0
+ret 0
+end
+if eq ui_inrc get g_sp_mx 0 get g_sp_my 0 cv_x cv_y cv_w lw cv_h lh 1
+ret 1
+end
+ret 0
+end
+
+fn sp_emit_brush lw uint lh uint to void
+if eq brush_on lw lh 0
+ret
+end
+sr = div mul get g_msk_rad 0 get g_cv_zoom 0 1024
+sc = get g_scale 0
+if eq sc 0
+sc = uint 120
+end
+sr = div mul sr 120 sc
+if lt sr 4
+sr = uint 4
+end
+if gt sr 254
+sr = uint 254
+end
+mx = get g_sp_mx 0
+my = get g_sp_my 0
+dl_push CMD_BRUSH sr 0 mx my 0 0 0
+end
+
+note Overlay the brush circle on the framebuffer after a partial canvas blit (no CMD_CLR, so nothing else is touched)
+fn sp_draw_brush_overlay lw uint lh uint to void
+if eq brush_on lw lh 0
+ret
+end
+dl_reset
+sp_emit_brush lw lh
+ign = dl_replay_fb lw lh get g_fb_w 0 get g_fb_h 0 get g_scale 0
+end
+
+fn sp_emit_frame lw uint lh uint to void
+put g_ui_lw 0 lw
+sp_sync_flags
+dl_reset
+dl_clear COL_BG
+cw = sp_cw lw
+
+note Center image canvas
+dl_img 0 cv_y cw cv_h lh 8 255 0
+
+note Chrome (hidden in Tab full-canvas mode)
+sp_emit_topbar cw
+sp_emit_maskbar lw lh
+sp_emit_composer lw lh
+sp_emit_toast lw lh
+sp_emit_filmstrip cw lh
+sp_emit_inspector lw lh
+sp_emit_popups lw lh
+fp_render lw lh
+sp_emit_tip lw lh
+sp_emit_brush lw lh
+end
+
+note ============================================================
+note Interaction controller (mouse, wheel, keyboard, focus fields)
+note ============================================================
+
+fn sp_field_key foc uint code uint mods uint to uint
+ctrl = and mods 4
+sh = and mods 1
+n = ulong 0
+cap = ulong 31
+dig = uint 0
+if eq foc FOC_SEED
+n = get g_sd_seed_len 0
+cap = ulong 31
+dig = uint 1
+end
+if eq foc FOC_LORA
+n = get g_sd_lora_len 0
+cap = ulong 127
+end
+if eq foc FOC_NEG
+n = get g_sd_neg_len 0
+cap = ulong 1023
+end
+if eq code 14
+if ne get g_sp_fld_fresh 0 0
+put g_sp_fld_fresh 0 0
+if eq foc FOC_SEED
+put g_sd_seed_len 0 0
+end
+if eq foc FOC_LORA
+put g_sd_lora_len 0 0
+end
+if eq foc FOC_NEG
+put g_sd_neg_len 0 0
+end
+ret 1
+end
+if gt n 0
+if eq foc FOC_SEED
+put g_sd_seed_len 0 sub n 1
+end
+if eq foc FOC_LORA
+put g_sd_lora_len 0 sub n 1
+end
+if eq foc FOC_NEG
+put g_sd_neg_len 0 sub n 1
+end
+ret 1
+end
+ret 0
+end
+if eq code 1
+put g_sp_focus 0 FOC_PROMPT
+ret 1
+end
+if and ne ctrl 0 eq code 30
+if eq foc FOC_SEED
+put g_sd_seed_len 0 0
+end
+if eq foc FOC_LORA
+put g_sd_lora_len 0 0
+end
+if eq foc FOC_NEG
+put g_sd_neg_len 0 0
+end
+ret 1
+end
+if eq ctrl 0
+ch = evdev_char code sh
+if ne ch 0
+if ne get g_sp_fld_fresh 0 0
+put g_sp_fld_fresh 0 0
+if eq foc FOC_SEED
+put g_sd_seed_len 0 0
+n = ulong 0
+end
+if eq foc FOC_LORA
+put g_sd_lora_len 0 0
+n = ulong 0
+end
+if eq foc FOC_NEG
+put g_sd_neg_len 0 0
+n = ulong 0
+end
+end
+if ne dig 0
+if or lt ch 48 gt ch 57
+ret 0
+end
+end
+if lt n cap
+if eq foc FOC_SEED
+put g_sd_seed_buf n ch
+put g_sd_seed_len 0 add n 1
+end
+if eq foc FOC_LORA
+put g_sd_lora_buf n ch
+put g_sd_lora_len 0 add n 1
+end
+if eq foc FOC_NEG
+put g_sd_neg_buf n ch
+put g_sd_neg_len 0 add n 1
+end
+ret 1
+end
+end
+end
+ret 0
+end
+
+fn sp_set_ref_from_cur to void
+if eq get g_img_ok 0 0
+ret
+end
+pl = get g_img_plen 0
+i = ulong 0
+while and lt i pl lt i 1020 bound 1024
+put g_sd_ref_path i get g_img_path i
+i = add i 1
+end
+put g_sd_ref_len 0 pl
+end
+
+fn sp_handle_popup_click mx uint my uint lw uint lh uint to uint
+pop = get g_sp_pop 0
+if eq pop POP_NONE
+ret 0
+end
+px = get g_sp_pop_x 0
+py = get g_sp_pop_y 0
+
+if eq pop POP_MODEL
+cnt = get g_sd_pr_cnt 0
+pw = uint 180
+ph = add mul add cnt 1 28 20
+if lt py ph
+py = ph
+end
+by = sub py ph
+if eq ui_inrc mx my px by pw ph 1
+iy = add by 8
+i = uint 0
+while lt i cnt bound 16
+if eq ui_inrc mx my add px 6 iy sub pw 12 26 1
+sd_switch_model i
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+iy = add iy 28
+i = add i 1
+end
+iy = add iy 6
+if eq ui_inrc mx my add px 6 iy sub pw 12 26 1
+sd_unload_vram
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+end
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+
+if eq pop POP_EDIT
+pw = uint 230
+ph = add mul uint 3 28 18
+if lt py ph
+py = ph
+end
+by = sub py ph
+if eq ui_inrc mx my px by pw ph 1
+iy = add by 8
+if eq ui_inrc mx my px iy pw 28 1
+if or or ne get g_msk_on 0 0 gt get g_msk_cnt 0 0 ne get g_sp_maskbar_on 0 0
+put g_msk_on 0 0
+msk_clear
+else
+put g_msk_on 0 1
+end
+sp_sync_flags
+cv_fit lw lh
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+iy = add iy 28
+if eq ui_inrc mx my px iy pw 28 1
+if ne sp_ref_is_cur 0
+put g_sd_ref_len 0 0
+else
+sp_set_ref_from_cur
+end
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+iy = add iy 28
+if eq ui_inrc mx my px iy pw 28 1
+if and gt get g_sd_ref_len 0 0 eq sp_ref_is_cur 0
+put g_sd_ref_len 0 0
+else
+fp_open
+end
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+end
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+
+if eq pop POP_CTX
+pw = uint 170
+ph = uint 106
+if gt add px pw lw
+px = sub lw pw
+end
+if lt py ph
+py = ph
+end
+by = sub py ph
+cidx = get g_sp_ctx_idx 0
+if eq ui_inrc mx my px by pw ph 1
+iy = add by 8
+if eq ui_inrc mx my add px 6 iy sub pw 12 26 1
+if ge cidx 0
+pl = gal_build_item_path ulong uint cidx
+k = ulong 0
+while and lt k pl lt k 1020 bound 1024
+put g_sd_ref_path k get g_tmp_path k
+k = add k 1
+end
+put g_sd_ref_len 0 pl
+end
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+iy = add iy 28
+if eq ui_inrc mx my add px 6 iy sub pw 12 26 1
+if ge cidx 0
+gal_select cidx lw lh
+sd_apply_current_recipe 0
+end
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+iy = add iy 34
+if eq ui_inrc mx my add px 6 iy sub pw 12 26 1
+if ge cidx 0
+sd_delete_recipe cidx lw lh
+end
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+end
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+ret 0
+end
+
+note Area-preserving ratio dims: ret nw | nh<<32. k: 0 9:16, 1 3:4, 2 1:1, 3 4:3, 4 16:9
+fn sp_ratio_dims k uint a ulong to ulong
+rw = ulong 1
+rh = ulong 1
+if eq k 0
+rw = ulong 9
+rh = ulong 16
+end
+if eq k 1
+rw = ulong 3
+rh = ulong 4
+end
+if eq k 3
+rw = ulong 4
+rh = ulong 3
+end
+if eq k 4
+rw = ulong 16
+rh = ulong 9
+end
+if lt a 262144
+a = ulong 262144
+end
+nw = ulong 0
+while le mul add nw 1 add nw 1 div mul a rw rh bound 8192
+nw = add nw 1
+end
+nh = ulong 0
+while le mul add nh 1 add nh 1 div mul a rh rw bound 8192
+nh = add nh 1
+end
+nw = mul div add nw 32 64 64
+nh = mul div add nh 32 64 64
+if lt nw 64
+nw = ulong 64
+end
+if lt nh 64
+nh = ulong 64
+end
+ret or nw shl nh 32
+end
+
+fn sp_handle_insp_click mx uint my uint lw uint lh uint to uint
+iw = sp_insp_w lw
+if eq iw 0
+ret 0
+end
+ix = sp_cw lw
+if lt mx ix
+ret 0
+end
+pad = uint 16
+x = add ix pad
+w = sub iw mul pad 2
+
+if ne sp_num_focused 0
+sp_num_commit
+end
+
+note Header Reset / Close
+if and ge my 12 lt my 44
+if ge mx sub add x w 26
+put g_sp_tuning 0 0
+put g_sp_focus 0 FOC_PROMPT
+ret 1
+end
+if ge mx sub add x w 86
+sd_reset_options
+ret 8
+end
+ret 1
+end
+
+note Aspect ratio pills (y = 52..78)
+if and ge my 52 lt my 80
+rbw = div sub w 20 5
+k = uint 0
+while lt k 5 bound 5
+rx = add x mul k add rbw 5
+if eq ui_inrc mx my rx 52 rbw 26 1
+rd = sp_ratio_dims k mul ulong get g_sd_w 0 ulong get g_sd_h 0
+put g_sd_w 0 uint and rd 4294967295
+put g_sd_h 0 uint shr rd 32
+ret 1
+end
+k = add k 1
+end
+ret 1
+end
+
+vx = add x 86
+vw = sub w 86
+note Width row y=90..118
+if eq ui_inrc mx my vx 90 vw 28 1
+if lt mx add vx 30
+sp_dial_step FOC_W -1
+sp_dial_refocus FOC_W get g_dial_prev 0
+else
+if ge mx sub add vx vw 30
+sp_dial_step FOC_W 1
+sp_dial_refocus FOC_W get g_dial_prev 0
+else
+sp_scrub_arm FOC_W mx
+end
+end
+ret 1
+end
+note Height row y=126..154
+if eq ui_inrc mx my vx 126 vw 28 1
+if lt mx add vx 30
+sp_dial_step FOC_H -1
+sp_dial_refocus FOC_H get g_dial_prev 0
+else
+if ge mx sub add vx vw 30
+sp_dial_step FOC_H 1
+sp_dial_refocus FOC_H get g_dial_prev 0
+else
+sp_scrub_arm FOC_H mx
+end
+end
+ret 1
+end
+note Steps row y=162..190
+if eq ui_inrc mx my vx 162 vw 28 1
+if lt mx add vx 30
+sp_dial_step FOC_STEPS -1
+sp_dial_refocus FOC_STEPS get g_dial_prev 0
+else
+if ge mx sub add vx vw 30
+sp_dial_step FOC_STEPS 1
+sp_dial_refocus FOC_STEPS get g_dial_prev 0
+else
+sp_scrub_arm FOC_STEPS mx
+end
+end
+ret 1
+end
+note Seed row y=198..226
+if eq ui_inrc mx my vx 198 vw 28 1
+if and gt get g_sd_seed_len 0 0 gt get g_hb_sdx_x 0 0
+if eq ui_inrc mx my get g_hb_sdx_x 0 198 22 28 1
+put g_sd_seed_len 0 0
+ret 1
+end
+end
+put g_sp_focus 0 FOC_SEED
+if ge get g_opt_clk_n 0 2
+put g_sp_fld_fresh 0 1
+else
+put g_sp_fld_fresh 0 0
+end
+ret 1
+end
+
+note Advanced toggle
+advy = get g_hb_in_adv_y 0
+if and gt advy 0 and ge my advy lt my add advy 24
+if eq get g_sp_adv 0 0
+put g_sp_adv 0 1
+else
+put g_sp_adv 0 0
+end
+ret 8
+end
+
+if ne get g_sp_adv 0 0
+y0 = add advy 28
+if eq ui_inrc mx my vx y0 vw 28 1
+if lt mx add vx 30
+sp_dial_step FOC_CFG -1
+sp_dial_refocus FOC_CFG get g_dial_prev 0
+else
+if ge mx sub add vx vw 30
+sp_dial_step FOC_CFG 1
+sp_dial_refocus FOC_CFG get g_dial_prev 0
+else
+sp_scrub_arm FOC_CFG mx
+end
+end
+ret 1
+end
+y1 = add y0 36
+if eq ui_inrc mx my vx y1 vw 28 1
+if lt mx add vx 30
+sp_dial_step FOC_BATCH -1
+sp_dial_refocus FOC_BATCH get g_dial_prev 0
+else
+if ge mx sub add vx vw 30
+sp_dial_step FOC_BATCH 1
+sp_dial_refocus FOC_BATCH get g_dial_prev 0
+else
+sp_scrub_arm FOC_BATCH mx
+end
+end
+ret 1
+end
+y2 = add y1 36
+if eq ui_inrc mx my vx y2 vw 28 1
+put g_sp_focus 0 FOC_LORA
+if ge get g_opt_clk_n 0 2
+put g_sp_fld_fresh 0 1
+else
+put g_sp_fld_fresh 0 0
+end
+ret 1
+end
+y3 = add y2 60
+if eq ui_inrc mx my x y3 w 56 1
+put g_sp_focus 0 FOC_NEG
+put g_sp_fld_fresh 0 0
+if ge get g_opt_clk_n 0 2
+put g_sp_fld_fresh 0 1
+end
+ret 1
+end
+end
+
+note Selected Prompt Use prompt / Copy
+pry = get g_hb_in_pr_y 0
+if and gt pry 0 and ge my pry lt my add pry 28
+if eq ui_inrc mx my get g_hb_in_cpy_x 0 pry 26 26 1
+put g_sp_copy_req 0 1
+sp_set_toast t_in_copied 2000
+ret 1
+end
+if eq ui_inrc mx my get g_hb_in_use_x 0 pry get g_hb_in_use_w 0 26 1
+sd_apply_current_recipe 0
+ret 1
+end
+end
+ret 1
+end
+
+fn sp_handle_move mx uint my uint lw uint lh uint to uint
+put g_sp_mx 0 mx
+put g_sp_my 0 my
+if ne get g_sp_scrub_foc 0 0
+c0 = sp_chip_sig
+sp_scrub_move mx
+if ne sp_opt_is_num get g_sp_scrub_foc 0 0
+ret sp_insp_dirty c0
+end
+ret 1
+end
+if ne get g_sp_drag_hue 0 0
+hx = get g_hb_hue_x 0
+dx = int 0
+if gt mx hx
+dx = int sub mx hx
+end
+if gt dx 96
+dx = int 96
+end
+put g_msk_hue 0 div mul uint dx 360 96
+msk_update_rgb
+ret 1
+end
+if ne get g_msk_boxing 0 0
+pt = cv_screen_to_img mx my lw lh
+if ne pt 18446744073709551615
+put g_msk_bx1 0 int and pt 4294967295
+put g_msk_by1 0 int shr pt 32
+ret 2
+end
+ret 0
+end
+if ne get g_msk_drag 0 0
+pt = cv_screen_to_img mx my lw lh
+if ne pt 18446744073709551615
+ix = int and pt 4294967295
+iy = int shr pt 32
+msk_stamp_line get g_msk_lx 0 get g_msk_ly 0 ix iy get g_msk_val 0
+put g_msk_lx 0 ix
+put g_msk_ly 0 iy
+ret 3
+end
+ret 0
+end
+if ne get g_cv_pan_drag 0 0
+dx = sub int mx get g_cv_pan_mx 0
+dy = sub int my get g_cv_pan_my 0
+put g_cv_pan_x 0 add get g_cv_pan_x 0 dx
+put g_cv_pan_y 0 add get g_cv_pan_y 0 dy
+put g_cv_pan_mx 0 int mx
+put g_cv_pan_my 0 int my
+ret 2
+end
+nh = cv_strip_hit mx my lw lh
+if ne nh get g_gal_hov 0
+put g_gal_hov 0 nh
+ret 1
+end
+tid = sp_tip_pick mx my lw lh
+if ne tid get g_tip_seen 0
+put g_tip_seen 0 tid
+ret 1
+end
+if eq tid 19
+ret 1
+end
+if ne get g_sp_pop 0 POP_NONE
+ret 1
+end
+bh = brush_on lw lh
+if or ne bh 0 ne bh get g_brush_hov 0
+put g_brush_hov 0 bh
+ret 2
+end
+ret 0
+end
+
+fn sp_handle_btn btn uint bst uint mx uint my uint lw uint lh uint mods uint to uint
+put g_sp_mx 0 mx
+put g_sp_my 0 my
+c0 = sp_chip_sig
+sf0 = get g_sp_scrub_foc 0
+put g_dial_prev 0 get g_sp_focus 0
+if and eq btn 272 ne bst 0
+clk_now = ulong monons
+odx = sub int mx int get g_opt_clk_x 0
+if lt odx 0
+odx = sub 0 odx
+end
+ody = sub int my int get g_opt_clk_y 0
+if lt ody 0
+ody = sub 0 ody
+end
+if and gt get g_opt_clk_n 0 0 and le sub clk_now get g_opt_clk_t 0 500000000 and le odx 12 le ody 12
+put g_opt_clk_n 0 add get g_opt_clk_n 0 1
+else
+put g_opt_clk_n 0 1
+end
+put g_opt_clk_t 0 clk_now
+put g_opt_clk_x 0 mx
+put g_opt_clk_y 0 my
+end
+if and eq bst 1 ne sp_num_focused 0
+if lt mx sp_cw lw
+sp_num_commit
+end
+end
+if eq bst 0
+if ne sp_scrub_release 0
+if ne sp_opt_is_num sf0 0
+ret sp_insp_dirty c0
+end
+ret 1
+end
+if ne get g_sp_drag_hue 0 0
+put g_sp_drag_hue 0 0
+ret 1
+end
+if ne get g_msk_boxing 0 0
+put g_msk_boxing 0 0
+msk_stamp_rect get g_msk_bx0 0 get g_msk_by0 0 get g_msk_bx1 0 get g_msk_by1 0 get g_msk_val 0
+ret 1
+end
+was_d = or get g_msk_drag 0 get g_cv_pan_drag 0
+put g_msk_drag 0 0
+put g_cv_pan_drag 0 0
+if ne was_d 0
+ret 1
+end
+ret 0
+end
+
+note Close/handle open popups first
+if ne get g_sp_pop 0 POP_NONE
+ret sp_handle_popup_click mx my lw lh
+end
+
+note Right-click on filmstrip opens context menu
+if eq btn 273
+si = cv_strip_hit mx my lw lh
+if ge si 0
+put g_sp_pop 0 POP_CTX
+put g_sp_pop_x 0 mx
+put g_sp_pop_y 0 my
+put g_sp_ctx_idx 0 si
+ret 1
+end
+end
+
+if eq btn 272
+note Error banner dismiss
+if and gt get g_hb_err_w 0 0 eq ui_inrc mx my get g_hb_err_x 0 get g_hb_err_y 0 get g_hb_err_w 0 get g_hb_err_h 0 1
+sp_clear_err
+ret 1
+end
+
+note Inspector panel clicks
+ic = sp_handle_insp_click mx my lw lh
+if ne ic 0
+if or or eq get g_sp_tuning 0 0 eq ic 8 ne sp_chip_sig c0
+ret 1
+end
+if ne c0 0
+ret 8
+end
+ret 7
+end
+
+note Top bar seed lock / zoom reset
+if and eq get g_sp_full 0 0 lt my sp_top_h
+if and gt get g_hb_seed_w 0 0 eq ui_inrc mx my get g_hb_seed_x 0 14 get g_hb_seed_w 0 24 1
+if ne sp_seed_is_locked 0
+put g_sd_seed_len 0 0
+else
+cn = get g_cur_seed_n 0
+i = ulong 0
+while lt i cn bound 32
+put g_sd_seed_buf i get g_cur_seed i
+i = add i 1
+end
+put g_sd_seed_len 0 cn
+end
+ret 1
+end
+if and gt get g_hb_zoom_w 0 0 eq ui_inrc mx my get g_hb_zoom_x 0 14 get g_hb_zoom_w 0 24 1
+cv_reset_view lw lh
+ret 1
+end
+ret 0
+end
+
+note Mask bar clicks
+if ne get g_sp_maskbar_on 0 0
+cx = sp_card_x lw
+cw = sp_card_w lw
+mby = sp_maskbar_y lh
+if eq ui_inrc mx my cx mby cw 48 1
+by = add mby 10
+if eq ui_inrc mx my add cx 12 by 60 28 1
+put g_msk_box 0 0
+ret 1
+end
+if eq ui_inrc mx my get g_hb_mb_bx_x 0 by 50 28 1
+put g_msk_box 0 1
+ret 1
+end
+if and gt get g_hb_mb_rd_x 0 0 eq ui_inrc mx my get g_hb_mb_rd_x 0 by 24 28 1
+sp_dial_step FOC_BRUSH -1
+sp_dial_refocus FOC_BRUSH get g_dial_prev 0
+ret 1
+end
+if and gt get g_hb_mb_ri_x 0 0 eq ui_inrc mx my get g_hb_mb_ri_x 0 by 24 28 1
+sp_dial_step FOC_BRUSH 1
+sp_dial_refocus FOC_BRUSH get g_dial_prev 0
+ret 1
+end
+if and gt get g_hb_mb_rd_x 0 0 eq ui_inrc mx my add get g_hb_mb_rd_x 0 26 by 52 28 1
+sp_scrub_arm FOC_BRUSH mx
+ret 1
+end
+if eq ui_inrc mx my add get g_hb_mb_sd_x 0 26 by 46 28 1
+sp_scrub_arm FOC_STR mx
+ret 1
+end
+if eq ui_inrc mx my get g_hb_mb_sd_x 0 by 24 28 1
+sp_dial_step FOC_STR -1
+sp_dial_refocus FOC_STR get g_dial_prev 0
+ret 1
+end
+if eq ui_inrc mx my get g_hb_mb_si_x 0 by 24 28 1
+sp_dial_step FOC_STR 1
+sp_dial_refocus FOC_STR get g_dial_prev 0
+ret 1
+end
+if eq ui_inrc mx my get g_hb_hue_x 0 sub get g_hb_hue_y 0 4 96 22 1
+put g_sp_drag_hue 0 1
+dx = sub mx get g_hb_hue_x 0
+put g_msk_hue 0 div mul dx 360 96
+msk_update_rgb
+ret 1
+end
+if eq ui_inrc mx my get g_hb_mb_clr_x 0 by 62 28 1
+msk_clear
+ret 1
+end
+if eq ui_inrc mx my get g_hb_mb_save_x 0 by 62 28 1
+ign = msk_save_note
+ret 1
+end
+if and gt get g_hb_mb_cls_x 0 0 eq ui_inrc mx my get g_hb_mb_cls_x 0 by 68 28 1
+put g_msk_on 0 0
+ret 1
+end
+ret 1
+end
+end
+
+note Composer card clicks
+if eq get g_sp_full 0 0
+cx = sp_card_x lw
+cy = sp_card_y lh
+cw = sp_card_w lw
+ch = sp_card_h
+if eq ui_inrc mx my cx cy cw ch 1
+tby = sub add cy ch 42
+note Chips row dismiss
+if ne get g_sp_chips_on 0 0
+chy = sp_chips_y lh
+if and gt get g_hb_ch_ref_w 0 0 eq ui_inrc mx my get g_hb_ch_ref_x 0 chy get g_hb_ch_ref_w 0 26 1
+put g_sd_ref_len 0 0
+ret 1
+end
+if and gt get g_hb_ch_sd_w 0 0 eq ui_inrc mx my get g_hb_ch_sd_x 0 chy get g_hb_ch_sd_w 0 26 1
+put g_sd_seed_len 0 0
+ret 1
+end
+if and gt get g_hb_ch_mk_w 0 0 eq ui_inrc mx my get g_hb_ch_mk_x 0 chy get g_hb_ch_mk_w 0 26 1
+msk_clear
+ret 1
+end
+end
+note Toolbar buttons
+if eq ui_inrc mx my get g_hb_mod_x 0 tby get g_hb_mod_w 0 30 1
+put g_sp_pop 0 POP_MODEL
+put g_sp_pop_x 0 get g_hb_mod_x 0
+put g_sp_pop_y 0 sub tby 8
+ret 1
+end
+if eq ui_inrc mx my get g_hb_ed_x 0 tby get g_hb_ed_w 0 30 1
+put g_sp_pop 0 POP_EDIT
+put g_sp_pop_x 0 get g_hb_ed_x 0
+put g_sp_pop_y 0 sub tby 8
+ret 1
+end
+if eq ui_inrc mx my get g_hb_opt_x 0 tby get g_hb_opt_w 0 30 1
+if eq get g_sp_tuning 0 0
+put g_sp_tuning 0 1
+else
+put g_sp_tuning 0 0
+end
+sp_sync_flags
+cv_fit lw lh
+ret 1
+end
+if and gt get g_hb_can_w 0 0 eq ui_inrc mx my get g_hb_can_x 0 tby get g_hb_can_w 0 30 1
+sd_cancel_generation
+ret 1
+end
+if eq ui_inrc mx my get g_hb_gen_x 0 tby get g_hb_gen_w 0 30 1
+is_ed = uint 0
+if and gt get g_msk_cnt 0 0 ne get g_img_ok 0 0
+is_ed = uint 1
+end
+ign = sd_submit_job is_ed
+ret 1
+end
+note Otherwise focus prompt editor
+put g_sp_focus 0 FOC_PROMPT
+put g_ed_foc 0 1
+ret 6
+end
+end
+
+note Filmstrip left-click
+si = cv_strip_hit mx my lw lh
+if ge si 0
+gal_select si lw lh
+ret 1
+end
+end
+
+note Center image canvas clicks (mask paint/box or pan)
+if eq ui_inrc mx my cv_x cv_y cv_w lw cv_h lh 1
+if eq get g_img_ok 0 0
+ret 0
+end
+if and ne get g_msk_on 0 0 or eq btn 272 eq btn 273
+val = uchar 255
+if or eq btn 273 ne and mods 1 0
+val = uchar 0
+end
+pt = cv_screen_to_img mx my lw lh
+if ne pt 18446744073709551615
+ix = int and pt 4294967295
+iy = int shr pt 32
+if ne get g_msk_box 0 0
+put g_msk_boxing 0 1
+put g_msk_val 0 val
+put g_msk_bx0 0 ix
+put g_msk_by0 0 iy
+put g_msk_bx1 0 ix
+put g_msk_by1 0 iy
+ret 2
+else
+put g_msk_drag 0 1
+put g_msk_val 0 val
+put g_msk_lx 0 ix
+put g_msk_ly 0 iy
+msk_stamp_circle ix iy int get g_msk_rad 0 val
+ret 3
+end
+end
+ret 0
+end
+if or eq btn 272 or eq btn 273 eq btn 274
+put g_cv_pan_drag 0 1
+put g_cv_pan_mx 0 int mx
+put g_cv_pan_my 0 int my
+ret 2
+end
+end
+ret 0
+end
+
+
+note Step a numeric dial exactly like its -/+ buttons (dir 1 = up, -1 = down)
+fn sp_dial_step foc uint dir int to void
+if eq foc FOC_W
+if gt dir 0
+if lt get g_sd_w 0 4096
+put g_sd_w 0 add get g_sd_w 0 64
+end
+else
+if gt get g_sd_w 0 64
+put g_sd_w 0 sub get g_sd_w 0 64
+end
+end
+end
+if eq foc FOC_H
+if gt dir 0
+if lt get g_sd_h 0 4096
+put g_sd_h 0 add get g_sd_h 0 64
+end
+else
+if gt get g_sd_h 0 64
+put g_sd_h 0 sub get g_sd_h 0 64
+end
+end
+end
+if eq foc FOC_STEPS
+if gt dir 0
+if lt get g_sd_steps 0 100
+put g_sd_steps 0 add get g_sd_steps 0 1
+end
+else
+if gt get g_sd_steps 0 1
+put g_sd_steps 0 sub get g_sd_steps 0 1
+end
+end
+end
+if eq foc FOC_CFG
+if gt dir 0
+if le get g_sd_cfg10 0 295
+put g_sd_cfg10 0 add get g_sd_cfg10 0 5
+end
+else
+if ge get g_sd_cfg10 0 5
+put g_sd_cfg10 0 sub get g_sd_cfg10 0 5
+else
+put g_sd_cfg10 0 0
+end
+end
+end
+if eq foc FOC_BATCH
+if gt dir 0
+if lt get g_sd_batch 0 16
+put g_sd_batch 0 add get g_sd_batch 0 1
+end
+else
+if gt get g_sd_batch 0 1
+put g_sd_batch 0 sub get g_sd_batch 0 1
+end
+end
+end
+if eq foc FOC_BRUSH
+if gt dir 0
+if lt get g_msk_rad 0 100
+put g_msk_rad 0 add get g_msk_rad 0 2
+end
+else
+if gt get g_msk_rad 0 4
+put g_msk_rad 0 sub get g_msk_rad 0 2
+end
+end
+end
+if eq foc FOC_STR
+if gt dir 0
+if le get g_sd_str100 0 95
+put g_sd_str100 0 add get g_sd_str100 0 5
+end
+else
+if ge get g_sd_str100 0 15
+put g_sd_str100 0 sub get g_sd_str100 0 5
+end
+end
+end
+end
+
+note 1 if (mx,my) is inside the value box of dial foc
+fn sp_dial_in foc uint mx uint my uint lw uint lh uint to uint
+if eq foc 11
+if eq get g_sp_maskbar_on 0 0
+ret 0
+end
+ret ui_inrc mx my get g_hb_hue_x 0 sub get g_hb_hue_y 0 4 96 22
+end
+if or eq foc FOC_BRUSH eq foc FOC_STR
+if eq get g_sp_maskbar_on 0 0
+ret 0
+end
+by = add sp_maskbar_y lh 10
+if and eq foc FOC_BRUSH gt get g_hb_mb_rd_x 0 0
+ret ui_inrc mx my add get g_hb_mb_rd_x 0 26 by 52 28
+end
+if eq foc FOC_STR
+ret ui_inrc mx my add get g_hb_mb_sd_x 0 26 by 46 28
+end
+ret 0
+end
+if eq sp_insp_w lw 0
+ret 0
+end
+vx = add add sp_cw lw 16 86
+vw = sub sp_insp_w lw 32
+vx = add vx 32
+vw = sub vw 64
+ry = uint 0
+if eq foc FOC_W
+ry = uint 90
+end
+if eq foc FOC_H
+ry = uint 126
+end
+if eq foc FOC_STEPS
+ry = uint 162
+end
+advy = get g_hb_in_adv_y 0
+if and ne get g_sp_adv 0 0 gt advy 0
+if eq foc FOC_CFG
+ry = add advy 28
+end
+if eq foc FOC_BATCH
+ry = add advy 64
+end
+end
+if eq ry 0
+ret 0
+end
+ret ui_inrc mx my vx ry vw 28
+end
+
+note After -/+ click: keep the dial focused with refreshed select-all buffer
+fn sp_dial_refocus foc uint prev uint to void
+if eq prev foc
+sp_num_seed foc
+put g_sp_focus 0 foc
+end
+end
+
+fn sp_handle_wheel mx uint my uint lw uint lh uint step int mods uint to uint
+foc = get g_sp_focus 0
+hv = uint 0
+hk = uint 4
+while and eq hv 0 le hk 11 bound 8
+if ne sp_dial_in hk mx my lw lh 0
+hv = hk
+end
+hk = add hk 1
+end
+if and ne step 0 ne hv 0
+d = int 1
+if gt step 0
+d = int -1
+end
+if eq hv 11
+hu = rem get g_msk_hue 0 360
+if gt d 0
+hu = rem add hu 15 360
+else
+hu = rem add hu 345 360
+end
+put g_msk_hue 0 hu
+msk_update_rgb
+ret 1
+end
+if ne sp_num_focused 0
+sp_num_commit
+end
+c0 = sp_chip_sig
+sp_dial_step hv d
+if eq foc hv
+sp_num_seed hv
+put g_sp_focus 0 hv
+end
+if or or eq hv FOC_BRUSH eq hv FOC_STR eq hv 11
+ret 1
+end
+ret sp_insp_dirty c0
+end
+if and eq get g_sp_full 0 0 and ne get g_sp_tuning 0 0 ge mx sp_cw lw
+ns = add get g_sp_pr_scrl 0 mul step 4
+if lt ns 0
+ns = int 0
+end
+if gt ns get g_sp_pr_maxs 0
+ns = get g_sp_pr_maxs 0
+end
+put g_sp_pr_scrl 0 ns
+ret 1
+end
+if and eq get g_sp_full 0 0 eq ui_inrc mx my sp_card_x lw sp_card_y lh sp_card_w lw sp_card_h 1
+if and gt get g_ed_maxs 0 0 eq ui_inrc mx my ui_ed_x lw ui_ed_y lh ui_ed_w lw ui_ed_h 1
+ed_scroll mul step 4
+end
+ret 1
+end
+if eq get g_sp_full 0 0
+sh = sp_strip_h
+sy = sub lh sh
+if eq ui_inrc mx my 0 sy sp_cw lw sh 1
+cv_strip_scroll mul step 2 lw
+ret 9
+end
+end
+if eq ui_inrc mx my cv_x cv_y cv_w lw cv_h lh 1
+if and ne get g_msk_on 0 0 ne and mods 4 0
+r = int get g_msk_rad 0
+if lt step 0
+r = add r 2
+else
+r = sub r 2
+end
+if lt r 2
+r = int 2
+end
+if gt r 100
+r = int 100
+end
+put g_msk_rad 0 uint r
+ret 1
+end
+dir = int 1
+if gt step 0
+dir = int -1
+end
+cv_zoom_at mx my lw lh dir
+ret 2
+end
+ret 0
+end
+
+global g_tip_spill uint 1
+
+note Chip presence bits shown in the composer (seed / batch / LoRA / negative)
+fn sp_chip_sig to uint
+v = uint 0
+if gt get g_sd_seed_len 0 0
+v = or v 1
+end
+if gt get g_sd_batch 0 1
+v = or v 2
+end
+if gt get g_sd_lora_len 0 0
+v = or v 4
+end
+if gt get g_sd_neg_len 0 0
+v = or v 8
+end
+ret v
+end
+
+note 7 = only the Options drawer changed; 1 = full redraw (chip presence changed)
+fn sp_insp_dirty c0 uint to uint
+if ne sp_chip_sig c0
+ret 1
+end
+if ne c0 0
+ret 8
+end
+ret 7
+end
+
+fn sp_opt_foc_any to uint
+f = get g_sp_focus 0
+if or or eq f FOC_W eq f FOC_H or eq f FOC_STEPS eq f FOC_SEED
+ret 1
+end
+if or or eq f FOC_CFG eq f FOC_BATCH or eq f FOC_LORA eq f FOC_NEG
+ret 1
+end
+ret 0
+end
+
+fn sp_opt_is_num f uint to uint
+if or or or eq f FOC_W eq f FOC_H eq f FOC_STEPS or eq f FOC_CFG eq f FOC_BATCH
+ret 1
+end
+ret 0
+end
+
+note Tab inside Options: commit current field, focus next visible field, select all
+fn sp_opt_tab to void
+f = get g_sp_focus 0
+if ne sp_opt_is_num f 0
+sp_num_commit
+end
+nx = FOC_W
+if eq f FOC_W
+nx = FOC_H
+end
+if eq f FOC_H
+nx = FOC_STEPS
+end
+if eq f FOC_STEPS
+nx = FOC_SEED
+end
+if and eq f FOC_SEED ne get g_sp_adv 0 0
+nx = FOC_CFG
+end
+if eq f FOC_CFG
+nx = FOC_BATCH
+end
+if eq f FOC_BATCH
+nx = FOC_LORA
+end
+if eq f FOC_LORA
+nx = FOC_NEG
+end
+if ne sp_opt_is_num nx 0
+sp_num_begin nx
+else
+put g_sp_focus 0 nx
+put g_sp_fld_fresh 0 1
+end
+end
+
+note 1 if the current tooltip would draw left of the Options drawer
+fn sp_tip_crosses lw uint lh uint to uint
+id = sp_tip_pick get g_sp_mx 0 get g_sp_my 0 lw lh
+if eq id 0
+ret 0
+end
+tip_build id get g_sp_mx 0 lw lh
+if eq get g_tip_n 0 0
+ret 0
+end
+maxw = uint 280
+if gt maxw sub lw 36
+maxw = sub lw 36
+end
+put g_tip_lines 0 0
+put g_tip_maxlw 0 0
+st = ulong 0
+while le st get g_tip_n 0 bound 64
+en = tip_line_end st maxw
+lw1 = fb_measure_utf8 g_tip_buf st sub en st 13
+if gt lw1 get g_tip_maxlw 0
+put g_tip_maxlw 0 lw1
+end
+put g_tip_lines 0 add get g_tip_lines 0 1
+if ge get g_tip_next 0 get g_tip_n 0
+st = add get g_tip_n 0 1
+else
+st = get g_tip_next 0
+end
+end
+tw = add get g_tip_maxlw 0 20
+tx = get g_tip_ax 0
+if gt get g_tip_aw 0 tw
+tx = add tx div sub get g_tip_aw 0 tw 2
+else
+if gt tw get g_tip_aw 0
+if gt tx div sub tw get g_tip_aw 0 2
+tx = sub tx div sub tw get g_tip_aw 0 2
+else
+tx = uint 0
+end
+end
+end
+if gt add tx tw lw
+tx = sub lw tw
+end
+if lt tx sp_cw lw
+ret 1
+end
+ret 0
+end
+
+fn sp_handle_key code uint mods uint lw uint lh uint to uint
+ctrl = and mods 4
+note Ctrl+Enter -> Generate / Edit Masked
+if and ne ctrl 0 eq code 28
+is_ed = uint 0
+if and gt get g_msk_cnt 0 0 ne get g_img_ok 0 0
+is_ed = uint 1
+end
+ign = sd_submit_job is_ed
+ret 1
+end
+note Ctrl+L -> focus prompt
+if and ne ctrl 0 eq code 38
+put g_sp_full 0 0
+put g_sp_focus 0 FOC_PROMPT
+put g_ed_foc 0 1
+ret 1
+end
+note Ctrl+B -> toggle Options
+if and ne ctrl 0 eq code 48
+put g_sp_full 0 0
+if eq get g_sp_tuning 0 0
+put g_sp_tuning 0 1
+else
+put g_sp_tuning 0 0
+end
+ret 1
+end
+note Ctrl+E -> toggle Edit popup
+if and ne ctrl 0 eq code 18
+if eq get g_sp_pop 0 POP_EDIT
+put g_sp_pop 0 POP_NONE
+else
+put g_sp_full 0 0
+put g_sp_pop 0 POP_EDIT
+put g_sp_pop_x 0 get g_hb_ed_x 0
+put g_sp_pop_y 0 sub sub add sp_card_y lh sp_card_h 42 8
+end
+ret 1
+end
+note Ctrl+S -> save mask note
+if and ne ctrl 0 eq code 31
+if and gt get g_msk_cnt 0 0 ne get g_img_ok 0 0
+ign = msk_save_note
+ret 1
+end
+end
+note Esc -> close one layer per press: picker/popup, field edit, generation, mask, Options
+if eq code 1
+if ne get g_fp_open 0 0
+put g_fp_open 0 0
+ret 1
+end
+if ne get g_sp_pop 0 POP_NONE
+put g_sp_pop 0 POP_NONE
+ret 1
+end
+if ne sp_num_focused 0
+sp_num_cancel
+ret 1
+end
+if or or eq get g_sp_focus 0 FOC_SEED eq get g_sp_focus 0 FOC_LORA eq get g_sp_focus 0 FOC_NEG
+put g_sp_focus 0 FOC_PROMPT
+ret 1
+end
+if ne get g_sd_state 0 SD_ST_IDLE
+sd_cancel_generation
+ret 1
+end
+if ne get g_msk_on 0 0
+put g_msk_on 0 0
+ret 1
+end
+if ne get g_sp_tuning 0 0
+put g_sp_tuning 0 0
+put g_sp_focus 0 FOC_PROMPT
+ret 1
+end
+ret 0
+end
+note Tab inside an Options field cycles Options fields
+if and eq code 15 ne sp_opt_foc_any 0
+c0 = sp_chip_sig
+sp_opt_tab
+ret sp_insp_dirty c0
+end
+note Numeric option fields when focused
+if ne sp_num_focused 0
+c0 = sp_chip_sig
+f0 = get g_sp_focus 0
+r = sp_num_key code mods
+if and ne r 0 ne sp_opt_is_num f0 0
+ret sp_insp_dirty c0
+end
+ret r
+end
+note Inspector text fields when focused
+foc = get g_sp_focus 0
+if or or eq foc FOC_SEED eq foc FOC_LORA eq foc FOC_NEG
+c0 = sp_chip_sig
+r = sp_field_key foc code mods
+if ne r 0
+ret sp_insp_dirty c0
+end
+ret 0
+end
+note Non-typing global shortcuts (when prompt unfocused or Tab)
+if eq code 15
+if eq get g_sp_full 0 0
+put g_sp_full 0 1
+else
+put g_sp_full 0 0
+end
+cv_fit lw lh
+ret 1
+end
+if eq get g_ed_foc 0 0
+if eq code 35
+if eq get g_msk_on 0 0
+put g_msk_on 0 1
+else
+put g_msk_on 0 0
+end
+ret 1
+end
+if eq code 53
+put g_sp_full 0 0
+put g_sp_focus 0 FOC_PROMPT
+put g_ed_foc 0 1
+ret 1
+end
+if and ne get g_msk_on 0 0 eq code 26
+if gt get g_msk_rad 0 4
+put g_msk_rad 0 sub get g_msk_rad 0 2
+end
+ret 1
+end
+if and ne get g_msk_on 0 0 eq code 27
+if lt get g_msk_rad 0 100
+put g_msk_rad 0 add get g_msk_rad 0 2
+end
+ret 1
+end
+if eq code 11
+cv_reset_view lw lh
+ret 1
+end
+if and eq code 105 gt get g_gal_cnt 0 0
+if gt get g_gal_sel 0 0
+gal_select sub get g_gal_sel 0 1 lw lh
+ret 1
+end
+end
+if and eq code 106 gt get g_gal_cnt 0 0
+if lt add get g_gal_sel 0 1 int get g_gal_cnt 0
+gal_select add get g_gal_sel 0 1 lw lh
+ret 1
+end
+end
+end
+ret 0
+end
+
+fn sp_cursor_at mx uint my uint lw uint lh uint to uint
+if ne get g_fp_open 0 0
+ret fp_cursor_at mx my lw lh
+end
+if eq get g_sp_full 0 0
+if eq ui_inrc mx my ui_ed_x lw ui_ed_y lh ui_ed_w lw ui_ed_h 1
+ret CUR_TXT
+end
+if ge cv_strip_hit mx my lw lh 0
+ret CUR_PTR
+end
+end
+if and ne get g_msk_on 0 0 eq ui_inrc mx my cv_x cv_y cv_w lw cv_h lh 1
+ret CUR_DEF
+end
+ret CUR_DEF
+end

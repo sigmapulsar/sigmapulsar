@@ -1,0 +1,345 @@
+target x86linux
+om2
+
+note omimg 01_io.om: file I/O, dynamic pools, endian helpers, CRC32, Adler-32.
+
+const O_RDONLY int 0
+const O_WRONLY int 1
+const O_CREAT int 64
+const O_TRUNC int 512
+const MODE_0644 int 420
+const SEEK_SET int 0
+const SEEK_END int 2
+
+const FMT_NONE ulong 0
+const FMT_PNG ulong 1
+const FMT_QOI ulong 2
+const FMT_BMP ulong 3
+const FMT_PPM ulong 4
+const FMT_TGA ulong 5
+
+global g_in uchar *
+global g_in_len ulong 1
+
+global g_rgba uchar *
+global g_w ulong 1
+global g_h ulong 1
+global g_ch ulong 1
+
+global g_out uchar *
+global g_out_len ulong 1
+
+global g_idat uchar *
+global g_idat_len ulong 1
+
+global g_inf uchar *
+global g_inf_len ulong 1
+
+global g_crc_tab uint 256
+global g_crc_ready ulong 1
+
+global g_dig uchar 32
+global g_path1 uchar 4096
+global g_path1_n ulong 1
+global g_path2 uchar 4096
+global g_path2_n ulong 1
+
+text t_img_nl "\n"
+text t_sp " "
+text t_x "x"
+text t_ch "ch "
+text t_b "B\n"
+
+fn put_t fd int t view uchar * to void
+n = len t
+p = ulong 0
+while lt p n bound 1000000
+w = write fd t p sub n p
+if le w 0
+break
+end
+p = add p ulong w
+end
+end
+
+fn put_u64 fd int v ulong to void
+if eq v 0
+put g_dig 0 48
+ign = write fd g_dig 0 1
+ret
+end
+k = ulong 0
+n = v
+while gt n 0 bound 32
+put g_dig k uchar add 48 rem n 10
+n = div n 10
+k = add k 1
+end
+i = ulong 0
+while lt i div k 2 bound 16
+j = sub sub k 1 i
+tmp = get g_dig i
+put g_dig i get g_dig j
+put g_dig j tmp
+i = add i 1
+end
+ign = write fd g_dig 0 k
+end
+
+fn file_read_all which ulong to int
+fdl = long -1
+if eq which 1
+fdl = fopen g_path1 0 get g_path1_n 0 O_RDONLY 0
+else
+fdl = fopen g_path2 0 get g_path2_n 0 O_RDONLY 0
+end
+if lt fdl 0
+ret -1
+end
+fd = int fdl
+sz = fseek fd 0 SEEK_END
+if lt sz 0
+ign = fclose fd
+ret -1
+end
+sk = fseek fd 0 SEEK_SET
+if lt sk 0
+ign = fclose fd
+ret -1
+end
+usz = ulong sz
+if gt usz 0
+rc = enlarge g_in usz
+if lt rc 0
+ign = fclose fd
+ret -1
+end
+end
+p = ulong 0
+while lt p usz bound 10000000
+n = read fd g_in p sub usz p
+if le n 0
+ign = fclose fd
+ret -1
+end
+p = add p ulong n
+end
+ign = fclose fd
+put g_in_len 0 usz
+ret 0
+end
+
+fn file_write_all which ulong to int
+fl = or or O_WRONLY O_CREAT O_TRUNC
+fdl = long -1
+if eq which 1
+fdl = fopen g_path1 0 get g_path1_n 0 fl MODE_0644
+else
+fdl = fopen g_path2 0 get g_path2_n 0 fl MODE_0644
+end
+if lt fdl 0
+ret -1
+end
+fd = int fdl
+tot = get g_out_len 0
+p = ulong 0
+while lt p tot bound 10000000
+n = write fd g_out p sub tot p
+if le n 0
+ign = fclose fd
+ret -1
+end
+p = add p ulong n
+end
+ign = fclose fd
+ret 0
+end
+
+fn rd_u16_le off ulong to ulong
+b0 = ulong get g_in off
+b1 = ulong get g_in add off 1
+ret or b0 shl b1 8
+end
+
+fn rd_u32_le off ulong to ulong
+b0 = ulong get g_in off
+b1 = ulong get g_in add off 1
+b2 = ulong get g_in add off 2
+b3 = ulong get g_in add off 3
+ret or or b0 shl b1 8 or shl b2 16 shl b3 24
+end
+
+fn rd_i32_le off ulong to long
+u = rd_u32_le off
+if ge u 2147483648
+ret sub long u 4294967296
+end
+ret long u
+end
+
+fn rd_u16_be off ulong to ulong
+b0 = ulong get g_in off
+b1 = ulong get g_in add off 1
+ret or shl b0 8 b1
+end
+
+fn rd_u32_be off ulong to ulong
+b0 = ulong get g_in off
+b1 = ulong get g_in add off 1
+b2 = ulong get g_in add off 2
+b3 = ulong get g_in add off 3
+ret or or shl b0 24 shl b1 16 or shl b2 8 b3
+end
+
+fn out_reset to void
+put g_out_len 0 0
+end
+
+fn out_reserve n ulong to int
+cur = get g_out_len 0
+need = add cur n
+if gt need len g_out
+cap = len g_out
+if lt cap 65536
+cap = 65536
+end
+while lt cap need bound 64
+cap = mul cap 2
+end
+rc = enlarge g_out cap
+if lt rc 0
+ret -1
+end
+end
+ret 0
+end
+
+fn out_u8 v ulong to void
+p = get g_out_len 0
+put g_out p uchar and v 255
+put g_out_len 0 add p 1
+end
+
+fn out_u16_le v ulong to void
+p = get g_out_len 0
+put g_out p uchar and v 255
+put g_out add p 1 uchar and shr v 8 255
+put g_out_len 0 add p 2
+end
+
+fn out_u32_le v ulong to void
+p = get g_out_len 0
+put g_out p uchar and v 255
+put g_out add p 1 uchar and shr v 8 255
+put g_out add p 2 uchar and shr v 16 255
+put g_out add p 3 uchar and shr v 24 255
+put g_out_len 0 add p 4
+end
+
+fn out_u32_be v ulong to void
+p = get g_out_len 0
+put g_out p uchar and shr v 24 255
+put g_out add p 1 uchar and shr v 16 255
+put g_out add p 2 uchar and shr v 8 255
+put g_out add p 3 uchar and v 255
+put g_out_len 0 add p 4
+end
+
+fn out_put_u32_be pos ulong v ulong to void
+put g_out pos uchar and shr v 24 255
+put g_out add pos 1 uchar and shr v 16 255
+put g_out add pos 2 uchar and shr v 8 255
+put g_out add pos 3 uchar and v 255
+end
+
+fn out_u64_ascii v ulong to void
+if eq v 0
+out_u8 48
+ret
+end
+k = ulong 0
+n = v
+while gt n 0 bound 32
+put g_dig k uchar add 48 rem n 10
+n = div n 10
+k = add k 1
+end
+while gt k 0 bound 32
+k = sub k 1
+out_u8 ulong get g_dig k
+end
+end
+
+fn rgba_alloc w ulong h ulong to int
+if eq w 0
+ret -1
+end
+if eq h 0
+ret -1
+end
+if gt w 32768
+ret -1
+end
+if gt h 32768
+ret -1
+end
+px = mul w h
+if gt px 268435456
+ret -1
+end
+need = mul px 4
+rc = enlarge g_rgba need
+if lt rc 0
+ret -1
+end
+put g_w 0 w
+put g_h 0 h
+ret 0
+end
+
+fn rgba_is_opaque to int
+tot = mul mul get g_w 0 get g_h 0 4
+i = ulong 3
+while lt i tot bound 1073741824
+if ne get g_rgba i 255
+ret 0
+end
+i = add i 4
+end
+ret 1
+end
+
+fn crc32_init to void
+if ne get g_crc_ready 0 0
+ret
+end
+i = ulong 0
+while lt i 256 bound 256
+c = uint i
+j = ulong 0
+while lt j 8 bound 8
+if ne and c 1 0
+c = xor shr c 1 uint 3988292384
+else
+c = shr c 1
+end
+j = add j 1
+end
+put g_crc_tab i c
+i = add i 1
+end
+put g_crc_ready 0 1
+end
+
+fn crc32_out off ulong n ulong to ulong
+crc32_init
+c = uint 4294967295
+i = ulong 0
+while lt i n bound 1073741824
+b = uint get g_out add off i
+idx = ulong and xor c b 255
+c = xor shr c 8 get g_crc_tab idx
+i = add i 1
+end
+ret ulong xor c uint 4294967295
+end

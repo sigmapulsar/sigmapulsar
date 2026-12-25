@@ -1,0 +1,565 @@
+
+note omimg 03_png.om: PNG decoder (color types 0,2,3,4,6; all 5 filters) and stored-zlib PNG encoder.
+
+global g_plte uchar 768
+global g_plte_n ulong 1
+global g_trns uchar 256
+global g_trns_n ulong 1
+global g_trns_r ulong 1
+global g_trns_g ulong 1
+global g_trns_b ulong 1
+
+fn abs_long v long to long
+if lt v 0
+ret neg v
+end
+ret v
+end
+
+fn paeth a ulong b ulong c ulong to ulong
+la = long a
+lb = long b
+lc = long c
+p = sub add la lb lc
+pa = abs_long sub p la
+pb = abs_long sub p lb
+pc = abs_long sub p lc
+if le pa pb
+if le pa pc
+ret a
+end
+end
+if le pb pc
+ret b
+end
+ret c
+end
+
+fn idat_append off ulong n ulong to int
+cur = get g_idat_len 0
+need = add cur n
+if gt need len g_idat
+cap = len g_idat
+if lt cap 65536
+cap = 65536
+end
+while lt cap need bound 64
+cap = mul cap 2
+end
+er = enlarge g_idat cap
+if lt er 0
+ret -1
+end
+end
+i = ulong 0
+while lt i n bound 1073741824
+put g_idat add cur i get g_in add off i
+i = add i 1
+end
+put g_idat_len 0 need
+ret 0
+end
+
+fn png_check_sig to int
+if lt get g_in_len 0 33
+ret 0
+end
+if ne get g_in 0 137
+ret 0
+end
+if ne get g_in 1 80
+ret 0
+end
+if ne get g_in 2 78
+ret 0
+end
+if ne get g_in 3 71
+ret 0
+end
+if ne get g_in 4 13
+ret 0
+end
+if ne get g_in 5 10
+ret 0
+end
+if ne get g_in 6 26
+ret 0
+end
+if ne get g_in 7 10
+ret 0
+end
+ret 1
+end
+
+fn png_decode to int
+if eq png_check_sig 0
+ret -1
+end
+put g_idat_len 0 0
+put g_plte_n 0 0
+put g_trns_n 0 0
+have_ihdr = ulong 0
+w = ulong 0
+h = ulong 0
+ct = ulong 0
+tot = get g_in_len 0
+pos = ulong 8
+
+while le add pos 12 tot bound 1000000
+clen = rd_u32_be pos
+ctype = rd_u32_be add pos 4
+data = add pos 8
+if gt add data add clen 4 tot
+ret -1
+end
+if eq ctype 1229472850
+if ne clen 13
+ret -1
+end
+w = rd_u32_be data
+h = rd_u32_be add data 4
+bd = ulong get g_in add data 8
+ct = ulong get g_in add data 9
+comp = ulong get g_in add data 10
+filt = ulong get g_in add data 11
+inter = ulong get g_in add data 12
+if ne bd 8
+ret -2
+end
+if ne comp 0
+ret -1
+end
+if ne filt 0
+ret -1
+end
+if ne inter 0
+ret -3
+end
+if ne ct 0
+if ne ct 2
+if ne ct 3
+if ne ct 4
+if ne ct 6
+ret -4
+end
+end
+end
+end
+end
+rc = rgba_alloc w h
+if lt rc 0
+ret -1
+end
+have_ihdr = 1
+else
+if eq ctype 1347179589
+if gt clen 768
+ret -1
+end
+if ne rem clen 3 0
+ret -1
+end
+i = ulong 0
+while lt i clen bound 768
+put g_plte i get g_in add data i
+i = add i 1
+end
+put g_plte_n 0 div clen 3
+else
+if eq ctype 1951551059
+if eq ct 3
+if gt clen 256
+ret -1
+end
+i = ulong 0
+while lt i clen bound 256
+put g_trns i get g_in add data i
+i = add i 1
+end
+put g_trns_n 0 clen
+else
+if eq ct 0
+if eq clen 2
+put g_trns_r 0 rd_u16_be data
+put g_trns_n 0 1
+end
+else
+if eq ct 2
+if eq clen 6
+put g_trns_r 0 rd_u16_be data
+put g_trns_g 0 rd_u16_be add data 2
+put g_trns_b 0 rd_u16_be add data 4
+put g_trns_n 0 1
+end
+end
+end
+end
+else
+if eq ctype 1229209940
+rc = idat_append data clen
+if lt rc 0
+ret -1
+end
+else
+if eq ctype 1229278788
+break
+end
+end
+end
+end
+end
+pos = add data add clen 4
+end
+
+if eq have_ihdr 0
+ret -1
+end
+if eq ct 3
+if eq get g_plte_n 0 0
+ret -1
+end
+end
+
+bpp = ulong 4
+if eq ct 0
+bpp = 1
+end
+if eq ct 2
+bpp = 3
+end
+if eq ct 3
+bpp = 1
+end
+if eq ct 4
+bpp = 2
+end
+
+stride = mul w bpp
+row_step = add stride 1
+expected = mul h row_step
+rc = zlib_inflate expected
+if lt rc 0
+ret -1
+end
+if ne get g_inf_len 0 expected
+ret -1
+end
+
+y = ulong 0
+while lt y h bound 65536
+row_off = mul y row_step
+ft = ulong get g_inf row_off
+cur = add row_off 1
+prev = ulong 0
+if gt y 0
+prev = add mul sub y 1 row_step 1
+end
+if eq ft 0
+else
+if eq ft 1
+x = bpp
+while lt x stride bound 262144
+v = add ulong get g_inf add cur x ulong get g_inf add cur sub x bpp
+put g_inf add cur x uchar and v 255
+x = add x 1
+end
+else
+if eq ft 2
+if gt y 0
+x = ulong 0
+while lt x stride bound 262144
+v = add ulong get g_inf add cur x ulong get g_inf add prev x
+put g_inf add cur x uchar and v 255
+x = add x 1
+end
+end
+else
+if eq ft 3
+x = ulong 0
+while lt x stride bound 262144
+a = ulong 0
+if ge x bpp
+a = ulong get g_inf add cur sub x bpp
+end
+b = ulong 0
+if gt y 0
+b = ulong get g_inf add prev x
+end
+v = add ulong get g_inf add cur x shr add a b 1
+put g_inf add cur x uchar and v 255
+x = add x 1
+end
+else
+if eq ft 4
+x = ulong 0
+while lt x stride bound 262144
+a = ulong 0
+b = ulong 0
+c = ulong 0
+if ge x bpp
+a = ulong get g_inf add cur sub x bpp
+end
+if gt y 0
+b = ulong get g_inf add prev x
+end
+if ge x bpp
+if gt y 0
+c = ulong get g_inf add prev sub x bpp
+end
+end
+v = add ulong get g_inf add cur x paeth a b c
+put g_inf add cur x uchar and v 255
+x = add x 1
+end
+else
+ret -1
+end
+end
+end
+end
+end
+y = add y 1
+end
+
+trns_n = get g_trns_n 0
+plte_n = get g_plte_n 0
+tr = get g_trns_r 0
+tg = get g_trns_g 0
+tb = get g_trns_b 0
+
+dst = ulong 0
+y = ulong 0
+while lt y h bound 65536
+cur = add mul y row_step 1
+x = ulong 0
+while lt x w bound 65536
+if eq ct 0
+g = get g_inf add cur x
+a = uchar 255
+if gt trns_n 0
+if eq ulong g tr
+a = 0
+end
+end
+put g_rgba dst g
+put g_rgba add dst 1 g
+put g_rgba add dst 2 g
+put g_rgba add dst 3 a
+else
+if eq ct 2
+sp = add cur mul x 3
+r = get g_inf sp
+g = get g_inf add sp 1
+b = get g_inf add sp 2
+a = uchar 255
+if gt trns_n 0
+if eq ulong r tr
+if eq ulong g tg
+if eq ulong b tb
+a = 0
+end
+end
+end
+end
+put g_rgba dst r
+put g_rgba add dst 1 g
+put g_rgba add dst 2 b
+put g_rgba add dst 3 a
+else
+if eq ct 3
+idx = ulong get g_inf add cur x
+if ge idx plte_n
+ret -1
+end
+pp = mul idx 3
+put g_rgba dst get g_plte pp
+put g_rgba add dst 1 get g_plte add pp 1
+put g_rgba add dst 2 get g_plte add pp 2
+if lt idx trns_n
+put g_rgba add dst 3 get g_trns idx
+else
+put g_rgba add dst 3 255
+end
+else
+if eq ct 4
+sp = add cur mul x 2
+g = get g_inf sp
+a = get g_inf add sp 1
+put g_rgba dst g
+put g_rgba add dst 1 g
+put g_rgba add dst 2 g
+put g_rgba add dst 3 a
+else
+sp = add cur mul x 4
+put g_rgba dst get g_inf sp
+put g_rgba add dst 1 get g_inf add sp 1
+put g_rgba add dst 2 get g_inf add sp 2
+put g_rgba add dst 3 get g_inf add sp 3
+end
+end
+end
+end
+dst = add dst 4
+x = add x 1
+end
+y = add y 1
+end
+
+if eq ct 0
+if gt trns_n 0
+put g_ch 0 4
+else
+put g_ch 0 1
+end
+else
+if eq ct 2
+if gt trns_n 0
+put g_ch 0 4
+else
+put g_ch 0 3
+end
+else
+if eq ct 3
+if gt trns_n 0
+put g_ch 0 4
+else
+put g_ch 0 3
+end
+else
+if eq ct 4
+put g_ch 0 2
+else
+put g_ch 0 4
+end
+end
+end
+end
+ret 0
+end
+
+fn png_encode to int
+w = get g_w 0
+h = get g_h 0
+op = rgba_is_opaque
+ct = ulong 6
+bpp = ulong 4
+if eq op 1
+ct = 2
+bpp = 3
+end
+row_bytes = add 1 mul w bpp
+raw_len = mul h row_bytes
+er = enlarge g_inf raw_len
+if lt er 0
+ret -1
+end
+
+s1 = ulong 1
+s2 = ulong 0
+ip = ulong 0
+src = ulong 0
+y = ulong 0
+while lt y h bound 65536
+put g_inf ip 0
+ip = add ip 1
+s2 = rem add s2 s1 65521
+x = ulong 0
+while lt x w bound 65536
+r = get g_rgba src
+g = get g_rgba add src 1
+b = get g_rgba add src 2
+put g_inf ip r
+put g_inf add ip 1 g
+put g_inf add ip 2 b
+s1 = rem add s1 ulong r 65521
+s2 = rem add s2 s1 65521
+s1 = rem add s1 ulong g 65521
+s2 = rem add s2 s1 65521
+s1 = rem add s1 ulong b 65521
+s2 = rem add s2 s1 65521
+if eq bpp 4
+a = get g_rgba add src 3
+put g_inf add ip 3 a
+s1 = rem add s1 ulong a 65521
+s2 = rem add s2 s1 65521
+ip = add ip 4
+else
+ip = add ip 3
+end
+src = add src 4
+x = add x 1
+end
+y = add y 1
+end
+adler = or shl s2 16 s1
+
+nblk = div add raw_len 65534 65535
+if eq nblk 0
+nblk = 1
+end
+idat_len = add add 6 raw_len mul nblk 5
+total_est = add 64 idat_len
+out_reset
+rc = out_reserve total_est
+if lt rc 0
+ret -1
+end
+
+out_u8 137
+out_u8 80
+out_u8 78
+out_u8 71
+out_u8 13
+out_u8 10
+out_u8 26
+out_u8 10
+
+out_u32_be 13
+ihdr_start = get g_out_len 0
+out_u32_be 1229472850
+out_u32_be w
+out_u32_be h
+out_u8 8
+out_u8 ct
+out_u8 0
+out_u8 0
+out_u8 0
+out_u32_be crc32_out ihdr_start 17
+
+out_u32_be idat_len
+idat_start = get g_out_len 0
+out_u32_be 1229209940
+out_u8 120
+out_u8 1
+
+pos = ulong 0
+while lt pos raw_len bound 1000000
+rem_b = sub raw_len pos
+blen = rem_b
+if gt blen 65535
+blen = 65535
+end
+bfinal = ulong 0
+if eq add pos blen raw_len
+bfinal = 1
+end
+out_u8 bfinal
+out_u16_le blen
+out_u16_le xor blen 65535
+op_pos = get g_out_len 0
+k = ulong 0
+while lt k blen bound 65536
+put g_out add op_pos k get g_inf add pos k
+k = add k 1
+end
+put g_out_len 0 add op_pos blen
+pos = add pos blen
+end
+out_u32_be adler
+out_u32_be crc32_out idat_start add idat_len 4
+
+out_u32_be 0
+out_u32_be 1229278788
+out_u32_be 2923585666
+ret 0
+end

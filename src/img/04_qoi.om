@@ -1,0 +1,343 @@
+
+note omimg 04_qoi.om: QOI (Quite OK Image) spec decoder and encoder.
+
+global g_qoi_idx uchar 256
+
+fn qoi_check_sig to int
+if lt get g_in_len 0 22
+ret 0
+end
+if ne get g_in 0 113
+ret 0
+end
+if ne get g_in 1 111
+ret 0
+end
+if ne get g_in 2 105
+ret 0
+end
+if ne get g_in 3 102
+ret 0
+end
+ret 1
+end
+
+fn qoi_clear_idx to void
+i = ulong 0
+while lt i 256 bound 256
+put g_qoi_idx i 0
+i = add i 1
+end
+end
+
+fn qoi_hash r ulong g ulong b ulong a ulong to ulong
+ret and add add mul r 3 mul g 5 add mul b 7 mul a 11 63
+end
+
+fn qoi_decode to int
+if eq qoi_check_sig 0
+ret -1
+end
+w = rd_u32_be 4
+h = rd_u32_be 8
+ch = ulong get g_in 12
+cs = ulong get g_in 13
+if ne ch 3
+if ne ch 4
+ret -1
+end
+end
+if gt cs 1
+ret -1
+end
+rc = rgba_alloc w h
+if lt rc 0
+ret -1
+end
+put g_ch 0 ch
+qoi_clear_idx
+
+r = ulong 0
+g = ulong 0
+b = ulong 0
+a = ulong 255
+run = ulong 0
+p = ulong 14
+end_lim = sub get g_in_len 0 8
+tot_px = mul w h
+dst = ulong 0
+i = ulong 0
+
+while lt i tot_px bound 268435456
+if gt run 0
+run = sub run 1
+else
+if lt p end_lim
+b1 = ulong get g_in p
+p = add p 1
+if eq b1 254
+if gt add p 3 end_lim
+ret -1
+end
+r = ulong get g_in p
+g = ulong get g_in add p 1
+b = ulong get g_in add p 2
+p = add p 3
+else
+if eq b1 255
+if gt add p 4 end_lim
+ret -1
+end
+r = ulong get g_in p
+g = ulong get g_in add p 1
+b = ulong get g_in add p 2
+a = ulong get g_in add p 3
+p = add p 4
+else
+tag = and b1 192
+if eq tag 0
+idx = mul and b1 63 4
+r = ulong get g_qoi_idx idx
+g = ulong get g_qoi_idx add idx 1
+b = ulong get g_qoi_idx add idx 2
+a = ulong get g_qoi_idx add idx 3
+else
+if eq tag 64
+r = and sub add add r 256 and shr b1 4 3 2 255
+g = and sub add add g 256 and shr b1 2 3 2 255
+b = and sub add add b 256 and b1 3 2 255
+else
+if eq tag 128
+if ge p end_lim
+ret -1
+end
+b2 = ulong get g_in p
+p = add p 1
+vg = and b1 63
+r = and sub add add add r 512 vg and shr b2 4 15 40 255
+g = and sub add add g 256 vg 32 255
+b = and sub add add add b 512 vg and b2 15 40 255
+else
+run = and b1 63
+end
+end
+end
+end
+end
+hi = mul qoi_hash r g b a 4
+put g_qoi_idx hi uchar r
+put g_qoi_idx add hi 1 uchar g
+put g_qoi_idx add hi 2 uchar b
+put g_qoi_idx add hi 3 uchar a
+end
+end
+put g_rgba dst uchar r
+put g_rgba add dst 1 uchar g
+put g_rgba add dst 2 uchar b
+put g_rgba add dst 3 uchar a
+dst = add dst 4
+i = add i 1
+end
+ret 0
+end
+
+fn qoi_encode to int
+w = get g_w 0
+h = get g_h 0
+ch = ulong 4
+if eq rgba_is_opaque 1
+ch = 3
+end
+tot_px = mul w h
+max_sz = add 22 mul tot_px 5
+out_reset
+rc = out_reserve max_sz
+if lt rc 0
+ret -1
+end
+
+out_u8 113
+out_u8 111
+out_u8 105
+out_u8 102
+out_u32_be w
+out_u32_be h
+out_u8 ch
+out_u8 0
+
+qoi_clear_idx
+pr = ulong 0
+pg = ulong 0
+pb = ulong 0
+pa = ulong 255
+run = ulong 0
+src = ulong 0
+last_i = sub tot_px 1
+i = ulong 0
+
+while lt i tot_px bound 268435456
+r = ulong get g_rgba src
+g = ulong get g_rgba add src 1
+b = ulong get g_rgba add src 2
+a = ulong get g_rgba add src 3
+same = ulong 0
+if eq r pr
+if eq g pg
+if eq b pb
+if eq a pa
+same = 1
+end
+end
+end
+end
+if eq same 1
+run = add run 1
+if eq run 62
+out_u8 or 192 sub run 1
+run = 0
+else
+if eq i last_i
+out_u8 or 192 sub run 1
+run = 0
+end
+end
+else
+if gt run 0
+out_u8 or 192 sub run 1
+run = 0
+end
+hi = qoi_hash r g b a
+hp = mul hi 4
+hit = ulong 0
+if eq ulong get g_qoi_idx hp r
+if eq ulong get g_qoi_idx add hp 1 g
+if eq ulong get g_qoi_idx add hp 2 b
+if eq ulong get g_qoi_idx add hp 3 a
+hit = 1
+end
+end
+end
+end
+if eq hit 1
+out_u8 hi
+else
+put g_qoi_idx hp uchar r
+put g_qoi_idx add hp 1 uchar g
+put g_qoi_idx add hp 2 uchar b
+put g_qoi_idx add hp 3 uchar a
+if eq a pa
+dr = and sub add r 256 pr 255
+dg = and sub add g 256 pg 255
+db = and sub add b 256 pb 255
+dr2 = and add dr 2 255
+dg2 = and add dg 2 255
+db2 = and add db 2 255
+if lt dr2 4
+if lt dg2 4
+if lt db2 4
+out_u8 or 64 or shl dr2 4 or shl dg2 2 db2
+else
+dg32 = and add dg 32 255
+drg8 = and add sub add dr 256 dg 8 255
+dbg8 = and add sub add db 256 dg 8 255
+if lt dg32 64
+if lt drg8 16
+if lt dbg8 16
+out_u8 or 128 dg32
+out_u8 or shl drg8 4 dbg8
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+end
+else
+dg32 = and add dg 32 255
+drg8 = and add sub add dr 256 dg 8 255
+dbg8 = and add sub add db 256 dg 8 255
+if lt dg32 64
+if lt drg8 16
+if lt dbg8 16
+out_u8 or 128 dg32
+out_u8 or shl drg8 4 dbg8
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+end
+else
+dg32 = and add dg 32 255
+drg8 = and add sub add dr 256 dg 8 255
+dbg8 = and add sub add db 256 dg 8 255
+if lt dg32 64
+if lt drg8 16
+if lt dbg8 16
+out_u8 or 128 dg32
+out_u8 or shl drg8 4 dbg8
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+else
+out_u8 254
+out_u8 r
+out_u8 g
+out_u8 b
+end
+end
+else
+out_u8 255
+out_u8 r
+out_u8 g
+out_u8 b
+out_u8 a
+end
+end
+end
+pr = r
+pg = g
+pb = b
+pa = a
+src = add src 4
+i = add i 1
+end
+
+out_u32_be 0
+out_u32_be 1
+ret 0
+end

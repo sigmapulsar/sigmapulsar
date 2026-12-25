@@ -1,0 +1,714 @@
+
+note omimg 02_deflate.om: RFC 1950 (zlib) + RFC 1951 (DEFLATE) inflater.
+
+global g_bs_pos ulong 1
+global g_bs_buf ulong 1
+global g_bs_cnt ulong 1
+
+global g_h_cnt ulong 16
+global g_h_off ulong 16
+
+global g_ll_cnt ulong 16
+global g_ll_off ulong 16
+global g_ll_sym ulong 320
+global g_ll_fast ulong 512
+
+global g_dt_cnt ulong 16
+global g_dt_off ulong 16
+global g_dt_sym ulong 32
+global g_dt_fast ulong 512
+
+global g_cl_cnt ulong 16
+global g_cl_off ulong 16
+global g_cl_sym ulong 20
+global g_cl_lens ulong 19
+
+global g_dyn_lens ulong 320
+
+global g_cl_ord ulong 19
+global g_len_base ulong 29
+global g_len_ext ulong 29
+global g_dst_base ulong 30
+global g_dst_ext ulong 30
+global g_def_ready ulong 1
+
+fn def_init_tables to void
+if ne get g_def_ready 0 0
+ret
+end
+put g_cl_ord 0 16
+put g_cl_ord 1 17
+put g_cl_ord 2 18
+put g_cl_ord 3 0
+put g_cl_ord 4 8
+put g_cl_ord 5 7
+put g_cl_ord 6 9
+put g_cl_ord 7 6
+put g_cl_ord 8 10
+put g_cl_ord 9 5
+put g_cl_ord 10 11
+put g_cl_ord 11 4
+put g_cl_ord 12 12
+put g_cl_ord 13 3
+put g_cl_ord 14 13
+put g_cl_ord 15 2
+put g_cl_ord 16 14
+put g_cl_ord 17 1
+put g_cl_ord 18 15
+
+put g_len_base 0 3
+put g_len_base 1 4
+put g_len_base 2 5
+put g_len_base 3 6
+put g_len_base 4 7
+put g_len_base 5 8
+put g_len_base 6 9
+put g_len_base 7 10
+put g_len_base 8 11
+put g_len_base 9 13
+put g_len_base 10 15
+put g_len_base 11 17
+put g_len_base 12 19
+put g_len_base 13 23
+put g_len_base 14 27
+put g_len_base 15 31
+put g_len_base 16 35
+put g_len_base 17 43
+put g_len_base 18 51
+put g_len_base 19 59
+put g_len_base 20 67
+put g_len_base 21 83
+put g_len_base 22 99
+put g_len_base 23 115
+put g_len_base 24 131
+put g_len_base 25 163
+put g_len_base 26 195
+put g_len_base 27 227
+put g_len_base 28 258
+
+put g_len_ext 0 0
+put g_len_ext 1 0
+put g_len_ext 2 0
+put g_len_ext 3 0
+put g_len_ext 4 0
+put g_len_ext 5 0
+put g_len_ext 6 0
+put g_len_ext 7 0
+put g_len_ext 8 1
+put g_len_ext 9 1
+put g_len_ext 10 1
+put g_len_ext 11 1
+put g_len_ext 12 2
+put g_len_ext 13 2
+put g_len_ext 14 2
+put g_len_ext 15 2
+put g_len_ext 16 3
+put g_len_ext 17 3
+put g_len_ext 18 3
+put g_len_ext 19 3
+put g_len_ext 20 4
+put g_len_ext 21 4
+put g_len_ext 22 4
+put g_len_ext 23 4
+put g_len_ext 24 5
+put g_len_ext 25 5
+put g_len_ext 26 5
+put g_len_ext 27 5
+put g_len_ext 28 0
+
+put g_dst_base 0 1
+put g_dst_base 1 2
+put g_dst_base 2 3
+put g_dst_base 3 4
+put g_dst_base 4 5
+put g_dst_base 5 7
+put g_dst_base 6 9
+put g_dst_base 7 13
+put g_dst_base 8 17
+put g_dst_base 9 25
+put g_dst_base 10 33
+put g_dst_base 11 49
+put g_dst_base 12 65
+put g_dst_base 13 97
+put g_dst_base 14 129
+put g_dst_base 15 193
+put g_dst_base 16 257
+put g_dst_base 17 385
+put g_dst_base 18 513
+put g_dst_base 19 769
+put g_dst_base 20 1025
+put g_dst_base 21 1537
+put g_dst_base 22 2049
+put g_dst_base 23 3073
+put g_dst_base 24 4097
+put g_dst_base 25 6145
+put g_dst_base 26 8193
+put g_dst_base 27 12289
+put g_dst_base 28 16385
+put g_dst_base 29 24577
+
+put g_dst_ext 0 0
+put g_dst_ext 1 0
+put g_dst_ext 2 0
+put g_dst_ext 3 0
+put g_dst_ext 4 1
+put g_dst_ext 5 1
+put g_dst_ext 6 2
+put g_dst_ext 7 2
+put g_dst_ext 8 3
+put g_dst_ext 9 3
+put g_dst_ext 10 4
+put g_dst_ext 11 4
+put g_dst_ext 12 5
+put g_dst_ext 13 5
+put g_dst_ext 14 6
+put g_dst_ext 15 6
+put g_dst_ext 16 7
+put g_dst_ext 17 7
+put g_dst_ext 18 8
+put g_dst_ext 19 8
+put g_dst_ext 20 9
+put g_dst_ext 21 9
+put g_dst_ext 22 10
+put g_dst_ext 23 10
+put g_dst_ext 24 11
+put g_dst_ext 25 11
+put g_dst_ext 26 12
+put g_dst_ext 27 12
+put g_dst_ext 28 13
+put g_dst_ext 29 13
+put g_def_ready 0 1
+end
+
+fn bs_refill to void
+cnt = get g_bs_cnt 0
+buf = get g_bs_buf 0
+pos = get g_bs_pos 0
+tot = get g_idat_len 0
+while lt cnt 32 bound 8
+if ge pos tot
+break
+end
+b = ulong get g_idat pos
+buf = or buf shl b cnt
+cnt = add cnt 8
+pos = add pos 1
+end
+put g_bs_cnt 0 cnt
+put g_bs_buf 0 buf
+put g_bs_pos 0 pos
+end
+
+fn bs_bits n ulong to ulong
+if eq n 0
+ret 0
+end
+if lt get g_bs_cnt 0 n
+bs_refill
+end
+buf = get g_bs_buf 0
+mask = sub shl ulong 1 n 1
+v = and buf mask
+put g_bs_buf 0 shr buf n
+if ge get g_bs_cnt 0 n
+put g_bs_cnt 0 sub get g_bs_cnt 0 n
+else
+put g_bs_cnt 0 0
+end
+ret v
+end
+
+fn bs_align to void
+drop = rem get g_bs_cnt 0 8
+if gt drop 0
+put g_bs_buf 0 shr get g_bs_buf 0 drop
+put g_bs_cnt 0 sub get g_bs_cnt 0 drop
+end
+end
+
+fn bs_byte to ulong
+if lt get g_bs_cnt 0 8
+bs_refill
+end
+if ge get g_bs_cnt 0 8
+v = and get g_bs_buf 0 255
+put g_bs_buf 0 shr get g_bs_buf 0 8
+put g_bs_cnt 0 sub get g_bs_cnt 0 8
+ret v
+end
+ret 0
+end
+
+fn bit_rev v ulong bits ulong to ulong
+r = ulong 0
+i = ulong 0
+while lt i bits bound 16
+r = or shl r 1 and v 1
+v = shr v 1
+i = add i 1
+end
+ret r
+end
+
+note which: 0 = cl (from g_cl_lens), 1 = ll (from g_dyn_lens[0..n]), 2 = dt (from g_dyn_lens[base..base+n])
+fn huff_build which ulong base ulong n ulong to int
+i = ulong 0
+while lt i 16 bound 16
+put g_h_cnt i 0
+i = add i 1
+end
+i = ulong 0
+while lt i n bound 512
+l = ulong 0
+if eq which 0
+l = get g_cl_lens i
+else
+l = get g_dyn_lens add base i
+end
+if gt l 15
+ret -1
+end
+if gt l 0
+put g_h_cnt l add get g_h_cnt l 1
+end
+i = add i 1
+end
+put g_h_off 0 0
+acc = ulong 0
+i = ulong 1
+while lt i 16 bound 16
+put g_h_off i acc
+acc = add acc get g_h_cnt i
+i = add i 1
+end
+
+if eq which 0
+i = ulong 0
+while lt i 16 bound 16
+put g_cl_cnt i get g_h_cnt i
+put g_cl_off i get g_h_off i
+i = add i 1
+end
+i = ulong 0
+while lt i n bound 32
+l = get g_cl_lens i
+if gt l 0
+p = get g_h_off l
+put g_cl_sym p i
+put g_h_off l add p 1
+end
+i = add i 1
+end
+ret 0
+end
+
+if eq which 1
+i = ulong 0
+while lt i 16 bound 16
+put g_ll_cnt i get g_h_cnt i
+put g_ll_off i get g_h_off i
+i = add i 1
+end
+i = ulong 0
+while lt i 512 bound 512
+put g_ll_fast i 0
+i = add i 1
+end
+i = ulong 0
+while lt i n bound 512
+l = get g_dyn_lens add base i
+if gt l 0
+p = get g_h_off l
+put g_ll_sym p i
+put g_h_off l add p 1
+end
+i = add i 1
+end
+code = ulong 0
+idx = ulong 0
+bl = ulong 1
+while le bl 9 bound 16
+c = get g_ll_cnt bl
+k = ulong 0
+while lt k c bound 512
+sym = get g_ll_sym idx
+rev = bit_rev code bl
+step = shl ulong 1 bl
+val = or shl sym 4 bl
+j = rev
+while lt j 512 bound 512
+put g_ll_fast j val
+j = add j step
+end
+code = add code 1
+idx = add idx 1
+k = add k 1
+end
+code = shl code 1
+bl = add bl 1
+end
+ret 0
+end
+
+i = ulong 0
+while lt i 16 bound 16
+put g_dt_cnt i get g_h_cnt i
+put g_dt_off i get g_h_off i
+i = add i 1
+end
+i = ulong 0
+while lt i 512 bound 512
+put g_dt_fast i 0
+i = add i 1
+end
+i = ulong 0
+while lt i n bound 64
+l = get g_dyn_lens add base i
+if gt l 0
+p = get g_h_off l
+put g_dt_sym p i
+put g_h_off l add p 1
+end
+i = add i 1
+end
+code = ulong 0
+idx = ulong 0
+bl = ulong 1
+while le bl 9 bound 16
+c = get g_dt_cnt bl
+k = ulong 0
+while lt k c bound 64
+sym = get g_dt_sym idx
+rev = bit_rev code bl
+step = shl ulong 1 bl
+val = or shl sym 4 bl
+j = rev
+while lt j 512 bound 512
+put g_dt_fast j val
+j = add j step
+end
+code = add code 1
+idx = add idx 1
+k = add k 1
+end
+code = shl code 1
+bl = add bl 1
+end
+ret 0
+end
+
+fn huff_dec_cl to long
+code = ulong 0
+first = ulong 0
+idx = ulong 0
+bl = ulong 1
+while le bl 15 bound 16
+code = or code bs_bits 1
+cnt = get g_cl_cnt bl
+if lt sub code first cnt
+ret long get g_cl_sym add idx sub code first
+end
+idx = add idx cnt
+first = shl add first cnt 1
+code = shl code 1
+bl = add bl 1
+end
+ret -1
+end
+
+fn huff_dec_ll to long
+if lt get g_bs_cnt 0 15
+bs_refill
+end
+e = get g_ll_fast and get g_bs_buf 0 511
+if ne e 0
+bl = and e 15
+put g_bs_buf 0 shr get g_bs_buf 0 bl
+if ge get g_bs_cnt 0 bl
+put g_bs_cnt 0 sub get g_bs_cnt 0 bl
+else
+put g_bs_cnt 0 0
+end
+ret long shr e 4
+end
+code = ulong 0
+first = ulong 0
+idx = ulong 0
+bl = ulong 1
+while le bl 15 bound 16
+code = or code bs_bits 1
+cnt = get g_ll_cnt bl
+if lt sub code first cnt
+ret long get g_ll_sym add idx sub code first
+end
+idx = add idx cnt
+first = shl add first cnt 1
+code = shl code 1
+bl = add bl 1
+end
+ret -1
+end
+
+fn huff_dec_dt to long
+if lt get g_bs_cnt 0 15
+bs_refill
+end
+e = get g_dt_fast and get g_bs_buf 0 511
+if ne e 0
+bl = and e 15
+put g_bs_buf 0 shr get g_bs_buf 0 bl
+if ge get g_bs_cnt 0 bl
+put g_bs_cnt 0 sub get g_bs_cnt 0 bl
+else
+put g_bs_cnt 0 0
+end
+ret long shr e 4
+end
+code = ulong 0
+first = ulong 0
+idx = ulong 0
+bl = ulong 1
+while le bl 15 bound 16
+code = or code bs_bits 1
+cnt = get g_dt_cnt bl
+if lt sub code first cnt
+ret long get g_dt_sym add idx sub code first
+end
+idx = add idx cnt
+first = shl add first cnt 1
+code = shl code 1
+bl = add bl 1
+end
+ret -1
+end
+
+fn huff_build_fixed to int
+i = ulong 0
+while lt i 144 bound 256
+put g_dyn_lens i 8
+i = add i 1
+end
+while lt i 256 bound 256
+put g_dyn_lens i 9
+i = add i 1
+end
+while lt i 280 bound 64
+put g_dyn_lens i 7
+i = add i 1
+end
+while lt i 288 bound 64
+put g_dyn_lens i 8
+i = add i 1
+end
+rc = huff_build 1 0 288
+if lt rc 0
+ret -1
+end
+i = ulong 0
+while lt i 32 bound 32
+put g_dyn_lens i 5
+i = add i 1
+end
+ret huff_build 2 0 32
+end
+
+fn huff_read_dynamic to int
+hlit = add bs_bits 5 257
+hdist = add bs_bits 5 1
+hclen = add bs_bits 4 4
+if gt hlit 286
+ret -1
+end
+if gt hdist 30
+ret -1
+end
+i = ulong 0
+while lt i 19 bound 19
+put g_cl_lens i 0
+i = add i 1
+end
+i = ulong 0
+while lt i hclen bound 19
+put g_cl_lens get g_cl_ord i bs_bits 3
+i = add i 1
+end
+rc = huff_build 0 0 19
+if lt rc 0
+ret -1
+end
+tot = add hlit hdist
+i = ulong 0
+while lt i tot bound 512
+sym = huff_dec_cl
+if lt sym 0
+ret -1
+end
+if lt sym 16
+put g_dyn_lens i ulong sym
+i = add i 1
+else
+if eq sym 16
+if eq i 0
+ret -1
+end
+rep = add bs_bits 2 3
+prev = get g_dyn_lens sub i 1
+k = ulong 0
+while lt k rep bound 16
+if ge i tot
+ret -1
+end
+put g_dyn_lens i prev
+i = add i 1
+k = add k 1
+end
+else
+if eq sym 17
+rep = add bs_bits 3 3
+k = ulong 0
+while lt k rep bound 16
+if ge i tot
+ret -1
+end
+put g_dyn_lens i 0
+i = add i 1
+k = add k 1
+end
+else
+rep = add bs_bits 7 11
+k = ulong 0
+while lt k rep bound 256
+if ge i tot
+ret -1
+end
+put g_dyn_lens i 0
+i = add i 1
+k = add k 1
+end
+end
+end
+end
+end
+rc = huff_build 1 0 hlit
+if lt rc 0
+ret -1
+end
+ret huff_build 2 hlit hdist
+end
+
+fn zlib_inflate expected ulong to int
+def_init_tables
+tot = get g_idat_len 0
+if lt tot 6
+ret -1
+end
+cmf = ulong get g_idat 0
+flg = ulong get g_idat 1
+if ne and cmf 15 8
+ret -1
+end
+if ne rem add mul cmf 256 flg 31 0
+ret -1
+end
+if ne and flg 32 0
+ret -1
+end
+er = enlarge g_inf expected
+if lt er 0
+ret -1
+end
+put g_bs_pos 0 2
+put g_bs_buf 0 0
+put g_bs_cnt 0 0
+outp = ulong 0
+bfinal = ulong 0
+
+while eq bfinal 0 bound 1000000
+bfinal = bs_bits 1
+btype = bs_bits 2
+if eq btype 3
+ret -1
+end
+if eq btype 0
+bs_align
+lo = bs_byte
+hi = bs_byte
+blen = or lo shl hi 8
+nlo = bs_byte
+nhi = bs_byte
+nlen = or nlo shl nhi 8
+if ne and xor blen nlen 65535 65535
+ret -1
+end
+if gt add outp blen expected
+ret -1
+end
+k = ulong 0
+while lt k blen bound 65536
+put g_inf outp uchar bs_byte
+outp = add outp 1
+k = add k 1
+end
+else
+if eq btype 1
+rc = huff_build_fixed
+if lt rc 0
+ret -1
+end
+else
+rc = huff_read_dynamic
+if lt rc 0
+ret -1
+end
+end
+while eq ulong 1 1 bound 1073741824
+sym = huff_dec_ll
+if lt sym 0
+ret -1
+end
+if lt sym 256
+if ge outp expected
+ret -1
+end
+put g_inf outp uchar sym
+outp = add outp 1
+else
+if eq sym 256
+break
+end
+lidx = sub ulong sym 257
+if ge lidx 29
+ret -1
+end
+mlen = add get g_len_base lidx bs_bits get g_len_ext lidx
+dsym = huff_dec_dt
+if lt dsym 0
+ret -1
+end
+didx = ulong dsym
+if ge didx 30
+ret -1
+end
+dist = add get g_dst_base didx bs_bits get g_dst_ext didx
+if eq dist 0
+ret -1
+end
+if gt dist outp
+ret -1
+end
+if gt add outp mlen expected
+ret -1
+end
+k = ulong 0
+while lt k mlen bound 512
+put g_inf outp get g_inf sub outp dist
+outp = add outp 1
+k = add k 1
+end
+end
+end
+end
+end
+put g_inf_len 0 outp
+ret 0
+end

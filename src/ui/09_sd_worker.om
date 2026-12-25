@@ -1,0 +1,1641 @@
+note SigmaPulsar 09_sd_worker.om: Layer B - isolated bin/sd-worker pipe adapter, models/*.tsv loader, recipes.tsv & job API.
+
+const SD_O_APPEND int 1024
+const SD_MODE_0755 int 493
+const SD_WNOHANG int 1
+const SD_SIGKILL int 9
+
+const SD_MAX_PR uint 16
+const SD_MAX_SLOTS ulong 9
+
+const SD_ST_IDLE uint 0
+const SD_ST_LOAD uint 1
+const SD_ST_RUN uint 2
+
+global g_sd_dir uchar 1024
+global g_sd_dlen ulong 1
+
+global g_sd_pr_cnt uint 1
+global g_sd_pr_sel uint 1
+global g_sd_pr_names uchar 1024
+global g_sd_pr_noff ulong 16
+global g_sd_pr_nlen ulong 16
+global g_sd_pr_paths uchar 4096
+global g_sd_pr_poff ulong 16
+global g_sd_pr_plen ulong 16
+
+global g_sd_sl_set uchar 9
+global g_sd_sl_buf uchar 4608
+global g_sd_sl_len ulong 9
+global g_sd_cfg uchar 32
+global g_sd_cfgn ulong 1
+global g_sd_samp uchar 32
+global g_sd_sampn ulong 1
+
+note Studio generation parameters (0.3.1 parity)
+global g_sd_w uint 1
+global g_sd_h uint 1
+global g_sd_steps uint 1
+global g_sd_cfg10 uint 1
+global g_sd_str100 uint 1
+global g_sd_batch uint 1
+global g_sd_seed_buf uchar 32
+global g_sd_seed_len ulong 1
+global g_sd_ref_path uchar 1024
+global g_sd_ref_len ulong 1
+global g_sd_neg_buf uchar 1024
+global g_sd_neg_len ulong 1
+global g_sd_lora_buf uchar 128
+global g_sd_lora_len ulong 1
+
+global g_sd_state uint 1
+global g_sd_warm uint 1
+global g_sd_unloaded uint 1
+global g_sd_warm_pr int 1
+global g_sd_pending_jobs uint 1
+global g_sd_pid long 1
+global g_sd_wfd int 1
+global g_sd_rfd int 1
+global g_sd_pin uchar 8
+global g_sd_pout uchar 8
+global g_sd_wst uchar 4
+
+global g_sd_pkt uchar 8192
+global g_sd_pkt_n ulong 1
+global g_sd_pkt_c ulong 1
+global g_sd_env uchar 4096
+global g_sd_env_n ulong 1
+global g_sd_env_c ulong 1
+global g_sd_eone uchar 1024
+
+global g_sd_req uchar 16384
+global g_sd_req_n ulong 1
+global g_sd_req_pend uint 1
+global g_sd_is_edit uint 1
+global g_sd_out_rel uchar 64
+global g_sd_out_rlen ulong 1
+global g_sd_out_abs uchar 1024
+global g_sd_out_alen ulong 1
+global g_sd_id4 uchar 4
+global g_sd_init_path uchar 1024
+global g_sd_init_len ulong 1
+global g_sd_mask_path uchar 1024
+global g_sd_mask_len ulong 1
+global g_sd_t0 long 1
+global g_sd_used_seed ulong 1
+
+global g_sd_rbuf uchar 4096
+global g_sd_rlen ulong 1
+global g_sd_rchunk uchar 512
+
+global g_sd_prog_cur uint 1
+global g_sd_prog_tot uint 1
+global g_sd_status uchar 128
+global g_sd_stlen ulong 1
+global g_sd_fbuf uchar 8192
+global g_sd_row uchar 16384
+global g_sd_rown ulong 1
+
+text t_sd_models "/models"
+text t_sd_presets "/presets"
+text t_sd_bin "/bin/sd-worker"
+text t_sd_out_d "/out"
+text t_sd_rec_fn "/recipes.tsv"
+text t_sd_rec_tmp "/recipes.tsv.tmp"
+text t_sd_cache "/cache"
+
+text t_sd_k0 "model_path"
+text t_sd_k1 "diffusion_model_path"
+text t_sd_k2 "clip_l_path"
+text t_sd_k3 "clip_g_path"
+text t_sd_k4 "t5xxl_path"
+text t_sd_k5 "llm_path"
+text t_sd_k6 "vae_path"
+text t_sd_k7 "llm_vision_path"
+text t_sd_k8 "clip_vision_path"
+text t_sd_s0 "model"
+text t_sd_s1 "diffusion"
+text t_sd_s2 "clip_l"
+text t_sd_s3 "clip_g"
+text t_sd_s4 "t5xxl"
+text t_sd_s5 "llm"
+text t_sd_s6 "vae"
+text t_sd_s7 "llm_vision"
+text t_sd_s8 "clip_vision"
+text t_sd_k_st "steps"
+text t_sd_k_cf "cfg"
+text t_sd_k_sa "sampler"
+text t_sd_def_cfg "1.0"
+text t_sd_def_sa "euler"
+text t_sd_utc0 "2026-01-01T00:00:00Z"
+
+text t_sd_ehome "HOME="
+text t_sd_ecache "XDG_CACHE_HOME="
+text t_sd_envgl "__GL_SHADER_DISK_CACHE_PATH="
+text t_sd_erun "XDG_RUNTIME_DIR="
+
+text t_sd_ready "READY"
+text t_sd_prog "PROG "
+text t_sd_ok "OK"
+text t_sd_err "ERR"
+
+text t_sd_idle ""
+text t_sd_loading "Loading model..."
+text t_sd_unloaded "VRAM unloaded"
+text t_sd_canceled "Canceled"
+text t_sd_reset "Options reset"
+text t_sd_err_pres "No model presets found in models/"
+text t_sd_err_prompt "Enter a prompt first"
+text t_sd_err_mask "Paint a mask on the image first"
+text t_sd_err_spawn "Cannot start bin/sd-worker"
+text t_sd_err_dead "Worker exited unexpectedly"
+text t_sd_err_px "Size exceeds safe pixel limit (max 9437184 px)"
+text t_sd_loaded_p "Loaded #"
+text t_sd_def_samp "euler"
+text t_sd_ksteps "steps"
+text t_sd_kcfg "cfg"
+text t_sd_ksamp "sampler"
+text t_sd_binwrk "/bin/sd-worker"
+text t_sd_a0 "model_path="
+text t_sd_a1 "diffusion_model_path="
+text t_sd_a2 "clip_l_path="
+text t_sd_a3 "clip_g_path="
+text t_sd_a4 "t5xxl_path="
+text t_sd_a5 "llm_path="
+text t_sd_a6 "vae_path="
+text t_sd_a7 "llm_vision_path="
+text t_sd_a8 "clip_vision_path="
+text t_sd_out_dir "/out"
+text t_sd_sampling "Sampling "
+
+fn sd_set_status s view uchar * to void
+sp_set_status s
+n = len s
+if gt n 124
+n = ulong 124
+end
+i = ulong 0
+while lt i n bound 128
+put g_sd_status i get s i
+i = add i 1
+end
+put g_sd_stlen 0 n
+end
+
+fn sd_st_app s view uchar * to void
+p = get g_sd_stlen 0
+i = ulong 0
+n = len s
+while and lt i n lt p 124 bound 128
+put g_sd_status p get s i
+p = add p 1
+i = add i 1
+end
+put g_sd_stlen 0 p
+end
+
+fn sd_st_app_u64 v ulong to void
+tb_reset
+tb_app_u64 v
+n = tb_len
+p = get g_sd_stlen 0
+i = ulong 0
+while and lt i n lt p 124 bound 32
+put g_sd_status p get g_tbuf i
+p = add p 1
+i = add i 1
+end
+put g_sd_stlen 0 p
+end
+
+fn sd_parse_cfg10 a view uchar * off ulong n ulong to uint
+v = uint 0
+dec = uint 0
+has_dot = uint 0
+i = ulong 0
+while lt i n bound 16
+c = get a add off i
+if eq c 46
+has_dot = uint 1
+else
+if and ge c 48 le c 57
+d = uint sub c 48
+if eq has_dot 0
+v = add mul v 10 d
+else
+if eq dec 0
+dec = add d 1
+end
+end
+end
+end
+i = add i 1
+end
+d0 = uint 0
+if gt dec 0
+d0 = sub dec 1
+end
+res = add mul v 10 d0
+if gt res 300
+res = uint 300
+end
+ret res
+end
+
+fn sd_sync_cfg_str to void
+tb_reset
+tb_app_f10 get g_sd_cfg10 0
+n = tb_len
+i = ulong 0
+while and lt i n lt i 30 bound 32
+put g_sd_cfg i get g_tbuf i
+i = add i 1
+end
+put g_sd_cfgn 0 n
+end
+
+fn sd_init to void
+put g_sd_dlen 0 0
+put g_sd_pr_cnt 0 0
+put g_sd_pr_sel 0 0
+put g_sd_w 0 512
+put g_sd_h 0 512
+put g_sd_steps 0 4
+put g_sd_cfg10 0 10
+put g_sd_str100 0 95
+put g_sd_batch 0 1
+put g_sd_seed_len 0 0
+put g_sd_ref_len 0 0
+put g_sd_neg_len 0 0
+put g_sd_lora_len 0 0
+put g_sd_state 0 SD_ST_IDLE
+put g_sd_warm 0 0
+put g_sd_unloaded 0 0
+put g_sd_warm_pr 0 -1
+put g_sd_pending_jobs 0 0
+put g_sd_pid 0 -1
+put g_sd_wfd 0 -1
+put g_sd_rfd 0 -1
+put g_sd_req_pend 0 0
+put g_sd_rlen 0 0
+put g_sd_prog_cur 0 0
+put g_sd_prog_tot 0 0
+sd_sync_cfg_str
+i = ulong 0
+while lt i len t_sd_def_sa bound 32
+put g_sd_samp i get t_sd_def_sa i
+i = add i 1
+end
+put g_sd_sampn 0 len t_sd_def_sa
+sd_set_status t_sd_idle
+end
+
+fn sd_cur_w to uint
+ret get g_sd_w 0
+end
+
+fn sd_cur_h to uint
+ret get g_sd_h 0
+end
+
+fn sd_is_tsv a view uchar * off ulong n ulong to uint
+if lt n 5
+ret 0
+end
+if ne get a add off sub n 4 46
+ret 0
+end
+c1 = get a add off sub n 3
+c2 = get a add off sub n 2
+c3 = get a add off sub n 1
+if and or eq c1 116 eq c1 84 and or eq c2 115 eq c2 83 or eq c3 118 eq c3 86
+ret 1
+end
+ret 0
+end
+
+fn sd_key_eq off ulong n ulong t view uchar * to uint
+if ne n len t
+ret 0
+end
+i = ulong 0
+while lt i n bound 64
+if ne get g_sd_fbuf add off i get t i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn sd_slot_for_key off ulong n ulong to int
+if or eq sd_key_eq off n t_sd_k0 1 eq sd_key_eq off n t_sd_s0 1
+ret 0
+end
+if or eq sd_key_eq off n t_sd_k1 1 eq sd_key_eq off n t_sd_s1 1
+ret 1
+end
+if or eq sd_key_eq off n t_sd_k2 1 eq sd_key_eq off n t_sd_s2 1
+ret 2
+end
+if or eq sd_key_eq off n t_sd_k3 1 eq sd_key_eq off n t_sd_s3 1
+ret 3
+end
+if or eq sd_key_eq off n t_sd_k4 1 eq sd_key_eq off n t_sd_s4 1
+ret 4
+end
+if or eq sd_key_eq off n t_sd_k5 1 eq sd_key_eq off n t_sd_s5 1
+ret 5
+end
+if or eq sd_key_eq off n t_sd_k6 1 eq sd_key_eq off n t_sd_s6 1
+ret 6
+end
+if or eq sd_key_eq off n t_sd_k7 1 eq sd_key_eq off n t_sd_s7 1
+ret 7
+end
+if or eq sd_key_eq off n t_sd_k8 1 eq sd_key_eq off n t_sd_s8 1
+ret 8
+end
+ret -1
+end
+
+fn sd_parse_u32_fbuf off ulong n ulong to uint
+v = uint 0
+i = ulong 0
+while lt i n bound 16
+c = get g_sd_fbuf add off i
+if and ge c 48 le c 57
+v = add mul v 10 uint sub c 48
+else
+break
+end
+i = add i 1
+end
+ret v
+end
+
+fn sd_load_preset idx uint to void
+if ge idx get g_sd_pr_cnt 0
+ret
+end
+k = ulong 0
+while lt k SD_MAX_SLOTS bound 16
+put g_sd_sl_set k uchar 0
+put g_sd_sl_len k 0
+k = add k 1
+end
+i = ulong 0
+while lt i len t_sd_def_cfg bound 16
+put g_sd_cfg i get t_sd_def_cfg i
+i = add i 1
+end
+put g_sd_cfgn 0 len t_sd_def_cfg
+j = ulong 0
+while lt j len t_sd_def_samp bound 16
+put g_sd_samp j get t_sd_def_samp j
+j = add j 1
+end
+put g_sd_sampn 0 len t_sd_def_samp
+
+po = get g_sd_pr_poff ulong idx
+pl = get g_sd_pr_plen ulong idx
+fdr = fopen g_sd_pr_paths po pl O_RDONLY 0
+if lt fdr 0
+ret
+end
+fd = int fdr
+rd = read fd g_sd_fbuf 0 8190
+ign = fclose fd
+if le rd 0
+ret
+end
+tot = ulong rd
+put g_sd_fbuf tot uchar 0
+pos = ulong 0
+while lt pos tot bound 256
+ls = pos
+lend = pos
+while lt lend tot bound 1024
+if eq get g_sd_fbuf lend 10
+break
+end
+lend = add lend 1
+end
+if and gt lend ls eq get g_sd_fbuf sub lend 1 13
+lend = sub lend 1
+end
+if and gt lend ls ne get g_sd_fbuf ls 35
+tab = ls
+while lt tab lend bound 256
+if eq get g_sd_fbuf tab 9
+break
+end
+tab = add tab 1
+end
+if and gt tab ls lt add tab 1 lend
+klen = sub tab ls
+vo = add tab 1
+vlen = sub lend vo
+sl = sd_slot_for_key ls klen
+if ge sl 0
+base = mul ulong uint sl 512
+c = ulong 0
+if and gt vlen 0 ne get g_sd_fbuf vo 47
+dl = get g_sd_dlen 0
+while and lt c dl lt c 480 bound 512
+put g_sd_sl_buf add base c get g_sd_dir c
+c = add c 1
+end
+if and gt c 0 ne get g_sd_sl_buf sub add base c 1 47
+put g_sd_sl_buf add base c uchar 47
+c = add c 1
+end
+end
+vi = ulong 0
+while and lt vi vlen lt c 510 bound 512
+put g_sd_sl_buf add base c get g_sd_fbuf add vo vi
+c = add c 1
+vi = add vi 1
+end
+put g_sd_sl_len ulong uint sl c
+put g_sd_sl_set ulong uint sl uchar 1
+else
+if eq sd_key_eq ls klen t_sd_ksteps 1
+st = sd_parse_u32_fbuf vo vlen
+if and ge st 1 le st 100
+put g_sd_steps 0 st
+end
+end
+if eq sd_key_eq ls klen t_sd_kcfg 1
+ci = ulong 0
+while and lt ci vlen lt ci 30 bound 32
+put g_sd_cfg ci get g_sd_fbuf add vo ci
+ci = add ci 1
+end
+put g_sd_cfgn 0 ci
+put g_sd_cfg10 0 sd_parse_cfg10 g_sd_cfg 0 ci
+end
+if eq sd_key_eq ls klen t_sd_ksamp 1
+si = ulong 0
+while and lt si vlen lt si 30 bound 32
+put g_sd_samp si get g_sd_fbuf add vo si
+si = add si 1
+end
+put g_sd_sampn 0 si
+end
+end
+end
+end
+pos = add lend 1
+end
+end
+
+fn sd_scan_presets_sub sub_t view uchar * to void
+dl = get g_sd_dlen 0
+if eq dl 0
+ret
+end
+p = ulong 0
+i = ulong 0
+while and lt i dl lt p 980 bound 1024
+put g_tmp_path p get g_sd_dir i
+p = add p 1
+i = add i 1
+end
+j = ulong 0
+while and lt j len sub_t lt p 1000 bound 32
+put g_tmp_path p get sub_t j
+p = add p 1
+j = add j 1
+end
+if eq cv_is_dir g_tmp_path 0 p 0
+ret
+end
+fdr = fopen g_tmp_path 0 p O_RDONLY 0
+if lt fdr 0
+ret
+end
+fd = int fdr
+nused = ulong 0
+pused = ulong 0
+cnt = get g_sd_pr_cnt 0
+if gt cnt 0
+nused = add get g_sd_pr_noff ulong sub cnt 1 get g_sd_pr_nlen ulong sub cnt 1
+pused = add get g_sd_pr_poff ulong sub cnt 1 get g_sd_pr_plen ulong sub cnt 1
+end
+loop = uint 0
+while lt loop 32 bound 32
+rd = getdnts fd g_dent_buf 0 8192
+if le rd 0
+break
+end
+pos = ulong 0
+tot = ulong rd
+while lt pos tot bound 256
+reclen = or ulong get g_dent_buf add pos 16 shl ulong get g_dent_buf add pos 17 8
+if lt reclen 20
+break
+end
+noff = add pos 19
+nl = ulong 0
+while and lt add noff nl add pos reclen ne get g_dent_buf add noff nl 0 bound 256
+nl = add nl 1
+end
+if eq sd_is_tsv g_dent_buf noff nl 1
+cnt = get g_sd_pr_cnt 0
+stem = sub nl 4
+if and lt cnt SD_MAX_PR and le add nused stem 1020 le add add pused add p 1 nl 4090
+k = ulong 0
+while lt k stem bound 128
+put g_sd_pr_names add nused k get g_dent_buf add noff k
+k = add k 1
+end
+put g_sd_pr_noff ulong cnt nused
+put g_sd_pr_nlen ulong cnt stem
+nused = add nused stem
+
+po = pused
+q = ulong 0
+while lt q p bound 1024
+put g_sd_pr_paths add po q get g_tmp_path q
+q = add q 1
+end
+put g_sd_pr_paths add po p uchar 47
+q = ulong 0
+while lt q nl bound 256
+put g_sd_pr_paths add add po add p 1 q get g_dent_buf add noff q
+q = add q 1
+end
+put g_sd_pr_poff ulong cnt po
+put g_sd_pr_plen ulong cnt add add p 1 nl
+pused = add pused add add p 1 nl
+put g_sd_pr_cnt 0 add cnt 1
+end
+end
+pos = add pos reclen
+end
+loop = add loop 1
+end
+ign = fclose fd
+end
+
+fn sd_set_studio_dir a view uchar * off ulong plen ulong to void
+if or eq plen 0 gt plen 980
+ret
+end
+dl = plen
+while and gt dl 1 eq get a add off sub dl 1 47 bound 1024
+dl = sub dl 1
+end
+i = ulong 0
+while lt i dl bound 1024
+put g_sd_dir i get a add off i
+i = add i 1
+end
+put g_sd_dlen 0 dl
+put g_sd_pr_cnt 0 0
+put g_sd_pr_sel 0 0
+sd_scan_presets_sub t_sd_models
+sd_scan_presets_sub t_sd_presets
+if gt get g_sd_pr_cnt 0 0
+sd_load_preset 0
+end
+end
+
+fn sd_fd_le a view uchar 8 off ulong to int
+b0 = int get a off
+b1 = shl int get a add off 1 8
+b2 = shl int get a add off 2 16
+b3 = shl int get a add off 3 24
+ret or or b0 b1 or b2 b3
+end
+
+fn sd_pkt_reset to void
+put g_sd_pkt_n 0 2
+put g_sd_pkt_c 0 0
+end
+
+fn sd_pkt_add a view uchar * off ulong n ulong to void
+p = get g_sd_pkt_n 0
+if gt add add p 2 n 8190
+ret
+end
+put g_sd_pkt p uchar and n 255
+put g_sd_pkt add p 1 uchar and shr n 8 255
+i = ulong 0
+while lt i n bound 2048
+put g_sd_pkt add add p 2 i get a add off i
+i = add i 1
+end
+put g_sd_pkt_n 0 add add p 2 n
+put g_sd_pkt_c 0 add get g_sd_pkt_c 0 1
+end
+
+fn sd_pkt_add_kv k view uchar * v_off ulong v_len ulong to void
+kl = len k
+tot = add kl v_len
+p = get g_sd_pkt_n 0
+if gt add add p 2 tot 8190
+ret
+end
+put g_sd_pkt p uchar and tot 255
+put g_sd_pkt add p 1 uchar and shr tot 8 255
+i = ulong 0
+while lt i kl bound 64
+put g_sd_pkt add add p 2 i get k i
+i = add i 1
+end
+j = ulong 0
+while lt j v_len bound 1024
+put g_sd_pkt add add add p 2 kl j get g_sd_sl_buf add v_off j
+j = add j 1
+end
+put g_sd_pkt_n 0 add add p 2 tot
+put g_sd_pkt_c 0 add get g_sd_pkt_c 0 1
+end
+
+fn sd_pkt_finish to ulong
+c = get g_sd_pkt_c 0
+put g_sd_pkt 0 uchar and c 255
+put g_sd_pkt 1 uchar and shr c 8 255
+ret get g_sd_pkt_n 0
+end
+
+fn sd_env_put n ulong to void
+p = get g_sd_env_n 0
+c = get g_sd_env_c 0
+if or ge c 64 gt add add p 2 n 4090
+ret
+end
+put g_sd_env p uchar and n 255
+put g_sd_env add p 1 uchar and shr n 8 255
+i = ulong 0
+while lt i n bound 1024
+put g_sd_env add add p 2 i get g_sd_eone i
+i = add i 1
+end
+put g_sd_env_n 0 add add p 2 n
+put g_sd_env_c 0 add c 1
+end
+
+fn sd_env_build to ulong
+put g_sd_env_n 0 2
+put g_sd_env_c 0 0
+ec = envcnt
+i = ulong 0
+while lt long i ec bound 256
+k = envread i g_sd_eone 0 1020
+if gt k 0
+sd_env_put ulong k
+end
+i = add i 1
+end
+c = get g_sd_env_c 0
+put g_sd_env 0 uchar and c 255
+put g_sd_env 1 uchar and shr c 8 255
+ret get g_sd_env_n 0
+end
+
+fn sd_stop_worker to void
+wfd = get g_sd_wfd 0
+if ge wfd 0
+ign = fclose wfd
+put g_sd_wfd 0 -1
+end
+pid = get g_sd_pid 0
+if gt pid 0
+reaped = uint 0
+i = uint 0
+while lt i 10 bound 16
+wr = waitpid int pid g_sd_wst 0 4 SD_WNOHANG
+if eq wr pid
+reaped = uint 1
+break
+end
+if and lt wr 0 ne wr -4
+break
+end
+ign_s = sleepns 20000000
+i = add i 1
+end
+if eq reaped 0
+ign_k = killpid int pid SD_SIGKILL
+wr2 = waitpid int pid g_sd_wst 0 4 0
+while eq wr2 -4 bound 32
+wr2 = waitpid int pid g_sd_wst 0 4 0
+end
+end
+put g_sd_pid 0 0
+end
+rfd = get g_sd_rfd 0
+if ge rfd 0
+ign2 = fclose rfd
+put g_sd_rfd 0 -1
+end
+put g_sd_state 0 SD_ST_IDLE
+put g_sd_warm 0 0
+put g_sd_warm_pr 0 -1
+put g_sd_req_pend 0 0
+put g_sd_rlen 0 0
+put g_sd_prog_cur 0 0
+put g_sd_prog_tot 0 0
+end
+
+fn sd_spawn_worker to int
+dl = get g_sd_dlen 0
+if eq dl 0
+ret -1
+end
+p = ulong 0
+i = ulong 0
+while and lt i dl lt p 980 bound 1024
+put g_tmp_path p get g_sd_dir i
+p = add p 1
+i = add i 1
+end
+j = ulong 0
+while and lt j len t_sd_binwrk lt p 1010 bound 32
+put g_tmp_path p get t_sd_binwrk j
+p = add p 1
+j = add j 1
+end
+sd_pkt_reset
+sd_pkt_add g_tmp_path 0 p
+if ne get g_sd_sl_set 0 0
+sd_pkt_add_kv t_sd_a0 0 get g_sd_sl_len 0
+end
+if ne get g_sd_sl_set 1 0
+sd_pkt_add_kv t_sd_a1 512 get g_sd_sl_len 1
+end
+if ne get g_sd_sl_set 2 0
+sd_pkt_add_kv t_sd_a2 1024 get g_sd_sl_len 2
+end
+if ne get g_sd_sl_set 3 0
+sd_pkt_add_kv t_sd_a3 1536 get g_sd_sl_len 3
+end
+if ne get g_sd_sl_set 4 0
+sd_pkt_add_kv t_sd_a4 2048 get g_sd_sl_len 4
+end
+if ne get g_sd_sl_set 5 0
+sd_pkt_add_kv t_sd_a5 2560 get g_sd_sl_len 5
+end
+if ne get g_sd_sl_set 6 0
+sd_pkt_add_kv t_sd_a6 3072 get g_sd_sl_len 6
+end
+if ne get g_sd_sl_set 7 0
+sd_pkt_add_kv t_sd_a7 3584 get g_sd_sl_len 7
+end
+if ne get g_sd_sl_set 8 0
+sd_pkt_add_kv t_sd_a8 4096 get g_sd_sl_len 8
+end
+plen = sd_pkt_finish
+elen = sd_env_build
+
+if lt pipefds g_sd_pin 0 8 0 0
+ret -1
+end
+if lt pipefds g_sd_pout 0 8 0 0
+ign1 = fclose sd_fd_le g_sd_pin 0
+ign2 = fclose sd_fd_le g_sd_pin 4
+ret -1
+end
+
+in_r = sd_fd_le g_sd_pin 0
+in_w = sd_fd_le g_sd_pin 4
+out_r = sd_fd_le g_sd_pout 0
+out_w = sd_fd_le g_sd_pout 4
+
+pid = fork
+if lt pid 0
+ign3 = fclose in_r
+ign4 = fclose in_w
+ign5 = fclose out_r
+ign6 = fclose out_w
+ret -1
+end
+if eq pid 0
+if ne in_r 0
+if lt dupfd in_r 0 0 0
+exit 127
+end
+end
+if ne out_w 1
+if lt dupfd out_w 1 0 0
+exit 127
+end
+end
+if ne in_r 0
+ignc1 = fclose in_r
+end
+if ne in_w 0
+if ne in_w 1
+ignc2 = fclose in_w
+end
+end
+if ne out_r 0
+if ne out_r 1
+ignc3 = fclose out_r
+end
+end
+if ne out_w 1
+ignc4 = fclose out_w
+end
+if eq get g_sd_env_c 0 0
+ex1 = execprog g_sd_pkt 0 plen
+else
+ex2 = execenv g_sd_pkt 0 plen g_sd_env 0 elen
+end
+exit 127
+end
+
+ignp1 = fclose in_r
+ignp2 = fclose out_w
+put g_sd_wfd 0 in_w
+put g_sd_rfd 0 out_r
+put g_sd_pid 0 pid
+put g_sd_state 0 SD_ST_LOAD
+put g_sd_t0 0 monons
+put g_sd_warm 0 0
+put g_sd_warm_pr 0 int get g_sd_pr_sel 0
+put g_sd_rlen 0 0
+put g_sd_prog_cur 0 0
+put g_sd_prog_tot 0 0
+sd_set_status t_sd_loading
+ret 0
+end
+
+fn sd_req_byte b uchar to void
+p = get g_sd_req_n 0
+if lt p 16380
+put g_sd_req p b
+put g_sd_req_n 0 add p 1
+end
+end
+
+fn sd_req_slice a view uchar * off ulong n ulong to void
+i = ulong 0
+while lt i n bound 16384
+sd_req_byte get a add off i
+i = add i 1
+end
+end
+
+fn sd_req_u64 v ulong to void
+if eq v 0
+sd_req_byte 48
+ret
+end
+k = ulong 0
+n = v
+while gt n 0 bound 24
+put g_tmp_u64 k uchar add 48 rem n 10
+n = div n 10
+k = add k 1
+end
+while gt k 0 bound 24
+k = sub k 1
+sd_req_byte get g_tmp_u64 k
+end
+end
+
+fn sd_next_out_id to uint
+max_id = uint 0
+dl = get g_sd_dlen 0
+p = ulong 0
+i = ulong 0
+while and lt i dl lt p 980 bound 1024
+put g_tmp_path p get g_sd_dir i
+p = add p 1
+i = add i 1
+end
+j = ulong 0
+while and lt j len t_sd_out_dir lt p 1000 bound 16
+put g_tmp_path p get t_sd_out_dir j
+p = add p 1
+j = add j 1
+end
+ign_md = makedir g_tmp_path 0 p SD_MODE_0755
+fdr = fopen g_tmp_path 0 p O_RDONLY 0
+if ge fdr 0
+fd = int fdr
+loop = uint 0
+while lt loop 64 bound 64
+rd = getdnts fd g_dent_buf 0 8192
+if le rd 0
+break
+end
+pos = ulong 0
+tot = ulong rd
+while lt pos tot bound 256
+reclen = or ulong get g_dent_buf add pos 16 shl ulong get g_dent_buf add pos 17 8
+if lt reclen 20
+break
+end
+noff = add pos 19
+nl = ulong 0
+while and lt add noff nl add pos reclen ne get g_dent_buf add noff nl 0 bound 256
+nl = add nl 1
+end
+if eq nl 8
+if eq get g_dent_buf add noff 4 46
+v = uint 0
+ok = uint 1
+k = ulong 0
+while lt k 4 bound 4
+c = get g_dent_buf add noff k
+if and ge c 48 le c 57
+v = add mul v 10 uint sub c 48
+else
+ok = uint 0
+end
+k = add k 1
+end
+if and eq ok 1 gt v max_id
+max_id = v
+end
+end
+end
+pos = add pos reclen
+end
+loop = add loop 1
+end
+ign_c = fclose fd
+end
+nid = add max_id 1
+if gt nid 9999
+nid = uint 9999
+end
+put g_sd_id4 0 uchar add 48 rem div nid 1000 10
+put g_sd_id4 1 uchar add 48 rem div nid 100 10
+put g_sd_id4 2 uchar add 48 rem div nid 10 10
+put g_sd_id4 3 uchar add 48 rem nid 10
+
+put g_sd_out_rel 0 uchar 111
+put g_sd_out_rel 1 uchar 117
+put g_sd_out_rel 2 uchar 116
+put g_sd_out_rel 3 uchar 47
+put g_sd_out_rel 4 get g_sd_id4 0
+put g_sd_out_rel 5 get g_sd_id4 1
+put g_sd_out_rel 6 get g_sd_id4 2
+put g_sd_out_rel 7 get g_sd_id4 3
+put g_sd_out_rel 8 uchar 46
+put g_sd_out_rel 9 uchar 112
+put g_sd_out_rel 10 uchar 110
+put g_sd_out_rel 11 uchar 103
+put g_sd_out_rlen 0 12
+
+op = ulong 0
+q = ulong 0
+while and lt q dl lt op 980 bound 1024
+put g_sd_out_abs op get g_sd_dir q
+op = add op 1
+q = add q 1
+end
+put g_sd_out_abs op uchar 47
+op = add op 1
+r = ulong 0
+while lt r 12 bound 16
+put g_sd_out_abs op get g_sd_out_rel r
+op = add op 1
+r = add r 1
+end
+put g_sd_out_alen 0 op
+ret nid
+end
+
+fn sd_send_pending_req to int
+wfd = get g_sd_wfd 0
+if lt wfd 0
+ret -1
+end
+tot = get g_sd_req_n 0
+p = ulong 0
+while lt p tot bound 1024
+w = write wfd g_sd_req p sub tot p
+if le w 0
+if eq w -4
+continue
+end
+ret -1
+end
+p = add p ulong w
+end
+put g_sd_req_pend 0 0
+put g_sd_state 0 SD_ST_RUN
+put g_sd_t0 0 monons
+put g_sd_prog_cur 0 0
+put g_sd_prog_tot 0 get g_sd_steps 0
+sd_set_status t_sd_sampling
+sd_st_app_u64 0
+sd_st_app t_fp_slash
+sd_st_app_u64 ulong get g_sd_steps 0
+ret 0
+end
+
+
+fn sd_parse_seed_buf to ulong
+n = get g_sd_seed_len 0
+if eq n 0
+ret 0
+end
+v = ulong 0
+i = ulong 0
+while lt i n bound 32
+c = get g_sd_seed_buf i
+if and ge c 48 le c 57
+v = add mul v 10 ulong sub c 48
+end
+i = add i 1
+end
+ret v
+end
+
+fn sd_build_req is_edit uint to int
+if ne is_edit 0
+if or eq get g_img_ok 0 0 eq get g_msk_cnt 0 0
+sp_set_err t_sd_err_mask
+ret -1
+end
+if lt msk_save 0
+ret -1
+end
+ml = get g_path2_n 0
+mi = ulong 0
+while and lt mi ml lt mi 1020 bound 1024
+put g_sd_mask_path mi get g_path2 mi
+mi = add mi 1
+end
+put g_sd_mask_len 0 ml
+il = get g_img_plen 0
+ii = ulong 0
+while and lt ii il lt ii 1020 bound 1024
+put g_sd_init_path ii get g_img_path ii
+ii = add ii 1
+end
+put g_sd_init_len 0 il
+put g_sd_w 0 get g_img_w 0
+put g_sd_h 0 get g_img_h 0
+end
+
+w = get g_sd_w 0
+h = get g_sd_h 0
+if gt mul ulong w ulong h 9437184
+sp_set_err t_sd_err_px
+ret -1
+end
+
+ign_id = sd_next_out_id
+put g_sd_is_edit 0 is_edit
+sd_sync_cfg_str
+
+seed = ulong 0
+if gt get g_sd_seed_len 0 0
+seed = sd_parse_seed_buf
+else
+seed = rem ulong monons 2147483647
+if eq seed 0
+seed = ulong 42
+end
+end
+put g_sd_used_seed 0 seed
+
+note Exact bin/sd-worker protocol: out w h steps cfg seed sampler ref neg prompt lora [init mask strength]
+put g_sd_req_n 0 0
+sd_req_slice g_sd_out_abs 0 get g_sd_out_alen 0
+sd_req_byte 9
+sd_req_u64 ulong w
+sd_req_byte 9
+sd_req_u64 ulong h
+sd_req_byte 9
+sd_req_u64 ulong get g_sd_steps 0
+sd_req_byte 9
+sd_req_slice g_sd_cfg 0 get g_sd_cfgn 0
+sd_req_byte 9
+sd_req_u64 seed
+sd_req_byte 9
+sd_req_slice g_sd_samp 0 get g_sd_sampn 0
+sd_req_byte 9
+sd_req_slice g_sd_ref_path 0 get g_sd_ref_len 0
+sd_req_byte 9
+ni = ulong 0
+nl = get g_sd_neg_len 0
+while lt ni nl bound 1024
+nb = get g_sd_neg_buf ni
+if or eq nb 9 or eq nb 10 eq nb 13
+nb = uchar 32
+end
+sd_req_byte nb
+ni = add ni 1
+end
+sd_req_byte 9
+ep = ulong 0
+el = get g_ed_len 0
+while lt ep el bound 16384
+b = get g_ed_buf ep
+if or eq b 9 or eq b 10 eq b 13
+b = uchar 32
+end
+sd_req_byte b
+ep = add ep 1
+end
+sd_req_byte 9
+sd_req_slice g_sd_lora_buf 0 get g_sd_lora_len 0
+if ne is_edit 0
+sd_req_byte 9
+sd_req_slice g_sd_init_path 0 get g_sd_init_len 0
+sd_req_byte 9
+sd_req_slice g_sd_mask_path 0 get g_sd_mask_len 0
+sd_req_byte 9
+tb_reset
+tb_app_f100 get g_sd_str100 0
+sd_req_slice g_tbuf 0 tb_len
+end
+sd_req_byte 10
+put g_sd_req_pend 0 1
+ret 0
+end
+
+fn sd_submit_job is_edit uint to int
+if ne get g_sd_state 0 SD_ST_IDLE
+ret -1
+end
+if eq get g_sd_pr_cnt 0 0
+sp_set_err t_sd_err_pres
+ret -1
+end
+if eq get g_ed_len 0 0
+sp_set_err t_sd_err_prompt
+ret -1
+end
+sp_clear_err
+put g_sd_unloaded 0 0
+bn = get g_sd_batch 0
+if lt bn 1
+bn = uint 1
+end
+if gt bn 16
+bn = uint 16
+end
+put g_sd_pending_jobs 0 bn
+if lt sd_build_req is_edit 0
+put g_sd_pending_jobs 0 0
+ret -1
+end
+if and ne get g_sd_warm 0 0 eq get g_sd_warm_pr 0 int get g_sd_pr_sel 0
+if eq sd_send_pending_req 0
+ret 0
+end
+sd_stop_worker
+end
+if ne get g_sd_warm 0 0
+sd_stop_worker
+end
+if lt sd_spawn_worker 0
+put g_sd_req_pend 0 0
+put g_sd_pending_jobs 0 0
+sp_set_err t_sd_err_spawn
+ret -1
+end
+ret 0
+end
+
+fn sd_cancel_generation to void
+if eq get g_sd_state 0 SD_ST_IDLE
+ret
+end
+sd_stop_worker
+put g_sd_pending_jobs 0 0
+put g_sd_req_pend 0 0
+put g_sd_prog_cur 0 0
+put g_sd_prog_tot 0 0
+sp_clear_err
+sp_set_toast t_sd_canceled 2500
+end
+
+fn sd_unload_vram to void
+if ne get g_sd_state 0 SD_ST_IDLE
+ret
+end
+sd_stop_worker
+put g_sd_unloaded 0 1
+sd_set_status t_sd_unloaded
+sp_set_toast t_sd_unloaded 2500
+end
+
+fn sd_switch_model idx uint to void
+if ge idx get g_sd_pr_cnt 0
+ret
+end
+if ne get g_sd_state 0 SD_ST_IDLE
+ret
+end
+put g_sd_pr_sel 0 idx
+sd_load_preset idx
+put g_sd_cfg10 0 sd_parse_cfg10 g_sd_cfg 0 get g_sd_cfgn 0
+put g_sd_unloaded 0 0
+if and ne get g_sd_warm 0 0 ne get g_sd_warm_pr 0 int idx
+sd_stop_worker
+end
+end
+
+fn sd_reset_options to void
+put g_sd_w 0 512
+put g_sd_h 0 512
+if gt get g_sd_pr_cnt 0 0
+sd_load_preset get g_sd_pr_sel 0
+put g_sd_cfg10 0 sd_parse_cfg10 g_sd_cfg 0 get g_sd_cfgn 0
+else
+put g_sd_steps 0 4
+put g_sd_cfg10 0 10
+end
+put g_sd_str100 0 95
+put g_msk_rad 0 18
+put g_msk_hue 0 0
+msk_update_rgb
+put g_sd_batch 0 1
+put g_sd_seed_len 0 0
+put g_sd_neg_len 0 0
+put g_sd_lora_len 0 0
+put g_sd_ref_len 0 0
+sp_set_toast t_sd_reset 2500
+end
+
+fn sd_apply_current_recipe with_seed uint to void
+if eq get g_cur_has 0 0
+ret
+end
+pn = get g_cur_prompt_n 0
+if gt pn ED_CAP
+pn = ED_CAP
+end
+i = ulong 0
+while lt i pn bound 16384
+put g_ed_buf i get g_cur_prompt i
+i = add i 1
+end
+put g_ed_len 0 pn
+put g_ed_cur 0 pn
+put g_ed_anc 0 pn
+put g_ed_scrl 0 0
+put g_ed_aff 0 0
+put g_ed_want_vis 0 1
+nn = get g_cur_neg_n 0
+i = ulong 0
+while lt i nn bound 1024
+put g_sd_neg_buf i get g_cur_neg i
+i = add i 1
+end
+put g_sd_neg_len 0 nn
+ln = get g_cur_lora_n 0
+i = ulong 0
+while lt i ln bound 128
+put g_sd_lora_buf i get g_cur_lora i
+i = add i 1
+end
+put g_sd_lora_len 0 ln
+rn = get g_cur_ref_n 0
+i = ulong 0
+while lt i rn bound 512
+put g_sd_ref_path i get g_cur_ref i
+i = add i 1
+end
+put g_sd_ref_len 0 rn
+if and gt get g_cur_w 0 0 gt get g_cur_h 0 0
+put g_sd_w 0 get g_cur_w 0
+put g_sd_h 0 get g_cur_h 0
+end
+if gt get g_cur_steps 0 0
+put g_sd_steps 0 get g_cur_steps 0
+end
+if gt get g_cur_cfg_n 0 0
+put g_sd_cfg10 0 sd_parse_cfg10 g_cur_cfg 0 get g_cur_cfg_n 0
+end
+if ne with_seed 0
+sn = get g_cur_seed_n 0
+i = ulong 0
+while lt i sn bound 32
+put g_sd_seed_buf i get g_cur_seed i
+i = add i 1
+end
+put g_sd_seed_len 0 sn
+end
+tb_reset
+tb_app t_sd_loaded_p
+tb_app_slice g_cur_id 0 get g_cur_id_n 0
+sp_set_toast g_tbuf 2000
+end
+
+fn sd_row_byte b uchar to void
+p = get g_sd_rown 0
+if lt p 16380
+put g_sd_row p b
+put g_sd_rown 0 add p 1
+end
+end
+
+fn sd_row_slice a view uchar * off ulong n ulong to void
+i = ulong 0
+while lt i n bound 16384
+sd_row_byte get a add off i
+i = add i 1
+end
+end
+
+fn sd_row_u64 v ulong to void
+if eq v 0
+sd_row_byte 48
+ret
+end
+k = ulong 0
+n = v
+while gt n 0 bound 24
+put g_tmp_u64 k uchar add 48 rem n 10
+n = div n 10
+k = add k 1
+end
+while gt k 0 bound 24
+k = sub k 1
+sd_row_byte get g_tmp_u64 k
+end
+end
+
+
+fn sd_append_recipe dur_ms ulong to void
+dl = get g_sd_dlen 0
+if eq dl 0
+ret
+end
+put g_sd_rown 0 0
+sd_row_slice g_sd_id4 0 4
+sd_row_byte 9
+sel = ulong get g_sd_pr_sel 0
+sd_row_slice g_sd_pr_names get g_sd_pr_noff sel get g_sd_pr_nlen sel
+sd_row_byte 9
+sd_row_u64 ulong get g_sd_w 0
+sd_row_byte 9
+sd_row_u64 ulong get g_sd_h 0
+sd_row_byte 9
+sd_row_u64 ulong get g_sd_steps 0
+sd_row_byte 9
+sd_row_slice g_sd_cfg 0 get g_sd_cfgn 0
+sd_row_byte 9
+sd_row_u64 get g_sd_used_seed 0
+sd_row_byte 9
+sd_row_slice g_sd_out_rel 0 get g_sd_out_rlen 0
+sd_row_byte 9
+sd_row_u64 dur_ms
+sd_row_byte 9
+ep = ulong 0
+el = get g_ed_len 0
+while lt ep el bound 16384
+b = get g_ed_buf ep
+if or eq b 9 or eq b 10 eq b 13
+b = uchar 32
+end
+sd_row_byte b
+ep = add ep 1
+end
+sd_row_byte 9
+sd_row_slice g_sd_ref_path 0 get g_sd_ref_len 0
+sd_row_byte 9
+sd_row_slice g_sd_samp 0 get g_sd_sampn 0
+sd_row_byte 9
+ni = ulong 0
+nl = get g_sd_neg_len 0
+while lt ni nl bound 1024
+nb = get g_sd_neg_buf ni
+if or eq nb 9 or eq nb 10 eq nb 13
+nb = uchar 32
+end
+sd_row_byte nb
+ni = add ni 1
+end
+sd_row_byte 9
+sd_row_slice g_sd_lora_buf 0 get g_sd_lora_len 0
+sd_row_byte 9
+sd_row_slice t_sd_utc0 0 len t_sd_utc0
+sd_row_byte 10
+
+p = ulong 0
+i = ulong 0
+while and lt i dl lt p 980 bound 1024
+put g_tmp_path p get g_sd_dir i
+p = add p 1
+i = add i 1
+end
+j = ulong 0
+while and lt j len t_sd_rec_fn lt p 1010 bound 32
+put g_tmp_path p get t_sd_rec_fn j
+p = add p 1
+j = add j 1
+end
+flags = or O_WRONLY or O_CREAT SD_O_APPEND
+fdr = fopen g_tmp_path 0 p flags MODE_0644
+if lt fdr 0
+ret
+end
+fd = int fdr
+tot = get g_sd_rown 0
+wp = ulong 0
+while lt wp tot bound 1024
+w = write fd g_sd_row wp sub tot wp
+if le w 0
+break
+end
+wp = add wp ulong w
+end
+ign = fclose fd
+end
+
+fn sd_line_pfx a view uchar * n ulong t view uchar * to uint
+tl = len t
+if lt n tl
+ret 0
+end
+i = ulong 0
+while lt i tl bound 32
+if ne get a i get t i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn sd_handle_line n ulong lw uint lh uint to uint
+if and gt n 0 eq get g_sd_rbuf sub n 1 13
+n = sub n 1
+end
+if eq n 0
+ret 0
+end
+if eq sd_line_pfx g_sd_rbuf n t_sd_ready 1
+put g_sd_warm 0 1
+if ne get g_sd_req_pend 0 0
+if lt sd_send_pending_req 0
+sd_stop_worker
+sp_set_err t_sd_err_dead
+end
+else
+put g_sd_state 0 SD_ST_IDLE
+sd_set_status t_sd_idle
+end
+ret 1
+end
+if eq sd_line_pfx g_sd_rbuf n t_sd_prog 1
+cur = uint 0
+tot = uint 0
+p = ulong 5
+while lt p n bound 32
+c = get g_sd_rbuf p
+if and ge c 48 le c 57
+cur = add mul cur 10 uint sub c 48
+else
+break
+end
+p = add p 1
+end
+while lt p n bound 16
+if ne get g_sd_rbuf p 32
+break
+end
+p = add p 1
+end
+while lt p n bound 32
+c = get g_sd_rbuf p
+if and ge c 48 le c 57
+tot = add mul tot 10 uint sub c 48
+else
+break
+end
+p = add p 1
+end
+put g_sd_prog_cur 0 cur
+if gt tot 0
+put g_sd_prog_tot 0 tot
+end
+ret 1
+end
+if eq sd_line_pfx g_sd_rbuf n t_sd_ok 1
+dur_ms = div ulong sub monons get g_sd_t0 0 1000000
+sd_append_recipe dur_ms
+ign_g = gal_scan_dir g_sd_dir 0 get g_sd_dlen 0 lw lh
+pj = get g_sd_pending_jobs 0
+if gt pj 1
+put g_sd_pending_jobs 0 sub pj 1
+if eq sd_build_req get g_sd_is_edit 0 0
+if eq sd_send_pending_req 0
+ret 1
+end
+end
+end
+put g_sd_pending_jobs 0 0
+put g_sd_state 0 SD_ST_IDLE
+put g_sd_prog_cur 0 0
+put g_sd_prog_tot 0 0
+if ne get g_sd_is_edit 0 0
+msk_clear
+end
+sd_set_status t_sd_idle
+ret 1
+end
+if eq sd_line_pfx g_sd_rbuf n t_sd_err 1
+put g_sd_state 0 SD_ST_IDLE
+put g_sd_pending_jobs 0 0
+put g_sd_req_pend 0 0
+put g_sd_prog_cur 0 0
+put g_sd_prog_tot 0 0
+off = ulong 0
+if and ge n 4 eq get g_sd_rbuf 3 32
+off = ulong 4
+end
+cn = sub n off
+if gt cn 250
+cn = ulong 250
+end
+i = ulong 0
+while lt i cn bound 256
+put g_sp_err i get g_sd_rbuf add off i
+i = add i 1
+end
+put g_sp_err_n 0 cn
+ret 1
+end
+ret 0
+end
+
+fn sd_poll lw uint lh uint to uint
+rfd = get g_sd_rfd 0
+if lt rfd 0
+ret 0
+end
+changed = uint 0
+iter = uint 0
+while lt iter 32 bound 32
+r = waitio rfd 1 0
+if le r 0
+break
+end
+rd = read rfd g_sd_rchunk 0 512
+if le rd 0
+if eq rd -4
+continue
+end
+sd_stop_worker
+put g_sd_pending_jobs 0 0
+sp_set_err t_sd_err_dead
+ret 1
+end
+i = ulong 0
+while lt i ulong rd bound 512
+b = get g_sd_rchunk i
+if eq b 10
+if ne sd_handle_line get g_sd_rlen 0 lw lh 0
+changed = uint 1
+end
+put g_sd_rlen 0 0
+else
+rl = get g_sd_rlen 0
+if lt rl 4090
+put g_sd_rbuf rl b
+put g_sd_rlen 0 add rl 1
+end
+end
+i = add i 1
+end
+iter = add iter 1
+end
+ret changed
+end
+
+fn sd_delete_recipe idx int lw uint lh uint to void
+if or lt idx 0 ge uint idx get g_gal_cnt 0
+ret
+end
+plen = gal_build_item_path ulong uint idx
+ign_u = unlink g_tmp_path 0 plen
+if and eq get g_sd_ref_len 0 plen gt plen 0
+eqr = uint 1
+k = ulong 0
+while lt k plen bound 1024
+if ne get g_sd_ref_path k get g_tmp_path k
+eqr = uint 0
+break
+end
+k = add k 1
+end
+if eq eqr 1
+put g_sd_ref_len 0 0
+end
+end
+tb_reset
+tb_app t_cv_deleted
+noff = get g_gal_noff ulong uint idx
+nl = get g_gal_nlen ulong uint idx
+if gt nl 4
+nl = sub nl 4
+end
+tb_app_slice g_gal_names noff nl
+sp_set_toast g_tbuf 2000
+ign_g = gal_scan_dir g_sd_dir 0 get g_sd_dlen 0 lw lh
+end

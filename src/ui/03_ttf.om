@@ -1,0 +1,948 @@
+note om-ui 03_ttf.om: pure-Omega TrueType (.ttf) parser + 4x4 anti-aliased rasterizer + glyph cache.
+
+const GC_SLOTS ulong 512
+const GC_ARENA ulong 524288
+const TTF_MAX_SEG uint 4096
+const TTF_MAX_PTS uint 2048
+
+global g_ttf uchar *
+global g_ttf_len ulong 1
+global g_ttf_ok uint 1
+global g_ttf_name uchar 256
+global g_ttf_nlen ulong 1
+
+global g_t_head ulong 1
+global g_t_maxp ulong 1
+global g_t_hhea ulong 1
+global g_t_hmtx ulong 1
+global g_t_cmap ulong 1
+global g_t_loca ulong 1
+global g_t_glyf ulong 1
+
+global g_upem uint 1
+global g_loca_fmt uint 1
+global g_num_glyphs uint 1
+global g_ascent int 1
+global g_descent int 1
+global g_line_gap int 1
+global g_nhmetrics uint 1
+global g_cmap4 ulong 1
+global g_cmap12 ulong 1
+
+global g_px int 2048
+global g_py int 2048
+global g_pf uchar 2048
+global g_ep uint 256
+
+global g_sx0 int 4096
+global g_sy0 int 4096
+global g_sx1 int 4096
+global g_sy1 int 4096
+global g_seg_n uint 1
+global g_xf int 6
+
+global g_cx int 256
+global g_cd int 256
+global g_row_cov uint 128
+
+global g_gc_key ulong 512
+global g_gc_bw uint 512
+global g_gc_bh uint 512
+global g_gc_bx int 512
+global g_gc_by int 512
+global g_gc_adv uint 512
+global g_gc_off ulong 512
+global g_gc_pix uchar 524288
+global g_gc_used ulong 1
+
+text tf_p0 "/usr/share/fonts/noto/NotoSans-Regular.ttf"
+text tf_p1 "/usr/share/fonts/TTF/DejaVuSans.ttf"
+text tf_p2 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+text tf_p3 "/usr/share/fonts/liberation/LiberationSans-Regular.ttf"
+text tf_p4 "/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf"
+text tf_p5 "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+text tf_p6 "/usr/share/fonts/gnu-free/FreeSans.ttf"
+text tf_p7 "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+
+fn ttf_u16 off ulong to uint
+if gt add off 2 get g_ttf_len 0
+ret 0
+end
+ret or shl uint get g_ttf off 8 uint get g_ttf add off 1
+end
+
+fn ttf_i16 off ulong to int
+v = ttf_u16 off
+if ge v 32768
+ret sub int v 65536
+end
+ret int v
+end
+
+fn ttf_u32 off ulong to uint
+if gt add off 4 get g_ttf_len 0
+ret 0
+end
+b0 = uint get g_ttf off
+b1 = uint get g_ttf add off 1
+b2 = uint get g_ttf add off 2
+b3 = uint get g_ttf add off 3
+ret or or shl b0 24 shl b1 16 or shl b2 8 b3
+end
+
+fn ttf_tag_eq off ulong a uchar b uchar c uchar d uchar to uint
+if gt add off 4 get g_ttf_len 0
+ret 0
+end
+if ne get g_ttf off a
+ret 0
+end
+if ne get g_ttf add off 1 b
+ret 0
+end
+if ne get g_ttf add off 2 c
+ret 0
+end
+if ne get g_ttf add off 3 d
+ret 0
+end
+ret 1
+end
+
+fn ttf_cache_clear to void
+i = ulong 0
+while lt i GC_SLOTS bound 512
+put g_gc_key i 0
+i = add i 1
+end
+put g_gc_used 0 0
+end
+
+fn ttf_parse to int
+if lt get g_ttf_len 0 64
+ret -1
+end
+put g_t_head 0 0
+put g_t_maxp 0 0
+put g_t_hhea 0 0
+put g_t_hmtx 0 0
+put g_t_cmap 0 0
+put g_t_loca 0 0
+put g_t_glyf 0 0
+put g_cmap4 0 0
+put g_cmap12 0 0
+
+nt = ttf_u16 4
+i = uint 0
+while lt i nt bound 128
+rec = add ulong 12 mul ulong i 16
+if gt add rec 16 get g_ttf_len 0
+break
+end
+toff = ulong ttf_u32 add rec 8
+if eq ttf_tag_eq rec 104 101 97 100 1
+put g_t_head 0 toff
+end
+if eq ttf_tag_eq rec 109 97 120 112 1
+put g_t_maxp 0 toff
+end
+if eq ttf_tag_eq rec 104 104 101 97 1
+put g_t_hhea 0 toff
+end
+if eq ttf_tag_eq rec 104 109 116 120 1
+put g_t_hmtx 0 toff
+end
+if eq ttf_tag_eq rec 99 109 97 112 1
+put g_t_cmap 0 toff
+end
+if eq ttf_tag_eq rec 108 111 99 97 1
+put g_t_loca 0 toff
+end
+if eq ttf_tag_eq rec 103 108 121 102 1
+put g_t_glyf 0 toff
+end
+i = add i 1
+end
+
+if or or eq get g_t_head 0 0 eq get g_t_maxp 0 0 eq get g_t_hhea 0 0
+ret -1
+end
+if or or eq get g_t_hmtx 0 0 eq get g_t_cmap 0 0 eq get g_t_loca 0 0
+ret -1
+end
+if eq get g_t_glyf 0 0
+ret -1
+end
+
+upem = ttf_u16 add get g_t_head 0 18
+if eq upem 0
+ret -1
+end
+put g_upem 0 upem
+put g_loca_fmt 0 ttf_u16 add get g_t_head 0 50
+put g_num_glyphs 0 ttf_u16 add get g_t_maxp 0 4
+put g_ascent 0 ttf_i16 add get g_t_hhea 0 4
+put g_descent 0 ttf_i16 add get g_t_hhea 0 6
+put g_line_gap 0 ttf_i16 add get g_t_hhea 0 8
+put g_nhmetrics 0 ttf_u16 add get g_t_hhea 0 34
+if eq get g_nhmetrics 0 0
+ret -1
+end
+
+cm = get g_t_cmap 0
+nsub = ttf_u16 add cm 2
+j = uint 0
+while lt j nsub bound 64
+er = add add cm 4 mul ulong j 8
+plat = ttf_u16 er
+enc = ttf_u16 add er 2
+suboff = add cm ulong ttf_u32 add er 4
+fmt = ttf_u16 suboff
+if and eq fmt 12 or and eq plat 3 eq enc 10 and eq plat 0 eq enc 4
+put g_cmap12 0 suboff
+end
+if and eq fmt 4 or and eq plat 3 eq enc 1 and eq plat 0 eq enc 3
+if eq get g_cmap4 0 0
+put g_cmap4 0 suboff
+end
+end
+j = add j 1
+end
+if and eq get g_cmap12 0 0 eq get g_cmap4 0 0
+ret -1
+end
+ttf_cache_clear
+put g_ttf_ok 0 1
+ret 0
+end
+
+fn ttf_save_name p view uchar * off ulong n ulong to void
+last = ulong 0
+i = ulong 0
+while lt i n bound 4096
+if eq get p add off i 47
+last = add i 1
+end
+i = add i 1
+end
+cnt = ulong 0
+j = last
+while and lt j n lt cnt 255 bound 256
+put g_ttf_name cnt get p add off j
+cnt = add cnt 1
+j = add j 1
+end
+put g_ttf_nlen 0 cnt
+end
+
+fn ttf_load_path p view uchar * off ulong n ulong to int
+fdr = fopen p off n 0 0
+if lt fdr 0
+ret -1
+end
+fd = int fdr
+sz = fseek fd 0 2
+if or le sz 64 gt sz 33554432
+ign = fclose fd
+ret -1
+end
+ign2 = fseek fd 0 0
+r = enlarge g_ttf ulong sz
+if lt r 0
+ign3 = fclose fd
+ret -1
+end
+got = ulong 0
+usz = ulong sz
+while lt got usz bound 65536
+want = sub usz got
+if gt want 65536
+want = ulong 65536
+end
+rd = read fd g_ttf got want
+if le rd 0
+break
+end
+got = add got ulong rd
+end
+ign4 = fclose fd
+if lt got usz
+ret -1
+end
+put g_ttf_len 0 usz
+if lt ttf_parse 0
+put g_ttf_ok 0 0
+ret -1
+end
+ttf_save_name p off n
+ret 0
+end
+
+fn ttf_load_default to int
+if eq ttf_load_path tf_p0 0 len tf_p0 0
+ret 1
+end
+if eq ttf_load_path tf_p1 0 len tf_p1 0
+ret 1
+end
+if eq ttf_load_path tf_p2 0 len tf_p2 0
+ret 1
+end
+if eq ttf_load_path tf_p3 0 len tf_p3 0
+ret 1
+end
+if eq ttf_load_path tf_p4 0 len tf_p4 0
+ret 1
+end
+if eq ttf_load_path tf_p5 0 len tf_p5 0
+ret 1
+end
+if eq ttf_load_path tf_p6 0 len tf_p6 0
+ret 1
+end
+if eq ttf_load_path tf_p7 0 len tf_p7 0
+ret 1
+end
+ret 0
+end
+
+fn ttf_glyph_id cp uint to uint
+c12 = get g_cmap12 0
+if ne c12 0
+ng = ttf_u32 add c12 12
+lo = uint 0
+hi = ng
+while lt lo hi bound 32
+mid = shr add lo hi 1
+g = add add c12 16 mul ulong mid 12
+sc = ttf_u32 g
+ec = ttf_u32 add g 4
+if lt cp sc
+hi = mid
+else
+if gt cp ec
+lo = add mid 1
+else
+sg = ttf_u32 add g 8
+ret add sg sub cp sc
+end
+end
+end
+ret 0
+end
+c4 = get g_cmap4 0
+if or eq c4 0 ge cp 65536
+ret 0
+end
+segc = shr ttf_u16 add c4 6 1
+end_off = add c4 14
+start_off = add end_off add mul ulong segc 2 2
+delta_off = add start_off mul ulong segc 2
+range_off = add delta_off mul ulong segc 2
+lo = uint 0
+hi = segc
+while lt lo hi bound 32
+mid = shr add lo hi 1
+ec = ttf_u16 add end_off mul ulong mid 2
+if gt cp ec
+lo = add mid 1
+else
+hi = mid
+end
+end
+if ge lo segc
+ret 0
+end
+sc = ttf_u16 add start_off mul ulong lo 2
+if lt cp sc
+ret 0
+end
+ro = ttf_u16 add range_off mul ulong lo 2
+if eq ro 0
+dl = ttf_u16 add delta_off mul ulong lo 2
+ret and add cp dl 65535
+end
+gaddr = add add add range_off mul ulong lo 2 ulong ro mul ulong sub cp sc 2
+gid = ttf_u16 gaddr
+if eq gid 0
+ret 0
+end
+dl = ttf_u16 add delta_off mul ulong lo 2
+ret and add gid dl 65535
+end
+
+fn ttf_adv_px gid uint px uint to uint
+nhm = get g_nhmetrics 0
+idx = gid
+if ge idx nhm
+idx = sub nhm 1
+end
+aw = ttf_u16 add get g_t_hmtx 0 mul ulong idx 4
+up = get g_upem 0
+a = div add mul aw px shr up 1 up
+if eq a 0
+if gt aw 0
+ret 1
+end
+end
+ret a
+end
+
+fn ttf_ascent_px px uint to int
+up = int get g_upem 0
+ret div add mul get g_ascent 0 int px div up 2 up
+end
+
+fn ttf_line_h px uint to uint
+h = add sub get g_ascent 0 get g_descent 0 get g_line_gap 0
+if le h 0
+ret add px 4
+end
+up = int get g_upem 0
+lh = div add mul h int px div up 2 up
+if lt lh int px
+ret add px 2
+end
+ret uint lh
+end
+
+fn ttf_add_seg x0 int y0 int x1 int y1 int to void
+if eq y0 y1
+ret
+end
+n = get g_seg_n 0
+if ge n TTF_MAX_SEG
+ret
+end
+put g_sx0 ulong n x0
+put g_sy0 ulong n y0
+put g_sx1 ulong n x1
+put g_sy1 ulong n y1
+put g_seg_n 0 add n 1
+end
+
+fn ttf_add_quad x0 int y0 int cx int cy int x1 int y1 int to void
+px0 = x0
+py0 = y0
+s = int 1
+while le s 6 bound 8
+u = sub 6 s
+uu = mul u u
+ut2 = mul 2 mul u s
+ss = mul s s
+nx = div add add mul x0 uu mul cx ut2 mul x1 ss 36
+ny = div add add mul y0 uu mul cy ut2 mul y1 ss 36
+ttf_add_seg px0 py0 nx ny
+px0 = nx
+py0 = ny
+s = add s 1
+end
+end
+
+fn ttf_set_xf ox int oy int m00 int m01 int m10 int m11 int to void
+put g_xf 0 ox
+put g_xf 1 oy
+put g_xf 2 m00
+put g_xf 3 m01
+put g_xf 4 m10
+put g_xf 5 m11
+end
+
+fn ttf_xform_x fx int fy int px uint to int
+tx = add div add mul get g_xf 2 fx mul get g_xf 3 fy 16384 get g_xf 0
+up = int get g_upem 0
+ret div mul mul tx int px 64 up
+end
+
+fn ttf_xform_y fx int fy int px uint to int
+ty = add div add mul get g_xf 4 fx mul get g_xf 5 fy 16384 get g_xf 1
+up = int get g_upem 0
+ret sub 0 div mul mul ty int px 64 up
+end
+
+fn ttf_emit_contour s0 uint e0 uint px uint to void
+cnt = add sub e0 s0 1
+if lt cnt 2
+ret
+end
+f_first = and get g_pf ulong s0 1
+f_last = and get g_pf ulong e0 1
+sx = int 0
+sy = int 0
+idx = uint 0
+if ne f_first 0
+sx = ttf_xform_x get g_px ulong s0 get g_py ulong s0 px
+sy = ttf_xform_y get g_px ulong s0 get g_py ulong s0 px
+idx = uint 1
+else
+if ne f_last 0
+sx = ttf_xform_x get g_px ulong e0 get g_py ulong e0 px
+sy = ttf_xform_y get g_px ulong e0 get g_py ulong e0 px
+idx = uint 0
+else
+mx = div add get g_px ulong s0 get g_px ulong e0 2
+my = div add get g_py ulong s0 get g_py ulong e0 2
+sx = ttf_xform_x mx my px
+sy = ttf_xform_y mx my px
+idx = uint 0
+end
+end
+
+cur_x = sx
+cur_y = sy
+has_off = uint 0
+off_x = int 0
+off_y = int 0
+
+step = uint 0
+while lt step cnt bound 2048
+pi = add s0 idx
+if gt pi e0
+pi = sub pi cnt
+end
+qx = ttf_xform_x get g_px ulong pi get g_py ulong pi px
+qy = ttf_xform_y get g_px ulong pi get g_py ulong pi px
+on = and get g_pf ulong pi 1
+if ne on 0
+if ne has_off 0
+ttf_add_quad cur_x cur_y off_x off_y qx qy
+has_off = uint 0
+else
+ttf_add_seg cur_x cur_y qx qy
+end
+cur_x = qx
+cur_y = qy
+else
+if ne has_off 0
+mx2 = div add off_x qx 2
+my2 = div add off_y qy 2
+ttf_add_quad cur_x cur_y off_x off_y mx2 my2
+cur_x = mx2
+cur_y = my2
+end
+off_x = qx
+off_y = qy
+has_off = uint 1
+end
+idx = add idx 1
+if ge idx cnt
+idx = uint 0
+end
+step = add step 1
+end
+
+if ne has_off 0
+ttf_add_quad cur_x cur_y off_x off_y sx sy
+else
+if or ne cur_x sx ne cur_y sy
+ttf_add_seg cur_x cur_y sx sy
+end
+end
+end
+
+fn ttf_extract_simple goff ulong nc uint px uint to void
+if or eq nc 0 gt nc 256
+ret
+end
+pos = add goff 10
+i = uint 0
+while lt i nc bound 256
+put g_ep ulong i ttf_u16 pos
+pos = add pos 2
+i = add i 1
+end
+npts = add get g_ep ulong sub nc 1 1
+if gt npts TTF_MAX_PTS
+ret
+end
+inst_len = ttf_u16 pos
+pos = add add pos 2 ulong inst_len
+
+p = uint 0
+while lt p npts bound 2048
+if ge pos get g_ttf_len 0
+ret
+end
+fl = get g_ttf pos
+pos = add pos 1
+put g_pf ulong p fl
+p = add p 1
+if ne and fl 8 0
+if ge pos get g_ttf_len 0
+ret
+end
+rep = uint get g_ttf pos
+pos = add pos 1
+r = uint 0
+while and lt r rep lt p npts bound 256
+put g_pf ulong p fl
+p = add p 1
+r = add r 1
+end
+end
+end
+
+x = int 0
+p = uint 0
+while lt p npts bound 2048
+fl = get g_pf ulong p
+if ne and fl 2 0
+dx = int get g_ttf pos
+pos = add pos 1
+if eq and fl 16 0
+dx = sub 0 dx
+end
+x = add x dx
+else
+if eq and fl 16 0
+dx = ttf_i16 pos
+pos = add pos 2
+x = add x dx
+end
+end
+put g_px ulong p x
+p = add p 1
+end
+
+y = int 0
+p = uint 0
+while lt p npts bound 2048
+fl = get g_pf ulong p
+if ne and fl 4 0
+dy = int get g_ttf pos
+pos = add pos 1
+if eq and fl 32 0
+dy = sub 0 dy
+end
+y = add y dy
+else
+if eq and fl 32 0
+dy = ttf_i16 pos
+pos = add pos 2
+y = add y dy
+end
+end
+put g_py ulong p y
+p = add p 1
+end
+
+s0 = uint 0
+c = uint 0
+while lt c nc bound 256
+e0 = get g_ep ulong c
+if ge e0 s0
+ttf_emit_contour s0 e0 px
+end
+s0 = add e0 1
+c = add c 1
+end
+end
+
+fn ttf_loca_off gid uint to ulong
+if ge gid get g_num_glyphs 0
+ret 0
+end
+if eq get g_loca_fmt 0 0
+ret mul ulong ttf_u16 add get g_t_loca 0 mul ulong gid 2 2
+end
+ret ulong ttf_u32 add get g_t_loca 0 mul ulong gid 4
+end
+
+fn ttf_extract_glyph gid uint px uint to void
+put g_seg_n 0 0
+if ge gid get g_num_glyphs 0
+ret
+end
+o0 = ttf_loca_off gid
+o1 = ttf_loca_off add gid 1
+if ge o0 o1
+ret
+end
+goff = add get g_t_glyf 0 o0
+nc = ttf_i16 goff
+if gt nc 0
+ttf_set_xf 0 0 16384 0 0 16384
+ttf_extract_simple goff uint nc px
+ret
+end
+if ge nc 0
+ret
+end
+
+pos = add goff 10
+comp = uint 0
+while lt comp 32 bound 32
+flags = ttf_u16 pos
+cgid = ttf_u16 add pos 2
+pos = add pos 4
+ox = int 0
+oy = int 0
+if ne and flags 1 0
+if ne and flags 2 0
+ox = ttf_i16 pos
+oy = ttf_i16 add pos 2
+end
+pos = add pos 4
+else
+if ne and flags 2 0
+b0 = int get g_ttf pos
+if ge b0 128
+b0 = sub b0 256
+end
+b1 = int get g_ttf add pos 1
+if ge b1 128
+b1 = sub b1 256
+end
+ox = b0
+oy = b1
+end
+pos = add pos 2
+end
+m00 = int 16384
+m01 = int 0
+m10 = int 0
+m11 = int 16384
+if ne and flags 8 0
+sc = ttf_i16 pos
+pos = add pos 2
+m00 = sc
+m11 = sc
+else
+if ne and flags 64 0
+m00 = ttf_i16 pos
+m11 = ttf_i16 add pos 2
+pos = add pos 4
+else
+if ne and flags 128 0
+m00 = ttf_i16 pos
+m01 = ttf_i16 add pos 2
+m10 = ttf_i16 add pos 4
+m11 = ttf_i16 add pos 6
+pos = add pos 8
+end
+end
+end
+co0 = ttf_loca_off cgid
+co1 = ttf_loca_off add cgid 1
+if lt co0 co1
+cgoff = add get g_t_glyf 0 co0
+cnc = ttf_i16 cgoff
+if gt cnc 0
+ttf_set_xf ox oy m00 m01 m10 m11
+ttf_extract_simple cgoff uint cnc px
+end
+end
+if eq and flags 32 0
+break
+end
+comp = add comp 1
+end
+end
+
+fn ttf_div_floor a int b int to int
+q = div a b
+r = rem a b
+if and lt r 0 gt b 0
+ret sub q 1
+end
+ret q
+end
+
+fn ttf_rasterize_slot slot ulong cp uint px uint to void
+gid = ttf_glyph_id cp
+adv = ttf_adv_px gid px
+key = or shl ulong px 32 ulong cp
+put g_gc_key slot key
+put g_gc_adv slot adv
+put g_gc_bw slot 0
+put g_gc_bh slot 0
+put g_gc_bx slot 0
+put g_gc_by slot 0
+put g_gc_off slot 0
+
+ttf_extract_glyph gid px
+sn = get g_seg_n 0
+if eq sn 0
+ret
+end
+
+minx = int 1000000
+miny = int 1000000
+maxx = int -1000000
+maxy = int -1000000
+i = uint 0
+while lt i sn bound 4096
+x0 = get g_sx0 ulong i
+y0 = get g_sy0 ulong i
+x1 = get g_sx1 ulong i
+y1 = get g_sy1 ulong i
+if lt x0 minx
+minx = x0
+end
+if lt x1 minx
+minx = x1
+end
+if gt x0 maxx
+maxx = x0
+end
+if gt x1 maxx
+maxx = x1
+end
+if lt y0 miny
+miny = y0
+end
+if lt y1 miny
+miny = y1
+end
+if gt y0 maxy
+maxy = y0
+end
+if gt y1 maxy
+maxy = y1
+end
+i = add i 1
+end
+
+bx0 = ttf_div_floor minx 64
+by0 = ttf_div_floor miny 64
+bx1 = add ttf_div_floor add maxx 63 64 1
+by1 = add ttf_div_floor add maxy 63 64 1
+bw = sub bx1 bx0
+bh = sub by1 by0
+if or le bw 0 le bh 0
+ret
+end
+if gt bw 96
+bw = int 96
+end
+if gt bh 96
+bh = int 96
+end
+ubw = uint bw
+ubh = uint bh
+need = mul ulong ubw ulong ubh
+if gt add get g_gc_used 0 need GC_ARENA
+ttf_cache_clear
+put g_gc_key slot key
+put g_gc_adv slot adv
+end
+doff = get g_gc_used 0
+put g_gc_used 0 add doff need
+put g_gc_bw slot ubw
+put g_gc_bh slot ubh
+put g_gc_bx slot bx0
+put g_gc_by slot by0
+put g_gc_off slot doff
+
+py = uint 0
+while lt py ubh bound 96
+x = uint 0
+while lt x ubw bound 96
+put g_row_cov ulong x 0
+x = add x 1
+end
+sub_i = int 0
+while lt sub_i 4 bound 4
+ysub = add add mul add by0 int py 64 8 mul sub_i 16
+ncr = uint 0
+si = uint 0
+while lt si sn bound 4096
+y0 = get g_sy0 ulong si
+y1 = get g_sy1 ulong si
+hit = int 0
+if and le y0 ysub gt y1 ysub
+hit = int 1
+else
+if and le y1 ysub gt y0 ysub
+hit = int -1
+end
+end
+if and ne hit 0 lt ncr 256
+x0 = get g_sx0 ulong si
+x1 = get g_sx1 ulong si
+xc64 = add x0 div mul sub ysub y0 sub x1 x0 sub y1 y0
+xc4 = ttf_div_floor sub xc64 mul bx0 64 16
+put g_cx ulong ncr xc4
+put g_cd ulong ncr hit
+ncr = add ncr 1
+end
+si = add si 1
+end
+
+a = uint 1
+while lt a ncr bound 256
+kx = get g_cx ulong a
+kd = get g_cd ulong a
+b = a
+while gt b 0 bound 256
+if le get g_cx ulong sub b 1 kx
+break
+end
+put g_cx ulong b get g_cx ulong sub b 1
+put g_cd ulong b get g_cd ulong sub b 1
+b = sub b 1
+end
+put g_cx ulong b kx
+put g_cd ulong b kd
+a = add a 1
+end
+
+wind = int 0
+ci = uint 0
+while lt ci ncr bound 256
+wind = add wind get g_cd ulong ci
+if and ne wind 0 lt add ci 1 ncr
+xa = get g_cx ulong ci
+xb = get g_cx ulong add ci 1
+if lt xa 0
+xa = int 0
+end
+lim4 = mul bw 4
+if gt xb lim4
+xb = lim4
+end
+s4 = xa
+while lt s4 xb bound 512
+pxi = ulong div s4 4
+put g_row_cov pxi add get g_row_cov pxi 1
+s4 = add s4 1
+end
+end
+ci = add ci 1
+end
+sub_i = add sub_i 1
+end
+
+x = uint 0
+while lt x ubw bound 96
+cov = get g_row_cov ulong x
+al = div add mul cov 255 8 16
+if gt al 255
+al = uint 255
+end
+put g_gc_pix add doff add mul ulong py ulong ubw ulong x uchar al
+x = add x 1
+end
+py = add py 1
+end
+end
+
+fn ttf_get_glyph cp uint px uint to ulong
+key = or shl ulong px 32 ulong cp
+h = ulong and uint mul xor cp shl px 11 2654435761 511
+p = ulong 0
+while lt p 8 bound 8
+sl = and add h p 511
+k = get g_gc_key sl
+if eq k key
+ret sl
+end
+if eq k 0
+ttf_rasterize_slot sl cp px
+ret sl
+end
+p = add p 1
+end
+ttf_rasterize_slot h cp px
+ret h
+end

@@ -6,5 +6,7 @@ recipes.tsv
 worker/build/
 cache/
 sigmapulsar-ui
-ui/build/
 notes.txt
+src/img/om-img
+src/ui/om-ui
+src/ui/om-ui.wasm

@@ -1,0 +1,1472 @@
+note om-ui 04_editor_picker.om: UTF-8 multi-line text editor, evdev keymap, IME preedit, and pure-Omega file picker modal.
+
+const ED_CAP ulong 16384
+const FP_MAX uint 512
+const FP_NBUF ulong 32768
+const O_DIRECTORY int 16384
+
+global g_ed_buf uchar 16384
+global g_ed_len ulong 1
+global g_ed_cur ulong 1
+global g_ed_anc ulong 1
+global g_ed_foc uint 1
+global g_ed_drag uint 1
+global g_ed_scrl int 1
+global g_ed_maxs int 1
+global g_ed_want_vis uint 1
+
+global g_cur_rx int 1
+global g_cur_ry int 1
+global g_cur_rh int 1
+
+global g_clip_buf uchar 16384
+global g_clip_len ulong 1
+
+global g_pre_buf uchar 512
+global g_pre_len ulong 1
+
+global g_sel_path uchar 1024
+global g_sel_plen ulong 1
+
+global g_fp_open uint 1
+global g_fp_dir uchar 1024
+global g_fp_dlen ulong 1
+global g_fp_names uchar 32768
+global g_fp_nused ulong 1
+global g_fp_noff ulong 512
+global g_fp_nlen ulong 512
+global g_fp_isdir uchar 512
+global g_fp_cnt uint 1
+global g_fp_scrl int 1
+global g_fp_hov int 1
+global g_dent_buf uchar 8192
+
+text t_file_pfx "FILE: "
+text t_file_hint "Drop a file onto this window or click OPEN FILE..."
+text t_fp_title "OPEN FILE  "
+text t_fp_close "CLOSE"
+text t_fp_dir "[DIR] "
+text t_fp_dotdot ".."
+text t_fp_empty "(empty directory)"
+text t_fp_slash "/"
+text t_ed_ph "Describe an image...  (Ctrl+Enter)"
+
+fn ed_init to void
+put g_ed_len 0 0
+put g_ed_cur 0 0
+put g_ed_anc 0 0
+put g_ed_foc 0 1
+put g_ed_drag 0 0
+put g_ed_scrl 0 0
+put g_ed_maxs 0 0
+put g_ed_want_vis 0 0
+put g_cur_rx 0 0
+put g_cur_ry 0 0
+put g_cur_rh 0 22
+put g_pre_len 0 0
+put g_fp_open 0 0
+put g_fp_dlen 0 1
+put g_fp_dir 0 uchar 46
+put g_fp_dir 1 uchar 0
+put g_fp_hov 0 -1
+put g_fp_scrl 0 0
+end
+
+fn ed_prev_cp pos ulong to ulong
+if eq pos 0
+ret 0
+end
+p = sub pos 1
+while and gt p 0 eq and get g_ed_buf p 192 128 bound 4
+p = sub p 1
+end
+ret p
+end
+
+fn ed_next_cp pos ulong to ulong
+n = get g_ed_len 0
+if ge pos n
+ret n
+end
+b = get g_ed_buf pos
+if lt b 128
+ret add pos 1
+end
+if eq and b 224 192
+if le add pos 2 n
+ret add pos 2
+end
+ret n
+end
+if eq and b 240 224
+if le add pos 3 n
+ret add pos 3
+end
+ret n
+end
+if eq and b 248 240
+if le add pos 4 n
+ret add pos 4
+end
+ret n
+end
+ret add pos 1
+end
+
+fn ed_sel_lo to ulong
+a = get g_ed_anc 0
+c = get g_ed_cur 0
+if lt a c
+ret a
+end
+ret c
+end
+
+fn ed_sel_hi to ulong
+a = get g_ed_anc 0
+c = get g_ed_cur 0
+if gt a c
+ret a
+end
+ret c
+end
+
+fn ed_del_sel to uint
+lo = ed_sel_lo
+hi = ed_sel_hi
+if eq lo hi
+ret 0
+end
+n = get g_ed_len 0
+remn = sub n hi
+i = ulong 0
+while lt i remn bound 16384
+put g_ed_buf add lo i get g_ed_buf add hi i
+i = add i 1
+end
+put g_ed_len 0 add lo remn
+put g_ed_cur 0 lo
+put g_ed_anc 0 lo
+put g_ed_want_vis 0 1
+ret 1
+end
+
+fn ed_insert_slice a view uchar * off ulong cnt ulong to void
+if eq cnt 0
+ret
+end
+ign = ed_del_sel
+n = get g_ed_len 0
+c = get g_ed_cur 0
+if gt add n cnt ED_CAP
+cnt = sub ED_CAP n
+end
+if eq cnt 0
+ret
+end
+tail = sub n c
+i = tail
+while gt i 0 bound 16384
+i = sub i 1
+put g_ed_buf add add c cnt i get g_ed_buf add c i
+end
+j = ulong 0
+while lt j cnt bound 16384
+put g_ed_buf add c j get a add off j
+j = add j 1
+end
+put g_ed_len 0 add n cnt
+put g_ed_cur 0 add c cnt
+put g_ed_anc 0 add c cnt
+put g_ed_want_vis 0 1
+end
+
+fn ed_insert_byte b uchar to void
+ign = ed_del_sel
+n = get g_ed_len 0
+if ge n ED_CAP
+ret
+end
+c = get g_ed_cur 0
+tail = sub n c
+i = tail
+while gt i 0 bound 16384
+i = sub i 1
+put g_ed_buf add add c 1 i get g_ed_buf add c i
+end
+put g_ed_buf c b
+put g_ed_len 0 add n 1
+put g_ed_cur 0 add c 1
+put g_ed_anc 0 add c 1
+put g_ed_want_vis 0 1
+end
+
+fn ed_backspace to void
+if ne ed_del_sel 0
+ret
+end
+c = get g_ed_cur 0
+if eq c 0
+ret
+end
+p = ed_prev_cp c
+put g_ed_anc 0 p
+ign = ed_del_sel
+end
+
+fn ed_delete to void
+if ne ed_del_sel 0
+ret
+end
+c = get g_ed_cur 0
+n = get g_ed_len 0
+if ge c n
+ret
+end
+nx = ed_next_cp c
+put g_ed_anc 0 nx
+ign = ed_del_sel
+end
+
+fn ed_copy to uint
+lo = ed_sel_lo
+hi = ed_sel_hi
+if eq lo hi
+ret 0
+end
+cnt = sub hi lo
+i = ulong 0
+while lt i cnt bound 16384
+put g_clip_buf i get g_ed_buf add lo i
+i = add i 1
+end
+put g_clip_len 0 cnt
+ret 1
+end
+
+fn ed_cut to uint
+if eq ed_copy 0
+ret 0
+end
+ign = ed_del_sel
+ret 1
+end
+
+fn ed_set_sel_path a view uchar * off ulong cnt ulong to void
+m = cnt
+if gt m 1023
+m = ulong 1023
+end
+i = ulong 0
+while lt i m bound 1024
+put g_sel_path i get a add off i
+i = add i 1
+end
+put g_sel_plen 0 m
+end
+
+fn ed_set_preedit a view uchar * off ulong cnt ulong to void
+m = cnt
+if gt m 511
+m = ulong 511
+end
+i = ulong 0
+while lt i m bound 512
+put g_pre_buf i get a add off i
+i = add i 1
+end
+put g_pre_len 0 m
+end
+
+fn ed_del_surrounding bef uint aft uint to void
+n = get g_ed_len 0
+c = get g_ed_cur 0
+lo = c
+if gt ulong bef c
+lo = ulong 0
+else
+lo = sub c ulong bef
+end
+hi = add c ulong aft
+if gt hi n
+hi = n
+end
+if lt lo hi
+put g_ed_anc 0 lo
+put g_ed_cur 0 hi
+ign = ed_del_sel
+end
+end
+
+note Pixel-accurate soft word-wrap layout of the main prompt (visual line starts)
+global g_ed_ls ulong 16386
+global g_ed_aff uint 1
+global g_ed_sb uint 1
+
+fn ed_px to uint
+px = sc_px 17
+if lt px 10
+px = uint 10
+end
+ret px
+end
+
+fn ed_lh to uint
+h = unsc_px fb_line_h_phys ed_px
+if lt h 18
+h = uint 18
+end
+ret h
+end
+
+fn ed_adv p ulong to int
+dc = utf8_decode g_ed_buf p get g_ed_len 0
+ret int unsc_px fb_measure_cp_phys uint shr dc 8 ed_px
+end
+
+fn ed_wrap maxw int to void
+n = get g_ed_len 0
+k = uint 0
+put g_ed_ls 0 0
+s = ulong 0
+i = ulong 0
+x = int 0
+sp = ulong 0
+while lt i n bound 100000
+if eq get g_ed_buf i 10
+k = add k 1
+put g_ed_ls ulong k add i 1
+i = add i 1
+s = i
+x = int 0
+sp = ulong 0
+continue
+end
+nx = ed_next_cp i
+a = ed_adv i
+if and gt i s gt add x a maxw
+b = i
+if and gt sp s le sp i
+b = sp
+end
+k = add k 1
+put g_ed_ls ulong k b
+s = b
+x = int 0
+sp = ulong 0
+i = b
+continue
+end
+x = add x a
+i = nx
+if and lt i n eq get g_ed_buf sub i 1 32
+sp = i
+end
+end
+put g_ed_ln 0 add k 1
+end
+
+fn ed_layout lw uint to void
+put g_ui_lw 0 lw
+ew = int ui_ed_w lw
+maxw = sub ew 4
+if lt maxw 40
+maxw = int 40
+end
+put g_ed_sb 0 0
+ed_wrap maxw
+if gt get g_ed_ln 0 5
+put g_ed_sb 0 1
+ed_wrap sub maxw 8
+end
+end
+
+fn ed_lstart k uint to ulong
+ret get g_ed_ls ulong k
+end
+
+fn ed_lend k uint to ulong
+if lt add k 1 get g_ed_ln 0
+e = ed_lstart add k 1
+if and gt e 0 eq get g_ed_buf sub e 1 10
+ret sub e 1
+end
+ret e
+end
+ret get g_ed_len 0
+end
+
+fn ed_line_of pos ulong to uint
+k = uint 0
+while lt add k 1 get g_ed_ln 0 bound 16386
+if gt ed_lstart add k 1 pos
+break
+end
+k = add k 1
+end
+if and ne get g_ed_aff 0 0 and gt k 0 eq ed_lstart k pos
+k = sub k 1
+end
+ret k
+end
+
+fn ed_x_at pos ulong k uint to int
+x = int 0
+i = ed_lstart k
+while lt i pos bound 100000
+if ge i get g_ed_len 0
+break
+end
+if eq get g_ed_buf i 10
+break
+end
+x = add x ed_adv i
+i = ed_next_cp i
+end
+ret x
+end
+
+fn ed_pos_x k uint tx int to ulong
+i = ed_lstart k
+e = ed_lend k
+x = int 0
+while lt i e bound 100000
+a = ed_adv i
+if lt tx add x div a 2
+ret i
+end
+x = add x a
+i = ed_next_cp i
+end
+ret e
+end
+fn ed_line_start pos ulong to ulong
+p = pos
+while gt p 0 bound 16384
+if eq get g_ed_buf sub p 1 10
+ret p
+end
+p = sub p 1
+end
+ret 0
+end
+
+fn ed_line_end pos ulong to ulong
+n = get g_ed_len 0
+p = pos
+while lt p n bound 16384
+if eq get g_ed_buf p 10
+ret p
+end
+p = add p 1
+end
+ret n
+end
+
+fn ed_move_left sh uint to void
+put g_ed_aff 0 0
+if and eq sh 0 ne get g_ed_cur 0 get g_ed_anc 0
+lo = ed_sel_lo
+put g_ed_cur 0 lo
+put g_ed_anc 0 lo
+put g_ed_want_vis 0 1
+ret
+end
+p = ed_prev_cp get g_ed_cur 0
+put g_ed_cur 0 p
+if eq sh 0
+put g_ed_anc 0 p
+end
+put g_ed_want_vis 0 1
+end
+
+fn ed_move_right sh uint to void
+put g_ed_aff 0 0
+if and eq sh 0 ne get g_ed_cur 0 get g_ed_anc 0
+hi = ed_sel_hi
+put g_ed_cur 0 hi
+put g_ed_anc 0 hi
+put g_ed_want_vis 0 1
+ret
+end
+p = ed_next_cp get g_ed_cur 0
+put g_ed_cur 0 p
+if eq sh 0
+put g_ed_anc 0 p
+end
+put g_ed_want_vis 0 1
+end
+
+fn ed_move_home sh uint to void
+ed_layout get g_ui_lw 0
+p = ed_lstart ed_line_of get g_ed_cur 0
+put g_ed_aff 0 0
+put g_ed_cur 0 p
+if eq sh 0
+put g_ed_anc 0 p
+end
+put g_ed_want_vis 0 1
+end
+
+fn ed_move_end sh uint to void
+ed_layout get g_ui_lw 0
+p = ed_lend ed_line_of get g_ed_cur 0
+put g_ed_aff 0 1
+put g_ed_cur 0 p
+if eq sh 0
+put g_ed_anc 0 p
+end
+put g_ed_want_vis 0 1
+end
+
+fn ed_move_vert delta int sh uint to void
+ed_layout get g_ui_lw 0
+c = get g_ed_cur 0
+k = int ed_line_of c
+x = ed_x_at c uint k
+t = add k delta
+np = ulong 0
+if lt t 0
+np = ulong 0
+else
+if ge t int get g_ed_ln 0
+np = get g_ed_len 0
+else
+np = ed_pos_x uint t x
+end
+end
+put g_ed_aff 0 0
+if and ge t 0 lt add t 1 int get g_ed_ln 0
+if eq np ed_lstart uint add t 1
+put g_ed_aff 0 1
+end
+end
+put g_ed_cur 0 np
+if eq sh 0
+put g_ed_anc 0 np
+end
+put g_ed_want_vis 0 1
+end
+
+fn ed_scroll dpx int to void
+s = add get g_ed_scrl 0 dpx
+if lt s 0
+s = int 0
+end
+mx = get g_ed_maxs 0
+if gt s mx
+s = mx
+end
+put g_ed_scrl 0 s
+end
+
+fn ed_hit_pos mx uint my uint lw uint lh uint to ulong
+ed_layout lw
+ex = ui_ed_x lw
+ey = ui_ed_y lh
+lh_l = ed_lh
+k = int 0
+ry = sub add int my get g_ed_scrl 0 add int ey 4
+if gt ry 0
+k = div ry int lh_l
+end
+if ge k int get g_ed_ln 0
+k = sub int get g_ed_ln 0 1
+end
+tx = sub int mx add int ex 2
+if lt tx 0
+tx = int 0
+end
+put g_ed_aff 0 0
+p = ed_pos_x uint k tx
+if and lt add k 1 int get g_ed_ln 0 eq p ed_lstart uint add k 1
+put g_ed_aff 0 1
+end
+ret p
+end
+
+
+global g_ed_clk_n uint 1
+global g_ed_clk_t ulong 1
+global g_ed_clk_x uint 1
+global g_ed_clk_y uint 1
+
+fn ed_wclass pos ulong to uint
+if ge pos get g_ed_len 0
+ret 0
+end
+b = get g_ed_buf pos
+if ge b 128
+ret 1
+end
+if and ge b 48 le b 57
+ret 1
+end
+if and ge b 65 le b 90
+ret 1
+end
+if and ge b 97 le b 122
+ret 1
+end
+if eq b 95
+ret 1
+end
+if or eq b 32 eq b 9
+ret 2
+end
+if eq b 10
+ret 3
+end
+ret 4
+end
+
+fn ed_select_word to void
+n = get g_ed_len 0
+if eq n 0
+ret
+end
+pos = get g_ed_cur 0
+if ge pos n
+pos = sub n 1
+end
+wcls = ed_wclass pos
+lo = pos
+while and gt lo 0 eq ed_wclass sub lo 1 wcls bound 16384
+lo = sub lo 1
+end
+hi = pos
+while and lt hi n eq ed_wclass hi wcls bound 16384
+hi = add hi 1
+end
+put g_ed_anc 0 lo
+put g_ed_cur 0 hi
+end
+
+fn ed_click mx uint my uint lw uint lh uint mods uint to void
+clk_now = ulong monons
+dx = int mx
+dx = sub dx int get g_ed_clk_x 0
+if lt dx 0
+dx = sub 0 dx
+end
+dy = int my
+dy = sub dy int get g_ed_clk_y 0
+if lt dy 0
+dy = sub 0 dy
+end
+if and gt get g_ed_clk_n 0 0 and le sub clk_now get g_ed_clk_t 0 500000000 and le dx 12 le dy 12
+put g_ed_clk_n 0 add get g_ed_clk_n 0 1
+else
+put g_ed_clk_n 0 1
+end
+put g_ed_clk_t 0 clk_now
+put g_ed_clk_x 0 mx
+put g_ed_clk_y 0 my
+pos = ed_hit_pos mx my lw lh
+put g_ed_cur 0 pos
+if eq and mods 1 0
+put g_ed_anc 0 pos
+end
+if ge get g_ed_clk_n 0 2
+put g_ed_anc 0 0
+put g_ed_cur 0 get g_ed_len 0
+put g_ed_drag 0 0
+end
+end
+
+fn ed_render lw uint lh uint to void
+ed_layout lw
+ex = ui_ed_x lw
+ey = ui_ed_y lh
+ew = ui_ed_w lw
+eh = ui_ed_h
+lpx = uint 17
+lh_l = ed_lh
+n = get g_ed_len 0
+ln = get g_ed_ln 0
+bx0 = add int ex 2
+by0 = add int ey 4
+slo = ed_sel_lo
+shi = ed_sel_hi
+cur = get g_ed_cur 0
+ck = ed_line_of cur
+cur_x = add bx0 ed_x_at cur ck
+cur_y = add by0 mul int ck int lh_l
+
+tot_h = mul int ln int lh_l
+vis_h = sub int eh 8
+max_s = sub tot_h vis_h
+if lt max_s 0
+max_s = int 0
+end
+put g_ed_maxs 0 max_s
+if gt get g_ed_scrl 0 max_s
+put g_ed_scrl 0 max_s
+end
+if ne get g_ed_want_vis 0 0
+put g_ed_want_vis 0 0
+rel_y = mul int ck int lh_l
+if lt rel_y get g_ed_scrl 0
+put g_ed_scrl 0 rel_y
+end
+if gt add rel_y int lh_l add get g_ed_scrl 0 vis_h
+put g_ed_scrl 0 sub add rel_y int lh_l vis_h
+end
+end
+sc = get g_ed_scrl 0
+
+dl_clip ex add ey 4 ew uint vis_h
+if and eq n 0 eq get g_pre_len 0 0
+dl_text_s add ex 2 add ey 4 lpx COL_DIM t_ed_ph
+end
+k = uint 0
+while lt k ln bound 16386
+ly = sub add by0 mul int k int lh_l sc
+if and ge ly sub int ey int lh_l lt ly add int ey int eh
+lstart2 = ed_lstart k
+lend2 = ed_lend k
+if and lt slo lend2 gt shi lstart2
+ha = lstart2
+if gt slo ha
+ha = slo
+end
+hb = lend2
+if lt shi hb
+hb = shi
+end
+hx0 = add bx0 ed_x_at ha k
+hx1 = add bx0 ed_x_at hb k
+if and lt shi n and eq hb lend2 and lt lend2 n eq get g_ed_buf lend2 10
+hx1 = add hx1 6
+end
+if gt hx1 hx0
+dl_rect uint hx0 uint ly uint sub hx1 hx0 lh_l COL_SEL
+end
+end
+if gt lend2 lstart2
+dl_text uint bx0 uint ly lpx COL_TEXT g_ed_buf lstart2 sub lend2 lstart2
+end
+if and eq k ck gt get g_pre_len 0 0
+plen = get g_pre_len 0
+pw = fb_measure_utf8 g_pre_buf 0 plen lpx
+if and ge cur_x 0 ge ly 0
+dl_rect uint cur_x uint ly pw lh_l COL_PRE
+dl_text uint cur_x uint ly lpx COL_TEXT g_pre_buf 0 plen
+dl_rect uint cur_x uint add ly sub int lh_l 2 pw 2 COL_WHITE
+end
+cur_x = add cur_x int pw
+end
+end
+k = add k 1
+end
+cur_y = sub add by0 mul int ck int lh_l sc
+if and ne get g_ed_foc 0 0 eq get g_sp_focus 0 FOC_PROMPT
+if and ge cur_x int ex ge cur_y int ey
+if lt cur_y add int ey int eh
+dl_rect uint cur_x uint cur_y 2 lh_l COL_WHITE
+end
+end
+end
+put g_cur_rx 0 cur_x
+put g_cur_ry 0 cur_y
+put g_cur_rh 0 int lh_l
+if gt max_s 0
+th = div mul vis_h vis_h tot_h
+if lt th 16
+th = int 16
+end
+ty = add by0 div mul sc sub vis_h th max_s
+dl_rrect sub add ex ew 6 uint ty 3 uint th 1 COL_MUTED
+end
+dl_clip_reset
+end
+
+fn evdev_char code uint sh uint to uchar
+if eq code 57
+ret 32
+end
+if eq code 28
+ret 10
+end
+if eq code 15
+ret 9
+end
+if eq sh 0
+if eq code 2
+ret 49
+end
+if eq code 3
+ret 50
+end
+if eq code 4
+ret 51
+end
+if eq code 5
+ret 52
+end
+if eq code 6
+ret 53
+end
+if eq code 7
+ret 54
+end
+if eq code 8
+ret 55
+end
+if eq code 9
+ret 56
+end
+if eq code 10
+ret 57
+end
+if eq code 11
+ret 48
+end
+if eq code 12
+ret 45
+end
+if eq code 13
+ret 61
+end
+if eq code 16
+ret 113
+end
+if eq code 17
+ret 119
+end
+if eq code 18
+ret 101
+end
+if eq code 19
+ret 114
+end
+if eq code 20
+ret 116
+end
+if eq code 21
+ret 121
+end
+if eq code 22
+ret 117
+end
+if eq code 23
+ret 105
+end
+if eq code 24
+ret 111
+end
+if eq code 25
+ret 112
+end
+if eq code 26
+ret 91
+end
+if eq code 27
+ret 93
+end
+if eq code 30
+ret 97
+end
+if eq code 31
+ret 115
+end
+if eq code 32
+ret 100
+end
+if eq code 33
+ret 102
+end
+if eq code 34
+ret 103
+end
+if eq code 35
+ret 104
+end
+if eq code 36
+ret 106
+end
+if eq code 37
+ret 107
+end
+if eq code 38
+ret 108
+end
+if eq code 39
+ret 59
+end
+if eq code 40
+ret 39
+end
+if eq code 41
+ret 96
+end
+if eq code 43
+ret 92
+end
+if eq code 44
+ret 122
+end
+if eq code 45
+ret 120
+end
+if eq code 46
+ret 99
+end
+if eq code 47
+ret 118
+end
+if eq code 48
+ret 98
+end
+if eq code 49
+ret 110
+end
+if eq code 50
+ret 109
+end
+if eq code 51
+ret 44
+end
+if eq code 52
+ret 46
+end
+if eq code 53
+ret 47
+end
+ret 0
+end
+if eq code 2
+ret 33
+end
+if eq code 3
+ret 64
+end
+if eq code 4
+ret 35
+end
+if eq code 5
+ret 36
+end
+if eq code 6
+ret 37
+end
+if eq code 7
+ret 94
+end
+if eq code 8
+ret 38
+end
+if eq code 9
+ret 42
+end
+if eq code 10
+ret 40
+end
+if eq code 11
+ret 41
+end
+if eq code 12
+ret 95
+end
+if eq code 13
+ret 43
+end
+if eq code 16
+ret 81
+end
+if eq code 17
+ret 87
+end
+if eq code 18
+ret 69
+end
+if eq code 19
+ret 82
+end
+if eq code 20
+ret 84
+end
+if eq code 21
+ret 89
+end
+if eq code 22
+ret 85
+end
+if eq code 23
+ret 73
+end
+if eq code 24
+ret 79
+end
+if eq code 25
+ret 80
+end
+if eq code 26
+ret 123
+end
+if eq code 27
+ret 125
+end
+if eq code 30
+ret 65
+end
+if eq code 31
+ret 83
+end
+if eq code 32
+ret 68
+end
+if eq code 33
+ret 70
+end
+if eq code 34
+ret 71
+end
+if eq code 35
+ret 72
+end
+if eq code 36
+ret 74
+end
+if eq code 37
+ret 75
+end
+if eq code 38
+ret 76
+end
+if eq code 39
+ret 58
+end
+if eq code 40
+ret 34
+end
+if eq code 41
+ret 126
+end
+if eq code 43
+ret 124
+end
+if eq code 44
+ret 90
+end
+if eq code 45
+ret 88
+end
+if eq code 46
+ret 67
+end
+if eq code 47
+ret 86
+end
+if eq code 48
+ret 66
+end
+if eq code 49
+ret 78
+end
+if eq code 50
+ret 77
+end
+if eq code 51
+ret 60
+end
+if eq code 52
+ret 62
+end
+if eq code 53
+ret 63
+end
+ret 0
+end
+
+fn ed_handle_key code uint mods uint to uint
+if eq code 1
+if ne get g_fp_open 0 0
+put g_fp_open 0 0
+ret 1
+end
+ret 4
+end
+if ne get g_fp_open 0 0
+ret 0
+end
+sh = and mods 1
+ct = and mods 4
+if ne ct 0
+if eq code 30
+put g_ed_anc 0 0
+put g_ed_cur 0 get g_ed_len 0
+ret 1
+end
+if eq code 46
+if ne ed_copy 0
+ret 2
+end
+ret 0
+end
+if eq code 45
+if ne ed_cut 0
+ret 2
+end
+ret 0
+end
+if eq code 47
+ret 3
+end
+if eq code 24
+fp_open
+ret 1
+end
+ret 0
+end
+if eq code 14
+ed_backspace
+ret 1
+end
+if eq code 111
+ed_delete
+ret 1
+end
+if eq code 105
+ed_move_left sh
+ret 1
+end
+if eq code 106
+ed_move_right sh
+ret 1
+end
+if eq code 103
+ed_move_vert -1 sh
+ret 1
+end
+if eq code 108
+ed_move_vert 1 sh
+ret 1
+end
+if eq code 102
+ed_move_home sh
+ret 1
+end
+if eq code 107
+ed_move_end sh
+ret 1
+end
+if eq code 104
+ed_scroll -120
+ret 1
+end
+if eq code 109
+ed_scroll 120
+ret 1
+end
+ch = evdev_char code sh
+if ne ch 0
+if eq ch 9
+ed_insert_byte 32
+ed_insert_byte 32
+else
+ed_insert_byte ch
+end
+ret 1
+end
+ret 0
+end
+
+fn fp_add_entry a view uchar * off ulong n ulong isdir uchar to void
+cnt = get g_fp_cnt 0
+if ge cnt FP_MAX
+ret
+end
+used = get g_fp_nused 0
+if gt add used n FP_NBUF
+ret
+end
+i = ulong 0
+while lt i n bound 512
+put g_fp_names add used i get a add off i
+i = add i 1
+end
+put g_fp_noff ulong cnt used
+put g_fp_nlen ulong cnt n
+put g_fp_isdir ulong cnt isdir
+put g_fp_nused 0 add used n
+put g_fp_cnt 0 add cnt 1
+end
+
+fn fp_refresh to void
+put g_fp_cnt 0 0
+put g_fp_nused 0 0
+put g_fp_scrl 0 0
+put g_fp_hov 0 -1
+fp_add_entry t_fp_dotdot 0 2 1
+
+fdr = fopen g_fp_dir 0 get g_fp_dlen 0 O_DIRECTORY 0
+if lt fdr 0
+ret
+end
+fd = int fdr
+pass = uint 0
+while lt pass 2 bound 2
+ign = fseek fd 0 0
+loop = uint 0
+while lt loop 64 bound 64
+rd = getdnts fd g_dent_buf 0 8192
+if le rd 0
+break
+end
+pos = ulong 0
+tot = ulong rd
+while lt pos tot bound 512
+reclen = or ulong get g_dent_buf add pos 16 shl ulong get g_dent_buf add pos 17 8
+if lt reclen 20
+break
+end
+dtype = get g_dent_buf add pos 18
+noff = add pos 19
+nl = ulong 0
+while and lt add noff nl add pos reclen ne get g_dent_buf add noff nl 0 bound 256
+nl = add nl 1
+end
+skip = uint 0
+if and eq nl 1 eq get g_dent_buf noff 46
+skip = uint 1
+end
+if and eq nl 2 and eq get g_dent_buf noff 46 eq get g_dent_buf add noff 1 46
+skip = uint 1
+end
+if eq skip 0
+isd = uchar 0
+if eq dtype 4
+isd = uchar 1
+end
+if and eq pass 0 eq isd 1
+fp_add_entry g_dent_buf noff nl 1
+end
+if and eq pass 1 eq isd 0
+fp_add_entry g_dent_buf noff nl 0
+end
+end
+pos = add pos reclen
+end
+loop = add loop 1
+end
+pass = add pass 1
+end
+ignc = fclose fd
+end
+
+fn fp_open to void
+r = cwd g_fp_dir 0 1023
+if gt r 1
+put g_fp_dlen 0 sub ulong r 1
+else
+put g_fp_dir 0 uchar 47
+put g_fp_dlen 0 1
+end
+fp_refresh
+put g_sel_plen 0 0
+put g_fp_open 0 1
+end
+
+fn fp_scroll dpx int to void
+s = add get g_fp_scrl 0 dpx
+if lt s 0
+s = int 0
+end
+tot = mul int get g_fp_cnt 0 28
+mx = sub tot 280
+if lt mx 0
+mx = int 0
+end
+if gt s mx
+s = mx
+end
+put g_fp_scrl 0 s
+end
+
+fn fp_box_x lw uint to uint
+mw = uint 540
+if lt lw 600
+mw = sub lw 60
+end
+ret shr sub lw mw 1
+end
+
+fn fp_box_y lh uint to uint
+mh = uint 360
+if lt lh 420
+mh = sub lh 60
+end
+ret shr sub lh mh 1
+end
+
+fn fp_box_w lw uint to uint
+if lt lw 600
+ret sub lw 60
+end
+ret 540
+end
+
+fn fp_box_h lh uint to uint
+if lt lh 420
+ret sub lh 60
+end
+ret 360
+end
+
+fn fp_move mx uint my uint lw uint lh uint to void
+bx = fp_box_x lw
+by = fp_box_y lh
+bw = fp_box_w lw
+bh = fp_box_h lh
+ly = add by 44
+lh_l = sub bh 56
+if eq ui_inrc mx my add bx 12 ly sub bw 24 lh_l 1
+rel = add sub int my int ly get g_fp_scrl 0
+d28 = int 28
+row = div rel d28
+if and ge row 0 lt uint row get g_fp_cnt 0
+put g_fp_hov 0 row
+ret
+end
+end
+put g_fp_hov 0 -1
+end
+
+fn fp_cursor_at mx uint my uint lw uint lh uint to uint
+bx = fp_box_x lw
+by = fp_box_y lh
+bw = fp_box_w lw
+bh = fp_box_h lh
+if eq ui_inrc mx my sub add bx bw 74 add by 8 62 28 1
+ret CUR_PTR
+end
+if ge get g_fp_hov 0 0
+ret CUR_PTR
+end
+if eq ui_inrc mx my bx by bw bh 1
+ret CUR_DEF
+end
+ret CUR_PTR
+end
+
+fn fp_click mx uint my uint lw uint lh uint to void
+bx = fp_box_x lw
+by = fp_box_y lh
+bw = fp_box_w lw
+bh = fp_box_h lh
+if eq ui_inrc mx my bx by bw bh 0
+put g_fp_open 0 0
+ret
+end
+if eq ui_inrc mx my sub add bx bw 74 add by 8 62 28 1
+put g_fp_open 0 0
+ret
+end
+fp_move mx my lw lh
+row = get g_fp_hov 0
+if lt row 0
+ret
+end
+idx = ulong row
+if eq idx 0
+dl = get g_fp_dlen 0
+if gt dl 1
+p = sub dl 1
+while and gt p 0 ne get g_fp_dir p 47 bound 1024
+p = sub p 1
+end
+if eq p 0
+put g_fp_dlen 0 1
+else
+put g_fp_dlen 0 p
+end
+fp_refresh
+end
+ret
+end
+noff = get g_fp_noff idx
+nl = get g_fp_nlen idx
+isd = get g_fp_isdir idx
+dl = get g_fp_dlen 0
+if ne isd 0
+if and gt dl 1 lt dl 1022
+put g_fp_dir dl uchar 47
+dl = add dl 1
+end
+i = ulong 0
+while and lt i nl lt add dl i 1023 bound 512
+put g_fp_dir add dl i get g_fp_names add noff i
+i = add i 1
+end
+put g_fp_dlen 0 add dl i
+fp_refresh
+ret
+end
+olen = ulong 0
+i = ulong 0
+while and lt i dl lt olen 1020 bound 1024
+put g_sel_path olen get g_fp_dir i
+olen = add olen 1
+i = add i 1
+end
+if and gt dl 1 lt olen 1022
+put g_sel_path olen uchar 47
+olen = add olen 1
+end
+j = ulong 0
+while and lt j nl lt olen 1023 bound 512
+put g_sel_path olen get g_fp_names add noff j
+olen = add olen 1
+j = add j 1
+end
+put g_sel_plen 0 olen
+put g_fp_open 0 0
+end
+
+fn fp_render lw uint lh uint to void
+if eq get g_fp_open 0 0
+ret
+end
+bx = fp_box_x lw
+by = fp_box_y lh
+bw = fp_box_w lw
+bh = fp_box_h lh
+
+dl_rrect bx by bw bh 12 COL_CARD
+dl_rstr bx by bw bh 12 1 COL_BORDER
+dl_line bx add by 42 add bx bw add by 42 COL_DIV
+
+dl_clip add bx 14 add by 10 sub bw 98 28
+dl_text add bx 14 add by 13 15 COL_TEXT g_fp_dir 0 get g_fp_dlen 0
+dl_clip_reset
+
+dl_rrect sub add bx bw 74 add by 8 62 28 14 COL_CHIP
+dl_text_s sub add bx bw 62 add by 14 14 COL_TEXT t_fp_close
+
+ly = add by 46
+lh_l = sub bh 56
+dl_clip add bx 10 ly sub bw 20 lh_l
+cnt = get g_fp_cnt 0
+hov = get g_fp_hov 0
+scrl = get g_fp_scrl 0
+i = uint 0
+while lt i cnt bound 512
+ry = sub add int ly mul int i 28 scrl
+if and gt add ry 28 int ly lt ry add int ly int lh_l
+if eq int i hov
+dl_rrect add bx 12 uint ry sub bw 24 26 6 COL_CHIPHI
+end
+noff = get g_fp_noff ulong i
+nl = get g_fp_nlen ulong i
+if ne get g_fp_isdir ulong i 0
+dl_text_s add bx 20 uint add ry 5 14 COL_WHITE t_fp_dir
+dl_text add bx 62 uint add ry 5 14 COL_TEXT g_fp_names noff nl
+else
+dl_text add bx 20 uint add ry 5 14 COL_MUTED g_fp_names noff nl
+end
+end
+i = add i 1
+end
+dl_clip_reset
+end

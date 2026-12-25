@@ -1,0 +1,410 @@
+note SigmaPulsar 01_ui_core.om: Layer A - shared draw-command list, 0.3.1 palette, fluid layout, UI state.
+
+const DL_MAX uint 2048
+const DL_TBUF ulong 32768
+
+const CMD_CLR uint 1
+const CMD_RECT uint 2
+const CMD_RREC uint 3
+const CMD_RSTR uint 4
+const CMD_TEXT uint 5
+const CMD_CLIP uint 6
+const CMD_IMG uint 7
+const CMD_LINE uint 8
+const CMD_BRUSH uint 9
+const CMD_CHECK uint 10
+
+note Exact 0.3.1 SigmaPulsar dark palette (ARGB 0xFFRRGGBB)
+const COL_BG uint 4278190080
+const COL_CARD uint 4279308821
+const COL_MASKBAR uint 4279440667
+const COL_INSP uint 4279045650
+const COL_INSPIN uint 4279769632
+const COL_CHIP uint 4279901217
+const COL_CHIPHI uint 4280493613
+const COL_TOAST uint 4279638045
+const COL_CANCEL uint 4280164132
+const COL_CANCELHI uint 4282328618
+const COL_RED uint 4294079347
+const COL_WHITE uint 4294967295
+const COL_WHITEHI uint 4293322470
+const COL_GEN_DIM uint 4282269764
+const COL_GEN_DIMT uint 4291350998
+const COL_TEXT uint 4294112245
+const COL_META uint 4291876318
+const COL_TIME uint 4290165960
+const COL_INSP_TXT uint 4292402404
+const COL_MUTED uint 4287336344
+const COL_DIM uint 4284244072
+const COL_DIV uint 4279769373
+const COL_BORDER uint 4281019699
+const COL_BORDER_HI uint 4281809212
+const COL_BORDER_RED uint 4286266944
+const COL_SEL uint 4281158268
+const COL_PRE uint 4285223712
+
+const CUR_DEF uint 1
+const CUR_PTR uint 4
+const CUR_TXT uint 9
+const CUR_CROSS uint 8
+
+const POP_NONE uint 0
+const POP_MODEL uint 1
+const POP_EDIT uint 2
+const POP_CTX uint 3
+
+const FOC_PROMPT uint 0
+const FOC_SEED uint 1
+const FOC_LORA uint 2
+const FOC_NEG uint 3
+const FOC_W uint 4
+const FOC_H uint 5
+const FOC_STEPS uint 6
+const FOC_CFG uint 7
+const FOC_BATCH uint 8
+const FOC_BRUSH uint 9
+const FOC_STR uint 10
+
+note Shared draw-command list buffers (replayed by Wayland wl_shm or future Web canvas)
+global g_dl_op uchar 2048
+global g_dl_p1 uchar 2048
+global g_dl_p2 uchar 2048
+global g_dl_x uint 2048
+global g_dl_y uint 2048
+global g_dl_w uint 2048
+global g_dl_h uint 2048
+global g_dl_col uint 2048
+global g_dl_tbuf uchar 32768
+global g_dl_tn ulong 1
+global g_dl_cnt uint 1
+
+note Shared Studio UI state
+global g_sp_full uint 1
+global g_sp_tuning uint 1
+global g_sp_adv uint 1
+global g_sp_pop uint 1
+global g_sp_pop_x uint 1
+global g_sp_pop_y uint 1
+global g_sp_ctx_idx int 1
+global g_sp_focus uint 1
+global g_sp_mx uint 1
+global g_sp_my uint 1
+global g_sp_hov uint 1
+global g_sp_toast uchar 256
+global g_sp_toast_n ulong 1
+global g_sp_toast_until ulong 1
+global g_sp_err uchar 256
+global g_sp_err_n ulong 1
+global g_sp_status uchar 128
+global g_sp_status_n ulong 1
+global g_sp_drag_hue uint 1
+
+fn ui_inrc mx uint my uint rx uint ry uint rw uint rh uint to uint
+if lt mx rx
+ret 0
+end
+if lt my ry
+ret 0
+end
+if ge mx add rx rw
+ret 0
+end
+if ge my add ry rh
+ret 0
+end
+ret 1
+end
+
+fn dl_reset to void
+put g_dl_cnt 0 0
+put g_dl_tn 0 0
+end
+
+fn dl_push op uint p1 uint p2 uint x uint y uint w uint h uint col uint to void
+n = get g_dl_cnt 0
+if ge n DL_MAX
+ret
+end
+i = ulong n
+put g_dl_op i uchar op
+put g_dl_p1 i uchar p1
+put g_dl_p2 i uchar p2
+put g_dl_x i x
+put g_dl_y i y
+put g_dl_w i w
+put g_dl_h i h
+put g_dl_col i col
+put g_dl_cnt 0 add n 1
+end
+
+fn dl_clear col uint to void
+dl_push CMD_CLR 0 0 0 0 0 0 col
+end
+
+fn dl_rect x uint y uint w uint h uint col uint to void
+if or eq w 0 eq h 0
+ret
+end
+dl_push CMD_RECT 0 0 x y w h col
+end
+
+fn dl_rrect x uint y uint w uint h uint rad uint col uint to void
+if or eq w 0 eq h 0
+ret
+end
+r = rad
+if gt r 255
+r = uint 255
+end
+dl_push CMD_RREC r 0 x y w h col
+end
+
+fn dl_rstr x uint y uint w uint h uint rad uint thick uint col uint to void
+if or eq w 0 eq h 0
+ret
+end
+r = rad
+if gt r 255
+r = uint 255
+end
+dl_push CMD_RSTR r thick x y w h col
+end
+
+fn dl_line x0 uint y0 uint x1 uint y1 uint col uint to void
+dl_push CMD_LINE 0 0 x0 y0 x1 y1 col
+end
+
+fn dl_clip x uint y uint w uint h uint to void
+dl_push CMD_CLIP 0 0 x y w h 0
+end
+
+fn dl_clip_reset to void
+dl_push CMD_CLIP 0 0 0 0 0 0 0
+end
+
+fn dl_img x uint y uint w uint h uint rad uint dim uint id uint to void
+if or eq w 0 eq h 0
+ret
+end
+dl_push CMD_IMG rad dim x y w h id
+end
+
+fn dl_text x uint y uint px uint col uint a view uchar * off ulong n ulong to void
+if eq n 0
+ret
+end
+tn = get g_dl_tn 0
+if gt add tn n DL_TBUF
+ret
+end
+i = ulong 0
+while lt i n bound 4096
+put g_dl_tbuf add tn i get a add off i
+i = add i 1
+end
+put g_dl_tn 0 add tn n
+dl_push CMD_TEXT px 0 x y uint tn uint n col
+end
+
+fn dl_text_s x uint y uint px uint col uint s view uchar * to void
+dl_text x y px col s 0 len s
+end
+
+note Fluid 0.3.1 SigmaPulsar layout geometry (shared by Wayland and Web)
+fn sp_insp_w lw uint to uint
+if ne get g_sp_full 0 0
+ret 0
+end
+if eq get g_sp_tuning 0 0
+ret 0
+end
+if le lw 680
+ret 0
+end
+ret 348
+end
+
+fn sp_cw lw uint to uint
+iw = sp_insp_w lw
+if le lw iw
+ret lw
+end
+ret sub lw iw
+end
+
+fn sp_top_h to uint
+if ne get g_sp_full 0 0
+ret 0
+end
+ret 52
+end
+
+fn sp_strip_h to uint
+if ne get g_sp_full 0 0
+ret 0
+end
+ret 74
+end
+
+fn sp_card_w lw uint to uint
+cw = sp_cw lw
+if le cw 48
+ret cw
+end
+w = sub cw 48
+if gt w 760
+w = uint 760
+end
+ret w
+end
+
+fn sp_card_x lw uint to uint
+cw = sp_cw lw
+w = sp_card_w lw
+if le cw w
+ret 0
+end
+ret div sub cw w 2
+end
+
+fn sp_set_toast s view uchar * ms ulong to void
+n = len s
+if gt n 250
+n = ulong 250
+end
+i = ulong 0
+while lt i n bound 256
+if eq get s i 0
+n = i
+break
+end
+i = add i 1
+end
+i = ulong 0
+while lt i n bound 256
+put g_sp_toast i get s i
+i = add i 1
+end
+put g_sp_toast_n 0 n
+put g_sp_toast_until 0 add ulong monons mul ms 1000000
+end
+
+fn sp_set_err s view uchar * to void
+n = len s
+if gt n 250
+n = ulong 250
+end
+i = ulong 0
+while lt i n bound 256
+put g_sp_err i get s i
+i = add i 1
+end
+put g_sp_err_n 0 n
+end
+
+fn sp_clear_err to void
+put g_sp_err_n 0 0
+end
+
+fn sp_set_status s view uchar * to void
+n = len s
+if gt n 124
+n = ulong 124
+end
+i = ulong 0
+while lt i n bound 128
+put g_sp_status i get s i
+i = add i 1
+end
+put g_sp_status_n 0 n
+end
+
+global g_sp_chips_on uint 1
+global g_ui_lw uint 1
+global g_sp_pr_scrl int 1
+global g_sp_pr_maxs int 1
+global g_ed_ln uint 1
+global g_sp_maskbar_on uint 1
+
+fn sp_card_h to uint
+h = add uint 70 ui_ed_h
+if ne get g_sp_chips_on 0 0
+h = add h 36
+end
+ret h
+end
+
+fn sp_card_y lh uint to uint
+sh = sp_strip_h
+ch = sp_card_h
+need = add add sh ch 10
+if le lh need
+ret 0
+end
+ret sub lh need
+end
+
+fn sp_maskbar_y lh uint to uint
+cy = sp_card_y lh
+if le cy 56
+ret 0
+end
+ret sub cy 56
+end
+
+fn sp_cv_y0 to uint
+ret sp_top_h
+end
+
+fn sp_cv_y1 lh uint to uint
+if ne get g_sp_full 0 0
+ret lh
+end
+cy = sp_card_y lh
+subh = uint 8
+if ne get g_sp_maskbar_on 0 0
+subh = uint 64
+end
+if le cy subh
+ret sp_top_h
+end
+ret sub cy subh
+end
+
+fn ui_ed_x lw uint to uint
+ret add sp_card_x lw 14
+end
+
+fn ui_ed_y lh uint to uint
+ret add sp_card_y lh 12
+end
+
+fn ui_ed_w lw uint to uint
+cw = sp_card_w lw
+if le cw 28
+ret 100
+end
+ret sub cw 28
+end
+
+fn ui_ed_h to uint
+ed_layout get g_ui_lw 0
+nshow = get g_ed_ln 0
+if lt nshow 2
+nshow = uint 2
+end
+if gt nshow 5
+nshow = uint 5
+end
+ret add mul nshow ed_lh 8
+end
+
+fn sp_chips_y lh uint to uint
+cy = sp_card_y lh
+ch = sp_card_h
+base = uint 106
+if ne get g_sp_chips_on 0 0
+base = uint 142
+end
+ret add sub add cy ch base 54
+end

@@ -6,20 +6,20 @@ Local AI image generation studio. Fast, private, offline generation and editing 
 
 ![SigmaPulsar Options panel](docs/ui-options.png)
 
-- **Native Linux binaries** (`src/*.om` via [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)) — self-contained x86-64 CLI, no runtime, `.sh` scripts, or dotfiles.
+- **Pure-Omega Linux x86-64 CLI and native Wayland desktop UI** (`src/*.om`, `src/img/`, `src/ui/` via [`omega-mv` v1.7.2](https://github.com/drakestapleton/omega-mv/tree/v1.7.2)) — zero SDL3, Dear ImGui, or OpenGL runtime dependencies, no `.sh` scripts or dotfiles.
 - **Warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker** (or optional Pure-Omega CPU worker) over plain stdin/stdout pipes — zero HTTP ports, zero daemons, instant VRAM release on exit.
 - **Self-contained** — models, outputs, and `recipes.tsv` stay together with no dotfiles or scattered state.
 
 ## Download (Linux x86-64)
 
-Get `sigmapulsar-0.3.1-linux-x86_64.tar.gz` from [GitHub Releases](https://github.com/sigmapulsar/sigmapulsar/releases/latest), then:
+Get `sigmapulsar-0.4.0-linux-x86_64.tar.gz` from [GitHub Releases](https://github.com/sigmapulsar/sigmapulsar/releases/latest), then:
 
 ```bash
-tar -xzf sigmapulsar-0.3.1-linux-x86_64.tar.gz
+tar -xzf sigmapulsar-0.4.0-linux-x86_64.tar.gz
 cd sigmapulsar
 ```
 
-Requires Linux x86-64, glibc 2.35+, an x86-64-v2+ CPU, a Vulkan driver, and `libgomp`. No compiling needed; add [models](#models) and run.
+Requires Linux x86-64, glibc 2.35+, an x86-64-v2+ CPU, a Vulkan driver, and `libgomp`; `./sigmapulsar-ui` also needs a Wayland session. No compiling needed; add [models](#models) and run.
 
 **Verified**
 
@@ -88,8 +88,8 @@ Neither worker is needed to build `./sigmapulsar` or `./sigmapulsar-ui`; at runt
 
 ```bash
 git clone https://github.com/sigmapulsar/sigmapulsar.git && cd sigmapulsar
-curl -fsSLO https://github.com/drakestapleton/omega-mv/releases/download/v1.7.1/omc-x86_64
-echo "c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b  omc-x86_64" | sha256sum -c
+curl -fsSLO https://github.com/drakestapleton/omega-mv/releases/download/v1.7.2/omc-x86_64
+echo "d9abdcb9d245702df554b9891edbf9ee2e499ba7ada171e67c4e0598546cb2db  omc-x86_64" | sha256sum -c
 chmod +x omc-x86_64
 make OMC=./omc-x86_64
 ```
@@ -109,17 +109,9 @@ mkdir -p bin && cp ../sd-worker-build/sd-worker bin/sd-worker
 
 **CPU worker `bin/omega-sd-worker`** (optional, Pure-Omega SDXL Turbo text-to-image from [`omega-mv` `apps/omega-diffusion`](https://github.com/drakestapleton/omega-mv/tree/main/apps/omega-diffusion); used when `bin/sd-worker` is absent or via `--worker`): build it from an `omega-mv` checkout (commands in [Reference](#reference)). It needs `models/clip_bpe.bin` (packed OpenAI CLIP BPE merge table).
 
-**Desktop UI `./sigmapulsar-ui`** (optional):
+**Desktop UI `./sigmapulsar-ui`** (native Wayland): built by the same `make OMC=./omc-x86_64` command above; no SDL3 or Dear ImGui needed.
 
-```bash
-sudo pacman -S --needed sdl3
-git clone --depth 1 --branch v1.92.9b https://github.com/ocornut/imgui.git ../imgui
-cmake -S ui -B ../sigmapulsar-ui-build -DCMAKE_BUILD_TYPE=Release -DIMGUI_ROOT="$PWD/../imgui" -DSD_CPP_ROOT="$PWD/../stable-diffusion.cpp"
-cmake --build ../sigmapulsar-ui-build -j
-cp ../sigmapulsar-ui-build/sigmapulsar-ui ./sigmapulsar-ui
-```
-
-UI shortcuts: `Ctrl+L` or `/` focuses the prompt, `Ctrl+Enter` generates, `` ` `` or `Ctrl+B` toggles `Options` (`Up`/`Down` or `Tab` to move, `Left`/`Right` to nudge values, `Esc` to close), `Left`/`Right` browses the filmstrip, `Tab` toggles full-screen canvas, scroll zooms (`1x–8x`), drag pans when zoomed (middle-drag in Mask mode), `0` or double-click resets zoom, right-click filmstrip thumbnails to delete, and dropping an image sets the reference.
+UI shortcuts: `Ctrl+L` or `/` focuses the prompt, `Ctrl+Enter` generates, `Ctrl+B` toggles `Options` (`Up`/`Down` or `Tab` to move, `Left`/`Right` to nudge values, `Esc` to close), `Left`/`Right` browses the filmstrip, `Tab` toggles full-screen canvas, scroll zooms (`1x–8x`), drag pans when zoomed (middle-drag in Mask mode), `0` or double-click resets zoom, right-click filmstrip thumbnails to delete, and dropping an image sets the reference.
 
 ## Models
 
@@ -218,11 +210,12 @@ out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	
 ```
 ```
 sigmapulsar/
-  Makefile              builds ./sigmapulsar from src/*.om
+  Makefile              builds ./sigmapulsar and ./sigmapulsar-ui from src/
   AGENTS.md             agent-first CLI and masked-edit workflow
-  src/*.om              Pure Omega CLI source modules
+  src/*.om              Pure-Omega CLI source modules
+  src/img/              Pure-Omega PNG/QOI image codec
+  src/ui/               Pure-Omega native Wayland UI and window icon (icon.png)
   worker/               sd_worker.cpp, CMakeLists.txt
-  ui/                   sd_ui.cpp, CMakeLists.txt (optional SDL3 + Dear ImGui frontend)
   bin/sd-worker         static Vulkan worker (default when present)
   bin/omega-sd-worker   optional Pure-Omega CPU worker (fallback or via --worker)
   models/               checkpoints, .tsv presets, diffusion/, llm/, vae/, lora/
@@ -259,10 +252,11 @@ omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sig
 - **`0.2.0`** — Optional SDL3 + Dear ImGui desktop UI (`./sigmapulsar-ui`) with live step progress, keyboard-driven `Options` panel, filmstrip browsing, and reference editing.
 - **`0.3.0`** — Masked editing (`--init`, `--mask`, `--region`, `--strength`, feathered blend, UI `Brush` / `Box` mask bar), agent-first plain-text block CLI (`--agent`, `--models`, `--recipe`, `--notes`, `AGENTS.md`), cancel + error banner, `4096` size cap, ratio frame preview, and UI polish.
 - **`0.3.1`** — Portable Linux x86-64 tarball, automatic VAE tiling above 4 MP, `9,437,184` pixel cap, default masked strength `0.95`, edit fields in `recipes.tsv`, `--help` exit `0`, UI zoom/pan, `Edit Masked` button, filmstrip delete, and `Unload VRAM`.
+- **`0.4.0`** — Pure-Omega native Wayland UI and PNG/QOI codec replacing SDL3/Dear ImGui, zero UI runtime deps, partial redraws + lazy gallery thumbnails, hover-scroll/drag/type dials, area-preserving aspect presets, and `Ctrl+B`/`Ctrl+E`/single-layer `Esc`.
 - **Next** — Optional `Guide` drawer for SI + human collaboration.
 
 ## License
 
 SigmaPulsar is licensed under the Sovereign Resource Commons License 1.3 (`LicenseRef-SRCL-1.3`). See [LICENSE](LICENSE).
 
-`stable-diffusion.cpp` and Dear ImGui are MIT licensed; SDL3 is zlib licensed. The optional `omega-sd-worker` in `drakestapleton/omega-mv` is also `LicenseRef-SRCL-1.3`. Model weights are governed by each model's own license.
+`stable-diffusion.cpp` is MIT licensed. The optional `omega-sd-worker` in `drakestapleton/omega-mv` is also `LicenseRef-SRCL-1.3`. Model weights are governed by each model's own license.
