@@ -188,7 +188,7 @@ fn prep_run to int
 if eq get g_fixed 0 0
 fdl = fopen t_urandom 0 len t_urandom O_RDONLY 0
 if lt fdl 0
-ign = write 2 t_erand 0 len t_erand
+ewrite t_erand
 ret 1
 end
 fd = int fdl
@@ -200,7 +200,7 @@ continue
 end
 if le k 0
 ignc = fclose fd
-ign = write 2 t_erand 0 len t_erand
+ewrite t_erand
 ret 1
 end
 got = add got ulong k
@@ -220,6 +220,10 @@ ret 0
 end
 
 fn fail_usage msg view uchar * to int
+if eq get g_agent 0 1
+ewrite msg
+ret 1
+end
 ign = write 2 msg 0 len msg
 ign2 = write 2 t_usage 0 len t_usage
 ret 1
@@ -390,6 +394,7 @@ put g_plen 0 0
 put g_pipe 0 0
 put g_wrkn 0 0
 put g_wrkset 0 0
+scan_agent
 model_default
 cfg_default
 cnt = ulong argcnt
@@ -427,6 +432,30 @@ is_neg = arg_eq t_fneg
 is_lora = arg_eq t_flora
 if eq arg_eq t_fpipe 1
 put g_pipe 0 1
+i = add i 1
+continue
+end
+if eq arg_eq t_fagent 1
+i = add i 1
+continue
+end
+if eq arg_eq t_fmodels 1
+put g_query 0 1
+i = add i 1
+continue
+end
+if eq arg_eq t_frecipe 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 0
+if lt n 1
+ret fail_usage t_emiss
+end
+copy_bytes M_ARG M_CMD get g_argn 0
+put g_ridn 0 get g_argn 0
+put g_query 0 2
 i = add i 1
 continue
 end

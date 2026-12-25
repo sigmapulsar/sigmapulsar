@@ -5,21 +5,25 @@ note llm_vision, clip_l, clip_g, t5xxl, vae, and taesd. steps, cfg, and sampler 
 note defaults; --steps and --cfg on the command line override them.
 
 fn err_line msg view uchar * to void
-ign = write 2 msg 0 len msg
+fd = efd
+o = eoff msg
+ign = write fd msg o sub len msg o
 format_dur get g_lno 0
 copy_bytes M_DURTXT M_RDBUF get g_durn 0
-ign2 = write 2 g_m add M_RDBUF 0 get g_durn 0
-ign3 = write 2 t_ein 0 len t_ein
-ign4 = write 2 g_m add M_PPATH 0 get g_ppathn 0
-ign5 = write 2 t_nl 0 1
+ign2 = write fd g_m add M_RDBUF 0 get g_durn 0
+ign3 = write fd t_ein 0 len t_ein
+ign4 = write fd g_m add M_PPATH 0 get g_ppathn 0
+ign5 = write fd t_nl 0 1
 end
 
 fn err_path msg view uchar * buf ulong off ulong n ulong to void
-ign = write 2 msg 0 len msg
+fd = efd
+o = eoff msg
+ign = write fd msg o sub len msg o
 pb = path_base buf
 patoff = add pb off
-ign2 = write 2 g_m patoff n
-ign5 = write 2 t_nl 0 1
+ign2 = write fd g_m patoff n
+ign5 = write fd t_nl 0 1
 end
 
 fn sampler_default to void
@@ -168,7 +172,7 @@ ew2 = executable M_WRK get g_wrkn 0
 if eq ew2 1
 ret 0
 end
-ign = write 2 t_enodefw 0 len t_enodefw
+ewrite t_enodefw
 ret 1
 end
 
@@ -416,13 +420,15 @@ while lt k 9 bound 16
 if eq get g_slotset k 1
 ok = readable 2 mul k 8200 get g_slotn k
 if eq ok 0
-ign = write 2 t_epfile 0 len t_epfile
+fd = efd
+o = eoff t_epfile
+ign = write fd t_epfile o sub len t_epfile o
 n = get g_slotn k
 copy_bytes (add M_SLOTS mul k 8200) M_RDBUF n
-ign2 = write 2 g_m add M_RDBUF 0 n
-ign3 = write 2 t_ein 0 len t_ein
-ign4 = write 2 g_m add M_PPATH 0 get g_ppathn 0
-ign5 = write 2 t_nl 0 1
+ign2 = write fd g_m add M_RDBUF 0 n
+ign3 = write fd t_ein 0 len t_ein
+ign4 = write fd g_m add M_PPATH 0 get g_ppathn 0
+ign5 = write fd t_nl 0 1
 ret 1
 end
 end
@@ -506,6 +512,12 @@ pa = parse_args
 if ne pa 0
 ret 1
 end
+if eq get g_query 0 1
+ret list_models
+end
+if eq get g_query 0 2
+ret show_recipe
+end
 mr = resolve_model
 if ne mr 0
 ret 1
@@ -516,7 +528,7 @@ ret 1
 end
 if gt get g_refn 0 0
 if eq get g_npos 0 0
-ignr = write 2 t_erefin 0 len t_erefin
+ewrite t_erefin
 ret 1
 end
 rr = readable 3 0 get g_refn 0
@@ -526,6 +538,10 @@ ret 1
 end
 end
 if eq get g_npos 0 0
+if eq get g_agent 0 1
+ewrite t_b_noprompt
+ret 1
+end
 ret interactive
 end
 ret oneshot

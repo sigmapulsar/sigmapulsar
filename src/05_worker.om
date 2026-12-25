@@ -176,6 +176,13 @@ if lt d2 0
 ret 1
 end
 end
+if eq get g_agent 0 1
+dnul = fopen t_devnull 0 len t_devnull O_WRONLY 0
+if ge dnul 0
+ign = dupfd int dnul 2 0
+close_if int dnul
+end
+end
 fds = new int 4 0
 put fds 0 fd_le g_pin 0
 put fds 1 fd_le g_pin 4
@@ -507,19 +514,19 @@ fn exchange to int
 build_req
 w = write_all get g_wfd 0 0 get g_reqn 0
 if ne w long get g_reqn 0
-ign = write 2 t_edead 0 len t_edead
+ewrite t_edead
 stop_wrk
 ret 1
 end
 n = read_line get g_rfd 0 1
 if lt n 0
-ign = write 2 t_edead 0 len t_edead
+ewrite t_edead
 stop_wrk
 ret 1
 end
 if eq get g_eof 0 1
 if eq n 0
-ign = write 2 t_edead 0 len t_edead
+ewrite t_edead
 stop_wrk
 ret 1
 end
@@ -537,13 +544,13 @@ ignr = write 1 t_nl 0 1
 end
 n = read_line get g_rfd 0 1
 if lt n 0
-ign = write 2 t_edead 0 len t_edead
+ewrite t_edead
 stop_wrk
 ret 1
 end
 if eq get g_eof 0 1
 if eq n 0
-ign = write 2 t_edead 0 len t_edead
+ewrite t_edead
 stop_wrk
 ret 1
 end
@@ -580,7 +587,7 @@ ret 1
 end
 rdy = wait_ready
 if ne rdy 0
-ign = write 2 t_eready 0 len t_eready
+ewrite t_eready
 stop_wrk
 ret 1
 end
@@ -741,6 +748,10 @@ end
 
 fn oneshot to int
 if eq get g_plen 0 0
+if eq get g_agent 0 1
+ewrite t_b_noprompt
+ret 1
+end
 ignu = write 2 t_usage 0 len t_usage
 ret 1
 end
@@ -781,10 +792,17 @@ ret 1
 end
 if eq rsp_is_ok 0
 if eq text_prefix M_RSP get g_rlen 0 t_err 1
-ignw2 = write 2 g_m add M_RSP 0 get g_rlen 0
-ignn = write 2 t_nl 0 1
+fd = efd
+ro = ulong 0
+if eq get g_agent 0 1
+if eq text_prefix M_RSP get g_rlen 0 t_b_errw 1
+ro = len t_b_errw
+end
+end
+ignw2 = write fd g_m add M_RSP ro sub get g_rlen 0 ro
+ignn = write fd t_nl 0 1
 else
-ignp = write 2 t_eproto 0 len t_eproto
+ewrite t_eproto
 end
 stop_wrk
 ret 1
@@ -795,10 +813,14 @@ if lt ar 0
 stop_wrk
 ret 1
 end
+if eq get g_agent 0 1
+print_agent_ok dms bi
+else
 po = print_ok dms
 if ne po 0
 stop_wrk
 ret po
+end
 end
 bi = add bi 1
 end

@@ -163,6 +163,31 @@ text t_epnone "sigmapulsar: preset names no model weights: "
 text t_epfile "sigmapulsar: preset weight file not found or not readable: "
 text t_ein " in "
 
+text t_devnull "/dev/null"
+text t_fmodels "--models"
+text t_frecipe "--recipe"
+text t_fagent "--agent"
+text t_b_model "model "
+text t_b_steps "steps "
+text t_b_cfg "cfg "
+text t_b_samp "sampler "
+text t_b_recipe "recipe "
+text t_b_size "size "
+text t_b_seed "seed "
+text t_b_ms "ms "
+text t_b_path "path "
+text t_b_ref "ref "
+text t_b_neg "neg "
+text t_b_lora "lora "
+text t_b_ts "ts "
+text t_b_prompt "prompt "
+text t_b_result "result "
+text t_b_error "error\nmessage "
+text t_b_rnf "recipe not found "
+text t_b_noprompt "missing prompt"
+text t_b_prefix "sigmapulsar: "
+text t_b_errw "ERR "
+
 global g_stepsset ulong 1
 global g_cfgset ulong 1
 global g_slash ulong 1
@@ -253,4 +278,10 @@ global g_editn ulong 1
 global g_pipe ulong 1
 global g_wrkn ulong 1
 global g_wrkset ulong 1
+global g_agent ulong 1
+global g_query ulong 1
+global g_ridn ulong 1
+global g_dirn ulong 1
+global g_dn ulong 1
+global g_first ulong 1
 

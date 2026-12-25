@@ -79,7 +79,7 @@ if eq fdl ENOENT
 ret 0
 end
 if lt fdl 0
-ign = write 2 t_ehist 0 len t_ehist
+ewrite t_ehist
 ret fdl
 end
 fd = int fdl
@@ -87,7 +87,7 @@ fsize = fseek fd long 0 int 2
 if le fsize 0
 ign = fclose fd
 if lt fsize 0
-ign = write 2 t_ehist 0 len t_ehist
+ewrite t_ehist
 ret fsize
 end
 ret 0
@@ -99,7 +99,7 @@ end
 sk = fseek fd start int 0
 if lt sk 0
 ign = fclose fd
-ign = write 2 t_ehist 0 len t_ehist
+ewrite t_ehist
 ret sk
 end
 tot = ulong 0

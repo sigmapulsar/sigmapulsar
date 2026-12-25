@@ -1,0 +1,427 @@
+
+
+fn put_out fd int off ulong n ulong to void
+ign = write fd g_m off n
+end
+
+fn put_t fd int t view uchar * to void
+ign = write fd t 0 len t
+end
+
+fn scan_agent to void
+put g_agent 0 0
+put g_query 0 0
+cnt = ulong argcnt
+i = ulong 1
+while lt i cnt bound 100000
+n = argread i g_m add M_CMD 0 64
+if gt n 0
+if eq text_eq M_CMD ulong n t_fagent 1
+put g_agent 0 1
+end
+end
+i = add i 1
+end
+end
+
+fn starts_with t view uchar * p view uchar * to int
+if lt len t len p
+ret 0
+end
+i = ulong 0
+while lt i len p bound 64
+if ne get t i get p i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn efd to int
+if eq get g_agent 0 1
+put_t 1 t_b_error
+ret 1
+end
+ret 2
+end
+
+fn eoff t view uchar * to ulong
+if eq get g_agent 0 0
+ret 0
+end
+if eq starts_with t t_b_prefix 1
+ret len t_b_prefix
+end
+if eq starts_with t t_b_errw 1
+ret len t_b_errw
+end
+ret 0
+end
+
+fn ewrite t view uchar * to void
+fd = efd
+o = eoff t
+n = len t
+if gt n o
+if eq get t sub n 1 10
+n = sub n 1
+end
+end
+ign = write fd t o sub n o
+ign2 = write fd t_nl 0 1
+end
+
+fn field_end s ulong lend ulong to ulong
+while lt s lend bound 100000000
+if eq get g_hist s 9
+break
+end
+s = add s 1
+end
+ret s
+end
+
+fn put_field key view uchar * s ulong e ulong to void
+if le e s
+ret
+end
+put_t 1 key
+ign = write 1 g_hist s sub e s
+put_t 1 t_nl
+end
+
+fn put_col ls ulong lend ulong col ulong key view uchar * to void
+s = h_field ls lend col
+put_field key s field_end s lend
+end
+
+fn blk_error msg view uchar * id ulong n ulong to void
+put_t 1 t_b_error
+put_t 1 msg
+if gt n 0
+put_out 1 id n
+end
+put_t 1 t_nl
+end
+
+fn recipes_read to int
+put g_histn 0 0
+fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
+if lt fdl 0
+ret 1
+end
+fd = int fdl
+tot = ulong 0
+while lt tot 131072 bound 1000000
+k = read fd g_hist tot sub 131072 tot
+if eq k -4
+continue
+end
+if le k 0
+break
+end
+tot = add tot ulong k
+end
+ign = fclose fd
+put g_histn 0 tot
+ret 0
+end
+
+fn show_recipe to int
+rr = recipes_read
+found = int 0
+ls = ulong 0
+lend = ulong 0
+if eq rr 0
+tot = get g_histn 0
+p = ulong 0
+while lt p tot bound 100000000
+e = p
+while lt e tot bound 100000000
+if eq get g_hist e 10
+break
+end
+e = add e 1
+end
+fe = field_end p e
+if eq sub fe p get g_ridn 0
+same = int 1
+i = ulong 0
+while lt i get g_ridn 0 bound 64
+if ne get g_hist add p i get g_m add M_CMD i
+same = 0
+end
+i = add i 1
+end
+if eq same 1
+found = 1
+ls = p
+lend = e
+end
+end
+p = add e 1
+end
+end
+if eq found 0
+blk_error t_b_rnf M_CMD get g_ridn 0
+ret 1
+end
+if gt lend ls
+if eq get g_hist sub lend 1 13
+lend = sub lend 1
+end
+end
+put_t 1 t_b_recipe
+put_out 1 M_CMD get g_ridn 0
+put_t 1 t_nl
+put_col ls lend 1 t_b_model
+w = h_field ls lend 2
+h = h_field ls lend 3
+if lt w lend
+if lt h lend
+put_t 1 t_b_size
+we = field_end w lend
+ign = write 1 g_hist w sub we w
+emit_x 120
+he = field_end h lend
+ign2 = write 1 g_hist h sub he h
+put_t 1 t_nl
+end
+end
+put_col ls lend 4 t_b_steps
+put_col ls lend 5 t_b_cfg
+put_col ls lend 6 t_b_seed
+pc = ulong 9
+m8 = h_field ls lend 8
+if lt m8 lend
+if eq h_field ls lend 9 lend
+pc = 8
+end
+else
+pc = 8
+end
+if eq pc 9
+put_col ls lend 11 t_b_samp
+put_col ls lend 8 t_b_ms
+end
+put_col ls lend 7 t_b_path
+if eq pc 9
+put_col ls lend 10 t_b_ref
+put_col ls lend 12 t_b_neg
+put_col ls lend 13 t_b_lora
+put_col ls lend 14 t_b_ts
+end
+put_col ls lend pc t_b_prompt
+ret 0
+end
+
+fn emit_x b uchar to void
+put g_m M_RND b
+ign = write 1 g_m add M_RND 0 1
+end
+
+fn next_tsv fd int to int
+while true bound 100000
+if ge get g_dn 0 get g_dirn 0
+k = getdnts int fd g_hist 0 131072
+if le k 0
+ret 0
+end
+put g_dirn 0 ulong k
+put g_dn 0 0
+end
+p = get g_dn 0
+lo = ulong get g_hist add p 16
+hi = ulong get g_hist add p 17
+rl = add lo mul hi 256
+put g_dn 0 add p rl
+nstart = add p 19
+nend = nstart
+while lt nend add p rl bound 512
+if eq get g_hist nend 0
+break
+end
+nend = add nend 1
+end
+n = sub nend nstart
+if gt n 4
+if eq get g_hist sub nend 4 46
+if eq get g_hist sub nend 3 116
+if eq get g_hist sub nend 2 115
+if eq get g_hist sub nend 1 118
+copy_h nstart M_PPATH sub n 4
+put g_ppathn 0 sub n 4
+ret 1
+end
+end
+end
+end
+end
+end
+ret 0
+end
+
+fn copy_h src ulong dst ulong n ulong to void
+i = ulong 0
+while lt i n bound 8192
+put g_m add dst i get g_hist add src i
+i = add i 1
+end
+end
+
+fn cmp_name a ulong an ulong b ulong bn ulong to int
+i = ulong 0
+while lt i an bound 8192
+if ge i bn
+ret 1
+end
+ca = int get g_m add a i
+cb = int get g_m add b i
+if ne ca cb
+ret sub ca cb
+end
+i = add i 1
+end
+if lt an bn
+ret -1
+end
+ret 0
+end
+
+fn next_model_sorted to int
+fdl = fopen t_mdir 0 len t_mdir O_RDONLY 0
+if lt fdl 0
+ret 0
+end
+fd = int fdl
+put g_dirn 0 0
+put g_dn 0 0
+have = int 0
+while eq next_tsv fd 1 bound 100000
+if le cmp_name M_PPATH get g_ppathn 0 M_ARG2 get g_arg2n 0 0
+continue
+end
+if eq have 1
+if ge cmp_name M_PPATH get g_ppathn 0 M_BK_MODEL get g_bk_modeln 0 0
+continue
+end
+end
+copy_bytes M_PPATH M_BK_MODEL get g_ppathn 0
+put g_bk_modeln 0 get g_ppathn 0
+have = 1
+end
+ign = fclose fd
+if eq have 1
+copy_bytes M_BK_MODEL M_PPATH get g_bk_modeln 0
+put g_ppathn 0 get g_bk_modeln 0
+end
+ret have
+end
+
+fn put_preset_key key view uchar * label view uchar * to void
+tot = get g_pren 0
+pos = ulong 0
+while lt pos tot bound 65536
+ls = pos
+lend2 = pos
+while lt lend2 tot bound 65536
+if eq get g_m add M_PRE lend2 10
+break
+end
+lend2 = add lend2 1
+end
+pos = add lend2 1
+tab = lend2
+i = ls
+while lt i lend2 bound 65536
+if eq get g_m add M_PRE i 9
+tab = i
+break
+end
+i = add i 1
+end
+if eq tab lend2
+continue
+end
+if eq text_eq (add M_PRE ls) (sub tab ls) key 1
+vs = skip_blanks M_PRE (add tab 1) lend2
+ve = rtrim_blanks M_PRE vs lend2 1
+if gt ve vs
+put_t 1 label
+put_out 1 add M_PRE vs sub ve vs
+put_t 1 t_nl
+end
+ret
+end
+end
+end
+
+fn print_model to void
+n = get g_ppathn 0
+copy_text M_MODEL t_mdir
+copy_bytes M_PPATH (add M_MODEL len t_mdir) n
+copy_text (add M_MODEL add len t_mdir n) t_tsv
+put g_ppathn 0 n
+put g_pren 0 0
+fdl = fopen g_m add M_MODEL 0 add add len t_mdir n 4 O_RDONLY 0
+if ge fdl 0
+fd = int fdl
+tot = ulong 0
+while lt tot 65536 bound 100000
+k = read fd g_m add M_PRE tot sub 65536 tot
+if eq k -4
+continue
+end
+if le k 0
+break
+end
+tot = add tot ulong k
+end
+ign = fclose fd
+put g_pren 0 tot
+end
+if eq get g_first 0 0
+put_t 1 t_nl
+end
+put g_first 0 0
+put_t 1 t_b_model
+put_out 1 M_PPATH n
+put_t 1 t_nl
+put_preset_key t_p_steps t_b_steps
+put_preset_key t_p_cfg t_b_cfg
+put_preset_key t_p_sampler t_b_samp
+end
+
+fn list_models to int
+put g_arg2n 0 0
+put g_first 0 1
+while eq next_model_sorted 1 bound 10000
+print_model
+copy_bytes M_PPATH M_ARG2 get g_ppathn 0
+put g_arg2n 0 get g_ppathn 0
+end
+ret 0
+end
+
+fn print_agent_ok ms ulong bi ulong to void
+if gt bi 0
+put_t 1 t_nl
+end
+put_t 1 t_b_result
+put_out 1 M_ID 4
+put_t 1 t_nl
+put_t 1 t_b_path
+put_out 1 M_OPATH 12
+put_t 1 t_nl
+put_t 1 t_b_seed
+buf_setlen 2 0
+buf_num 2 get g_cz 0
+ign = write 1 g_m add M_OBUF 0 get g_obn 0
+put_t 1 t_nl
+put_t 1 t_b_ms
+buf_setlen 2 0
+buf_num 2 ms
+ign2 = write 1 g_m add M_OBUF 0 get g_obn 0
+put_t 1 t_nl
+end
