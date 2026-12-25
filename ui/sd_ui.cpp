@@ -1,6 +1,9 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
+
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
@@ -328,6 +331,67 @@ int main() {
   int pending_jobs = 0;
   Uint64 busy_t0 = 0;
   int gen_step = 0, gen_steps = 0;
+  bool hl = false, painting = false, mask_any = false, mask_dirty = false, edit_pending = false;
+  std::vector<uint8_t> mask;
+  int mw = 0, mh = 0;
+  std::string mask_for;
+  float brush = 48.0f, strength = 0.85f, last_ix = 0, last_iy = 0;
+  bool stroke_erase = false;
+  SDL_Texture* mask_tex = nullptr;
+  std::string toast;
+  Uint64 toast_until = 0;
+  struct stat rst{};
+  off_t rec_size = stat("recipes.tsv", &rst) == 0 ? rst.st_size : -1;
+  time_t rec_mtime = rst.st_mtime;
+  Uint64 rec_check = 0;
+
+  auto mask_reset = [&]() { std::fill(mask.begin(), mask.end(), 0); mask_any = false; painting = false; mask_dirty = true; };
+  auto stamp = [&](float cx, float cy, bool erase) {
+    int r = static_cast<int>(brush);
+    for (int y = std::max(0, static_cast<int>(cy) - r); y <= std::min(mh - 1, static_cast<int>(cy) + r); ++y)
+      for (int x = std::max(0, static_cast<int>(cx) - r); x <= std::min(mw - 1, static_cast<int>(cx) + r); ++x)
+        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= brush * brush) mask[static_cast<size_t>(y) * mw + x] = erase ? 0 : 255;
+    mask_dirty = true;
+  };
+  auto stroke = [&](float x, float y) {
+    float dx = x - last_ix, dy = y - last_iy, d = std::sqrt(dx * dx + dy * dy), step = std::max(1.0f, brush * 0.25f);
+    for (float t = step; t < d; t += step) stamp(last_ix + dx * t / d, last_iy + dy * t / d, stroke_erase);
+    stamp(x, y, stroke_erase);
+    last_ix = x; last_iy = y;
+    mask_any = std::any_of(mask.begin(), mask.end(), [](uint8_t v) { return v != 0; });
+  };
+  auto save_mask = [&](const std::string& id) {
+    std::string mp = "out/" + id + ".mask.png";
+    return stbi_write_png(mp.c_str(), mw, mh, 1, mask.data(), mw) ? mp : std::string();
+  };
+  auto save_note = [&](const Recipe& r) {
+    std::string mp = save_mask(r.id);
+    if (mp.empty()) { last_err = "ERR cannot write mask"; return; }
+    int x0 = mw, y0 = mh, x1 = -1, y1 = -1;
+    for (int y = 0; y < mh; ++y)
+      for (int x = 0; x < mw; ++x)
+        if (mask[static_cast<size_t>(y) * mw + x]) { x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x); y1 = std::max(y1, y); }
+    struct stat ns{};
+    std::string pre;
+    if (stat("notes.txt", &ns) == 0 && ns.st_size > 0) {
+      std::ifstream in("notes.txt", std::ios::binary);
+      in.seekg(-1, std::ios::end);
+      char last = '\n';
+      in.get(last);
+      pre = last == '\n' ? "\n" : "\n\n";
+    }
+    std::string text(prompt);
+    for (char& ch : text) if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
+    while (!text.empty() && text.back() == ' ') text.pop_back();
+    size_t b = text.find_first_not_of(' ');
+    text = b == std::string::npos ? "" : text.substr(b);
+    std::ofstream out("notes.txt", std::ios::app);
+    out << pre << "note " << r.id << "\nimage " << r.path << "\nmask " << mp << "\nregion " << x0 << "," << y0 << ","
+        << (x1 - x0 + 1) << "," << (y1 - y0 + 1) << "\n";
+    if (!text.empty()) out << "text " << text << "\n";
+    toast = "Saved note for " + r.id;
+    toast_until = SDL_GetTicks() + 2500;
+  };
 
   PipeWorker worker;
   auto recipes = load_recipes();
@@ -352,6 +416,8 @@ int main() {
   const SDL_DialogFileFilter img_filters[] = {{"Images", "png;jpg;jpeg;webp"}};
 
   auto trigger_generate = [&]() {
+    const Recipe* mc = (selected >= 0 && selected < static_cast<int>(recipes.size())) ? &recipes[selected] : nullptr;
+    const bool medit = mask_any && mc && mask_for == mc->path;
     if (!ready || busy || !prompt[0]) return;
     std::string p(prompt);
     for (char& ch : p) if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
@@ -361,6 +427,7 @@ int main() {
     steps = std::clamp(steps, 1, 100);
     cfg = std::clamp(cfg, 0.0f, 30.0f);
     batch_n = std::clamp(batch_n, 1, 16);
+    if (medit) { width = mw; height = mh; }
     char b[96];
     std::snprintf(b, sizeof(b), ":size %dx%d", width, height); worker.send(b);
     std::snprintf(b, sizeof(b), ":steps %d", steps); worker.send(b);
@@ -371,6 +438,16 @@ int main() {
     worker.send(std::string(":neg ") + neg);
     worker.send(std::string(":lora ") + lora);
     worker.send(std::string(":ref ") + ref_path);
+    if (medit) {
+      std::string mp = save_mask(mc->id);
+      if (mp.empty()) { last_err = "ERR cannot write mask"; return; }
+      char sb[48];
+      std::snprintf(sb, sizeof(sb), ":strength %.2f", strength);
+      worker.send(":init " + mc->path);
+      worker.send(":mask " + mp);
+      worker.send(sb);
+      edit_pending = true;
+    }
     worker.send(p);
     busy = true; pending_jobs = batch_n; last_err.clear(); status_msg = "Generating...";
     busy_t0 = SDL_GetTicks(); gen_step = gen_steps = 0;
@@ -395,7 +472,12 @@ int main() {
             if (tuning_open) { full_canvas = false; insp_focus_req = true; }
           } else if (!ev.key.repeat && ev.key.key == SDLK_ESCAPE && tuning_open && !io.WantTextInput) {
             tuning_open = false;
+          } else if (!ev.key.repeat && ctrl && ev.key.key == SDLK_S && mask_any && selected >= 0) {
+            save_note(recipes[selected]);
           } else if (!io.WantTextInput && !insp_focused) {
+            if (ev.key.key == SDLK_H && !ev.key.repeat) hl = !hl;
+            if (hl && ev.key.key == SDLK_LEFTBRACKET) brush = std::max(12.0f, brush - 8.0f);
+            if (hl && ev.key.key == SDLK_RIGHTBRACKET) brush = std::min(160.0f, brush + 8.0f);
             if (ev.key.key == SDLK_TAB && !ev.key.repeat) full_canvas = !full_canvas;
             if (!recipes.empty() && ev.key.key == SDLK_LEFT && selected + 1 < static_cast<int>(recipes.size())) { ++selected; zoom = 1.0f; }
             if (!recipes.empty() && ev.key.key == SDLK_RIGHT && selected > 0) { --selected; zoom = 1.0f; }
@@ -413,10 +495,10 @@ int main() {
       else if (line.rfind("OK\t", 0) == 0) {
         recipes = load_recipes();
         if (!recipes.empty()) selected = static_cast<int>(recipes.size()) - 1;
-        if (--pending_jobs <= 0) { busy = false; pending_jobs = 0; status_msg.clear(); }
+        if (--pending_jobs <= 0) { busy = false; pending_jobs = 0; status_msg.clear(); if (edit_pending) { mask_reset(); edit_pending = false; } }
         gen_step = gen_steps = 0;
       } else if (line.rfind("ERR", 0) == 0) {
-        last_err = line; busy = false; pending_jobs = 0; status_msg.clear(); gen_step = gen_steps = 0;
+        last_err = line; busy = false; pending_jobs = 0; status_msg.clear(); gen_step = gen_steps = 0; edit_pending = false;
       } else if (line == "__EOF__") {
         if (running && !g_quit) last_err = "ERR worker exited unexpectedly";
         busy = false; ready = false;
@@ -426,6 +508,15 @@ int main() {
     if (float s = SDL_GetWindowDisplayScale(win) / SDL_GetWindowPixelDensity(win); s > 0.0f && s != ui_scale) {
       ImGui::GetStyle().ScaleAllSizes(s / ui_scale);
       ImGui::GetStyle().FontScaleDpi = ui_scale = s;
+    }
+    if (SDL_GetTicks() - rec_check >= 1000) {
+      rec_check = SDL_GetTicks();
+      struct stat st{};
+      if (!painting && !mask_any && stat("recipes.tsv", &st) == 0 && (st.st_mtime != rec_mtime || st.st_size != rec_size)) {
+        rec_mtime = st.st_mtime; rec_size = st.st_size;
+        recipes = load_recipes();
+        if (!recipes.empty()) { selected = static_cast<int>(recipes.size()) - 1; zoom = 1.0f; }
+      }
     }
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
@@ -488,6 +579,7 @@ int main() {
         if (io.MouseWheel != 0.0f) zoom = std::clamp(zoom * (io.MouseWheel > 0 ? 1.12f : 0.89f), 0.5f, 4.0f);
         if (ImGui::IsMouseDoubleClicked(0)) zoom = 1.0f;
       }
+      if (cur && mask_for != cur->path) { mask_for = cur->path; mask.clear(); mw = mh = 0; mask_reset(); }
       if (cur) {
         if (TexEntry* te = cache.get(cur->path)) {
           ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -496,10 +588,42 @@ int main() {
           ImVec2 sz(te->w * scale, te->h * scale);
           ImVec2 o = ImGui::GetCursorScreenPos();
           ImVec2 a(o.x + (avail.x - sz.x) * 0.5f, o.y + (avail.y - sz.y) * 0.5f);
-          ImGui::GetWindowDrawList()->AddImageRounded(reinterpret_cast<ImTextureID>(te->tex), a, ImVec2(a.x + sz.x, a.y + sz.y),
-                                                      ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, full_canvas ? 0.0f : 8.0f * S);
+          ImDrawList* cd = ImGui::GetWindowDrawList();
+          cd->AddImageRounded(reinterpret_cast<ImTextureID>(te->tex), a, ImVec2(a.x + sz.x, a.y + sz.y),
+                              ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, full_canvas ? 0.0f : 8.0f * S);
+          if (mw != te->w || mh != te->h) { mw = te->w; mh = te->h; mask.assign(static_cast<size_t>(mw) * mh, 0); mask_reset(); }
+          ImVec2 mp = io.MousePos;
+          float ix = (mp.x - a.x) / scale, iy = (mp.y - a.y) / scale;
+          bool over = ix >= 0 && iy >= 0 && ix < mw && iy < mh;
+          bool hov = ImGui::IsWindowHovered() && over && !busy;
+          if (hl && hov && !painting) {
+            if (ImGui::IsMouseClicked(0) || ImGui::IsMouseClicked(1)) {
+              painting = true; stroke_erase = ImGui::IsMouseClicked(1) || io.KeyShift;
+              last_ix = ix; last_iy = iy; stroke(ix, iy);
+            }
+          } else if (painting) {
+            if (ImGui::IsMouseDown(stroke_erase && !io.KeyShift ? 1 : 0) || ImGui::IsMouseDown(0) || ImGui::IsMouseDown(1)) stroke(ix, iy);
+            else painting = false;
+          }
+          if (mask_any) {
+            if (!mask_tex || mask_dirty) {
+              if (mask_tex) SDL_DestroyTexture(mask_tex);
+              mask_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, mw, mh);
+              std::vector<uint8_t> rgba(static_cast<size_t>(mw) * mh * 4);
+              for (size_t i = 0; i < mask.size(); ++i)
+                if (mask[i]) { rgba[i * 4] = 255; rgba[i * 4 + 1] = 80; rgba[i * 4 + 2] = 80; rgba[i * 4 + 3] = 110; }
+              if (mask_tex) { SDL_UpdateTexture(mask_tex, nullptr, rgba.data(), mw * 4); SDL_SetTextureBlendMode(mask_tex, SDL_BLENDMODE_BLEND); }
+              mask_dirty = false;
+            }
+            if (mask_tex) cd->AddImage(reinterpret_cast<ImTextureID>(mask_tex), a, ImVec2(a.x + sz.x, a.y + sz.y));
+          }
+          if (hl && hov) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_None);
+            cd->AddCircle(mp, brush * scale, IM_COL32(255, 255, 255, 170), 0, 1.5f);
+            cd->AddCircle(mp, brush * scale + 1.0f, IM_COL32(0, 0, 0, 110), 0, 1.0f);
+          }
         }
-        if (ImGui::BeginPopupContextWindow("##imgctx", ImGuiPopupFlags_MouseButtonRight)) {
+        if (!hl && ImGui::BeginPopupContextWindow("##imgctx", ImGuiPopupFlags_MouseButtonRight)) {
           if (ImGui::MenuItem("Copy Prompt")) ImGui::SetClipboardText(cur->prompt.c_str());
           if (ImGui::MenuItem("Reuse")) apply_recipe(*cur, false);
           if (ImGui::MenuItem("Use as Ref")) ref_path = cur->path;
@@ -569,6 +693,16 @@ int main() {
       if (pill(ref_path.empty() ? "Ref" : "Ref ·", kChip, kText, 999.0f)) ImGui::OpenPopup("##refpop");
       ImVec2 ref_a = ImGui::GetItemRectMin();
       ImGui::SameLine();
+      if (pill("Highlight", hl ? kChipHi : kChip, hl ? hex(0xFFFFFF) : kText, 999.0f)) hl = !hl;
+      if (ImGui::IsItemHovered()) ImGui::SetTooltip("Highlight (H) — drag to paint, right-drag to erase, [ ] brush");
+      ImGui::SameLine();
+      if (mask_any) {
+        if (pill("Clear", kChip, kText, 999.0f)) mask_reset();
+        ImGui::SameLine();
+        if (pill("Save note", kChip, kText, 999.0f) && cur) save_note(*cur);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Append to notes.txt (Ctrl+S)");
+        ImGui::SameLine();
+      }
       if (pill("Options", tuning_open ? kChipHi : kChip, tuning_open ? hex(0xFFFFFF) : kText, 999.0f)) {
         tuning_open = !tuning_open;
         if (tuning_open) insp_focus_req = true;
@@ -597,7 +731,7 @@ int main() {
       if (!ready) std::snprintf(gl, sizeof(gl), "Loading model...");
       else if (busy && gen_step > 0) std::snprintf(gl, sizeof(gl), "%d/%d · %s", gen_step, gen_steps, tl);
       else if (busy) std::snprintf(gl, sizeof(gl), "Loading · %s", tl);
-      else std::snprintf(gl, sizeof(gl), "%s", ref_path.empty() ? "Generate" : "Edit");
+      else std::snprintf(gl, sizeof(gl), "%s", ref_path.empty() && !mask_any ? "Generate" : "Edit");
       bool lit = prompt[0] || busy;
       float gw = std::max(104.0f * S, ImGui::CalcTextSize(gl).x + 36.0f * S);
       ImGui::SameLine(card_w - pad - gw);
@@ -633,7 +767,7 @@ int main() {
       ImGui::PopStyleColor(2);
 
       // Status pill above the composer for errors and model loading
-      std::string msg = !last_err.empty() ? last_err : !ready ? status_msg : "";
+      std::string msg = !last_err.empty() ? last_err : !ready ? status_msg : SDL_GetTicks() < toast_until ? toast : "";
       if (!msg.empty()) {
         ImVec2 ts = ImGui::CalcTextSize(msg.c_str());
         float pw = ts.x + 28.0f * S, ph = ts.y + 12.0f * S;
@@ -687,6 +821,7 @@ int main() {
           make_row("Height"); nudge_int("##h", &height, 64, 64, 2048);
           make_row("Steps");  nudge_int("##steps", &steps, 1, 1, 100);
           make_row("Seed");   ImGui::InputTextWithHint("##seed", "Random seed", seed_buf, sizeof(seed_buf), ImGuiInputTextFlags_CharsDecimal);
+          make_row("Strength"); nudge_flt("##strength", &strength, 0.05f, 0.10f, 1.00f);
           ImGui::EndTable();
         }
         ImGui::Dummy(ImVec2(0, 2.0f * S));
@@ -768,6 +903,7 @@ int main() {
 
   worker.stop();
   cache.clear();
+  if (mask_tex) SDL_DestroyTexture(mask_tex);
   ImGui_ImplSDLRenderer3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext();

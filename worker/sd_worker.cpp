@@ -44,7 +44,27 @@ static unsigned char* g_mask_px = NULL;
 static int g_iw = 0, g_ih = 0, g_mw = 0, g_mh = 0;
 
 
-// Paste the init image back wherever the mask is black, so unmasked pixels stay exactly as they were.
+// Separable box blur (horizontal pass, then vertical pass) with clamped edges.
+static void box_blur(uint8_t* a, uint8_t* t, int w, int h, int r) {
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                int sum = 0, cnt = 0;
+                for (int k = -r; k <= r; ++k) {
+                    int xx = pass ? x : x + k, yy = pass ? y + k : y;
+                    xx = xx < 0 ? 0 : xx >= w ? w - 1 : xx;
+                    yy = yy < 0 ? 0 : yy >= h ? h - 1 : yy;
+                    sum += a[yy * w + xx];
+                    ++cnt;
+                }
+                t[y * w + x] = (uint8_t)((sum + cnt / 2) / cnt);
+            }
+        memcpy(a, t, (size_t)w * (size_t)h);
+    }
+}
+
+// Keep the init image where the mask is black and use the generated image where it is white;
+// a ~12 px box-blurred band along the mask edge alpha-blends the two, so there is no hard seam.
 static int lock_unmasked(const sd_tensor_t* image) {
     if (!g_mask_px || !g_init_px) return 1;
     if (!image || sd_tensor_type(image) != SD_TENSOR_U8 || sd_tensor_rank(image) != 3) return 0;
@@ -52,13 +72,33 @@ static int lock_unmasked(const sd_tensor_t* image) {
     if (w != g_iw || h != g_ih || c < 3) return 1;
     uint8_t* dst = (uint8_t*)sd_tensor_data(image);
     if (!dst) return 0;
+    size_t n = (size_t)w * (size_t)h;
+    uint8_t* a = (uint8_t*)malloc(n);
+    uint8_t* t = (uint8_t*)malloc(n);
+    if (!a || !t) {
+        free(a);
+        free(t);
+        return 0;
+    }
     for (int64_t y = 0; y < h; ++y)
         for (int64_t x = 0; x < w; ++x) {
             size_t mi = (size_t)(y * g_mh / h) * (size_t)g_mw + (size_t)(x * g_mw / w);
-            if (g_mask_px[mi] >= 128) continue;
-            for (int64_t k = 0; k < 3; ++k)
-                dst[(size_t)k + (size_t)c * ((size_t)x + (size_t)w * (size_t)y)] = g_init_px[3 * ((size_t)y * (size_t)w + (size_t)x) + (size_t)k];
+            a[(size_t)y * (size_t)w + (size_t)x] = g_mask_px[mi] >= 128 ? 255 : 0;
         }
+    box_blur(a, t, (int)w, (int)h, 12);
+    for (int64_t y = 0; y < h; ++y)
+        for (int64_t x = 0; x < w; ++x) {
+            size_t i = (size_t)y * (size_t)w + (size_t)x;
+            int al = a[i];
+            if (al == 255) continue;
+            for (int64_t k = 0; k < 3; ++k) {
+                size_t di = (size_t)k + (size_t)c * i;
+                int b = g_init_px[3 * i + (size_t)k];
+                dst[di] = al == 0 ? (uint8_t)b : (uint8_t)((dst[di] * al + b * (255 - al) + 127) / 255);
+            }
+        }
+    free(a);
+    free(t);
     return 1;
 }
 

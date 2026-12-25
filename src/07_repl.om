@@ -1017,6 +1017,71 @@ end
 end
 ret 0
 end
+if eq cmd_eq t_c_init 1
+nn = get g_arg2n 0
+put g_initn 0 0
+if eq nn 0
+ret 0
+end
+if gt nn 8191
+nn = 8191
+end
+copy_bytes M_ARG2 M_INIT nn
+put g_initn 0 nn
+if eq readable 5 0 nn 0
+put g_initn 0 0
+if eq get g_pipe 0 1
+ign = write 1 t_err_init 0 len t_err_init
+else
+ign = write 2 t_einit 0 len t_einit
+ign2 = write 2 g_m add M_INIT 0 nn
+ign3 = write 2 t_nl 0 1
+end
+end
+ret 0
+end
+if eq cmd_eq t_c_mask 1
+nn = get g_arg2n 0
+put g_maskn 0 0
+if eq nn 0
+ret 0
+end
+if gt nn 8191
+nn = 8191
+end
+copy_bytes M_ARG2 M_MASK nn
+put g_maskn 0 nn
+if eq readable 6 0 nn 0
+if eq text_prefix M_MASK nn t_region 1
+put g_maskn 0 nn
+else
+put g_maskn 0 0
+if eq get g_pipe 0 1
+ign = write 1 t_err_mask 0 len t_err_mask
+else
+ign = write 2 t_emask 0 len t_emask
+ign2 = write 2 g_m add M_MASK 0 nn
+ign3 = write 2 t_nl 0 1
+end
+end
+end
+ret 0
+end
+if eq cmd_eq t_c_str 1
+put g_strn 0 0
+if eq get g_arg2n 0 0
+ret 0
+end
+arg2_to_val
+sok = strength_ok
+if eq sok 1
+copy_bytes M_VAL M_STR get g_valn 0
+put g_strn 0 get g_valn 0
+else
+ign = write 2 t_estr 0 len t_estr
+end
+ret 0
+end
 if eq cmd_eq t_c_edit 1
 ret do_edit
 end

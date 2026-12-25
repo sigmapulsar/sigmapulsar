@@ -726,6 +726,9 @@ ret 0
 end
 sanitize
 hp = run_batch
+put g_initn 0 0
+put g_maskn 0 0
+put g_strn 0 0
 if ne hp 0
 ret hp
 end
