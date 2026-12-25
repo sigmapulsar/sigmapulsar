@@ -1,6 +1,6 @@
 # SigmaPulsar
 
-A minimal, 100% offline Linux image studio: a Pure-Omega static x86-64 core, a warm-VRAM Vulkan worker, an optional SDL3/Dear ImGui desktop UI, licensed under SRCL-1.3.
+Local generative AI image studio for Linux. Pure Omega core, open source, self-contained, zero telemetry, zero ads. Licensed under SRCL-1.3.
 
 ![SigmaPulsar desktop UI](docs/ui-main.png)
 
@@ -8,7 +8,7 @@ A minimal, 100% offline Linux image studio: a Pure-Omega static x86-64 core, a w
 
 - **Pure-Omega static x86-64 binary** (`src/*.om` via [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)) — no Python, libc, `.sh` scripts, or dotfiles.
 - **Warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker** (or optional Pure-Omega CPU worker) over plain stdin/stdout pipes — zero HTTP ports, zero daemons, instant VRAM release on exit.
-- **Self-contained single folder** (`models/`, `out/`, `recipes.tsv`).
+- **Self-contained** — models, outputs, and `recipes.tsv` stay together with no dotfiles or scattered state.
 
 ## Quick Start
 
@@ -23,10 +23,31 @@ Run from the studio folder, after [building](#build) and adding [models](#models
 
 ## Samples
 
-<table><tr>
-<td><img src="docs/sample-0089.png" alt="Christmas Eve watercolor (1024x576, flux3-klein)"></td>
-<td><img src="docs/sample-0108.png" alt="Stylized fox illustration (512x512, sdxl-turbo)"></td>
-</tr></table>
+Generated locally with `flux3-klein` (exact prompts and parameters below):
+
+![GT endurance race car in pouring rain (1600x896, flux3-klein)](docs/sample-0113.webp)
+
+> `flux3-klein` · `1600×896` · `24 steps` · `cfg 1.0` · `seed 720368322`
+>
+> `dramatic low-angle motorsport photography of a carbon-black and silver GT endurance race car tearing through pouring rain on a wet circuit at twilight, massive rooster-tail water spray exploding off slick tires, blazing yellow LED headlights cutting through rain mist, glowing red-hot brake discs, drenched asphalt reflecting trackside floodlights, crisp panning motion blur, 70mm telephoto lens, no text`
+
+![Rocket booster descending at golden sunrise (1600x896, flux3-klein)](docs/sample-0119.webp)
+
+> `flux3-klein` · `1600×896` · `24 steps` · `cfg 1.0` · `seed 298426078`
+>
+> `dramatic aerospace photography of a tall scorched stainless-steel rocket booster descending vertically on a bright orange-blue hover-slam engine flame through coastal morning fog toward a towering steel catch tower at golden sunrise, warm low sunlight piercing misty air, crisp metallic soot texture and grid fins, 200mm telephoto compression, authentic documentary clarity, no text or logos`
+
+![Christmas Eve watercolor storybook illustration (1024x576, flux3-klein)](docs/sample-0089.webp)
+
+> `flux3-klein` · `1024×576` · `16 steps` · `cfg 1.0` · `seed 566351697`
+>
+> `minimal watercolor and delicate ink storybook illustration of Christmas Eve in Bethlehem, loose velvety washes of deep midnight blue and subtle cyan-violet starlight across a vast quiet sky, a radiant Star of Bethlehem glowing brightly at top center with a gentle beam falling onto a tiny humble stone stable and glowing manger on a curved olive hillside, two simple sheep resting nearby, soft textured watercolor paper, light minimal linework, poetic and serene, no text`
+
+![Futuristic sunlit megacity promenade with humanoid companion robot (1920x1088, flux3-klein)](docs/sample-0127.webp)
+
+> `flux3-klein` · `1920×1088` · `28 steps` · `cfg 1.0` · `seed 319845656`
+>
+> `35mm Leica candid documentary street photography on a sunlit multi-level futuristic megacity promenade in bright golden-morning light, a smiling young woman in structured sand-and-graphite futuristic street fashion walking casually beside a sleek articulated white-ceramic and brushed-titanium humanoid companion robot with warm amber optical sensors, other stylish pedestrians strolling past cantilevered glass skywalks, colossal terraced megastructures rising into a pale blue sky, and silent streamlined maglev pods gliding overhead, crisp natural sunlight reflecting off brushed metal and glass, real skin pores and fabric weave, shallow depth of field, authentic 35mm film grain, no text or floating holograms`
 
 ## Benchmarks
 
