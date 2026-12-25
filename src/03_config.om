@@ -640,6 +640,26 @@ put g_query 0 2
 i = add i 1
 continue
 end
+if eq arg_eq t_fnotes 1
+put g_query 0 3
+i = add i 1
+continue
+end
+if eq arg_eq t_fnotedone 1
+if ge add i 1 cnt
+ret fail_usage t_emiss
+end
+i = add i 1
+n = load_arg i 0
+if lt n 1
+ret fail_usage t_emiss
+end
+copy_bytes M_ARG M_CMD get g_argn 0
+put g_ridn 0 get g_argn 0
+put g_query 0 4
+i = add i 1
+continue
+end
 if eq arg_eq t_finit 1
 if ge add i 1 cnt
 ret fail_usage t_emiss

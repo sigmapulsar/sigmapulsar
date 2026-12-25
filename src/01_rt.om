@@ -47,6 +47,7 @@ const O_RDONLY int 0
 const O_WRONLY int 1
 const O_CREAT int 64
 const O_APPEND int 1024
+const O_TRUNC int 512
 const MODE_0644 int 420
 const MODE_0755 int 493
 const EEXIST long -17
@@ -174,6 +175,10 @@ text t_ein " in "
 text t_devnull "/dev/null"
 text t_fmodels "--models"
 text t_frecipe "--recipe"
+text t_fnotes "--notes"
+text t_fnotedone "--note-done"
+text t_notes "notes.txt"
+text t_note_pfx "note "
 text t_fagent "--agent"
 text t_finit "--init"
 text t_fmask "--mask"
@@ -205,6 +210,8 @@ text t_b_prompt "prompt "
 text t_b_result "result "
 text t_b_error "error\nmessage "
 text t_b_rnf "recipe not found "
+text t_b_nnf "note not found "
+text t_b_enotep "error note not found "
 text t_b_noprompt "missing prompt"
 text t_b_prefix "sigmapulsar: "
 text t_b_errw "ERR "

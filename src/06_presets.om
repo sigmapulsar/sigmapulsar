@@ -524,6 +524,12 @@ end
 if eq get g_query 0 2
 ret show_recipe
 end
+if eq get g_query 0 3
+ret show_notes
+end
+if eq get g_query 0 4
+ret note_done
+end
 ce = check_edit
 if ne ce 0
 ret 1

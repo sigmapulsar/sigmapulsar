@@ -105,63 +105,71 @@ end
 put_t 1 t_nl
 end
 
-fn recipes_read to int
-put g_histn 0 0
-fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
-if lt fdl 0
+fn match_recipe_line ln ulong to int
+idn = get g_ridn 0
+if le ln idn
+ret 0
+end
+if ne get g_hist add 16384 idn 9
+ret 0
+end
+i = ulong 0
+while lt i idn bound 64
+if ne get g_hist add 16384 i get g_m add M_CMD i
+ret 0
+end
+i = add i 1
+end
+i = ulong 0
+while lt i ln bound 16384
+put g_hist i get g_hist add 16384 i
+i = add i 1
+end
 ret 1
 end
+
+fn show_recipe to int
+found = int 0
+ls = ulong 0
+lend = ulong 0
+fdl = fopen t_recipes 0 len t_recipes O_RDONLY 0
+if ge fdl 0
 fd = int fdl
-tot = ulong 0
-while lt tot 131072 bound 1000000
-k = read fd g_hist tot sub 131072 tot
+ln = ulong 0
+while true bound 1000000
+k = read fd g_m add M_RDBUF 0 65536
 if eq k -4
 continue
 end
 if le k 0
 break
 end
-tot = add tot ulong k
+ci = ulong 0
+kn = ulong k
+while lt ci kn bound 65536
+b = get g_m add M_RDBUF ci
+if eq b 10
+if eq match_recipe_line ln 1
+found = 1
+lend = ln
+end
+ln = 0
+else
+if lt ln 16384
+put g_hist add 16384 ln b
+ln = add ln 1
+end
+end
+ci = add ci 1
+end
+end
+if gt ln 0
+if eq match_recipe_line ln 1
+found = 1
+lend = ln
+end
 end
 ign = fclose fd
-put g_histn 0 tot
-ret 0
-end
-
-fn show_recipe to int
-rr = recipes_read
-found = int 0
-ls = ulong 0
-lend = ulong 0
-if eq rr 0
-tot = get g_histn 0
-p = ulong 0
-while lt p tot bound 100000000
-e = p
-while lt e tot bound 100000000
-if eq get g_hist e 10
-break
-end
-e = add e 1
-end
-fe = field_end p e
-if eq sub fe p get g_ridn 0
-same = int 1
-i = ulong 0
-while lt i get g_ridn 0 bound 64
-if ne get g_hist add p i get g_m add M_CMD i
-same = 0
-end
-i = add i 1
-end
-if eq same 1
-found = 1
-ls = p
-lend = e
-end
-end
-p = add e 1
-end
 end
 if eq found 0
 blk_error t_b_rnf M_CMD get g_ridn 0
@@ -424,4 +432,200 @@ buf_setlen 2 0
 buf_num 2 ms
 ign2 = write 1 g_m add M_OBUF 0 get g_obn 0
 put_t 1 t_nl
+end
+
+
+fn notes_read to int
+put g_histn 0 0
+fdl = fopen t_notes 0 len t_notes O_RDONLY 0
+if lt fdl 0
+ret 1
+end
+fd = int fdl
+tot = ulong 0
+while lt tot 131072 bound 1000000
+k = read fd g_hist tot sub 131072 tot
+if eq k -4
+continue
+end
+if le k 0
+break
+end
+tot = add tot ulong k
+end
+ign = fclose fd
+put g_histn 0 tot
+ret 0
+end
+
+fn line_end_h p ulong tot ulong to ulong
+while lt p tot bound 100000000
+if eq get g_hist p 10
+break
+end
+p = add p 1
+end
+ret p
+end
+
+fn trim_cr_h s ulong e ulong to ulong
+if gt e s
+if eq get g_hist sub e 1 13
+ret sub e 1
+end
+end
+ret e
+end
+
+fn note_hdr_match s ulong e ulong to int
+idn = get g_ridn 0
+if ne sub e s add 5 idn
+ret 0
+end
+i = ulong 0
+while lt i 5 bound 8
+if ne get g_hist add s i get t_note_pfx i
+ret 0
+end
+i = add i 1
+end
+i = ulong 0
+while lt i idn bound 64
+if ne get g_hist add add s 5 i get g_m add M_CMD i
+ret 0
+end
+i = add i 1
+end
+ret 1
+end
+
+fn write_block_h fd int bs ulong be ulong to void
+p = bs
+while lt p be bound 100000000
+lend = line_end_h p be
+te = trim_cr_h p lend
+if gt te p
+ign = write fd g_hist p sub te p
+ign2 = write fd t_nl 0 1
+end
+p = add lend 1
+end
+end
+
+fn show_notes to int
+if ne notes_read 0
+ret 0
+end
+tot = get g_histn 0
+p = ulong 0
+first = int 1
+while lt p tot bound 100000000
+lend = line_end_h p tot
+if eq trim_cr_h p lend p
+p = add lend 1
+continue
+end
+bs = p
+be = lend
+p = add lend 1
+while lt p tot bound 100000000
+lend2 = line_end_h p tot
+if eq trim_cr_h p lend2 p
+p = add lend2 1
+break
+end
+be = lend2
+p = add lend2 1
+end
+if eq first 0
+put_t 1 t_nl
+end
+first = 0
+write_block_h 1 bs be
+end
+ret 0
+end
+
+fn note_done to int
+found = int 0
+kept = int 0
+tot = ulong 0
+if eq notes_read 0
+tot = get g_histn 0
+p = ulong 0
+while lt p tot bound 100000000
+lend = line_end_h p tot
+te = trim_cr_h p lend
+if eq te p
+p = add lend 1
+continue
+end
+m = note_hdr_match p te
+p = add lend 1
+while lt p tot bound 100000000
+lend2 = line_end_h p tot
+if eq trim_cr_h p lend2 p
+p = add lend2 1
+break
+end
+p = add lend2 1
+end
+if eq m 1
+found = 1
+else
+kept = add kept 1
+end
+end
+end
+if eq found 0
+if eq get g_agent 0 1
+blk_error t_b_nnf M_CMD get g_ridn 0
+else
+put_t 2 t_b_enotep
+put_out 2 M_CMD get g_ridn 0
+put_t 2 t_nl
+end
+ret 1
+end
+if eq kept 0
+ignu = unlink t_notes 0 len t_notes
+ret 0
+end
+fdl = fopen t_notes 0 len t_notes (or (or O_WRONLY O_CREAT) O_TRUNC) MODE_0644
+if lt fdl 0
+ret 1
+end
+fd = int fdl
+p = ulong 0
+first = int 1
+while lt p tot bound 100000000
+lend = line_end_h p tot
+te = trim_cr_h p lend
+if eq te p
+p = add lend 1
+continue
+end
+bs = p
+be = lend
+m = note_hdr_match p te
+p = add lend 1
+while lt p tot bound 100000000
+lend2 = line_end_h p tot
+if eq trim_cr_h p lend2 p
+p = add lend2 1
+break
+end
+be = lend2
+p = add lend2 1
+end
+if eq m 0
+if eq first 0
+put_t fd t_nl
+end
+first = 0
+write_block_h fd bs be
+end
+end
+ignc = fclose fd
+ret 0
 end
