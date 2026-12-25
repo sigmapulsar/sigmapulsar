@@ -124,7 +124,7 @@ fn dim_ok v ulong to int
 if lt v 64
 ret 0
 end
-if gt v 2048
+if gt v 4096
 ret 0
 end
 if ne rem v 64 0
@@ -815,10 +815,10 @@ end
 
 fn check_run w int h int steps int to int
 requires ge w 64
-requires le w 2048
+requires le w 4096
 requires eq rem w 64 0
 requires ge h 64
-requires le h 2048
+requires le h 4096
 requires eq rem h 64 0
 requires ge steps 1
 requires le steps 100
