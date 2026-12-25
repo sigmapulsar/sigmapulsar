@@ -6,7 +6,7 @@ Local AI image generation studio. Fast, private, offline generation and editing 
 
 ![SigmaPulsar Options panel](docs/ui-options.png)
 
-- **Pure-Omega static x86-64 binary** (`src/*.om` via [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)) — no Python, libc, `.sh` scripts, or dotfiles.
+- **Native Linux binaries** (`src/*.om` via [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)) — self-contained x86-64 CLI, no runtime, `.sh` scripts, or dotfiles.
 - **Warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker** (or optional Pure-Omega CPU worker) over plain stdin/stdout pipes — zero HTTP ports, zero daemons, instant VRAM release on exit.
 - **Self-contained** — models, outputs, and `recipes.tsv` stay together with no dotfiles or scattered state.
 
@@ -214,16 +214,11 @@ omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sig
 
 </details>
 
-<details>
-<summary>Pinned stack and scope</summary>
+## Milestones
 
-- **Pure Omega `v1.7.1`** (`omc-x86_64`, [`drakestapleton/omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)), SHA-256 `c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b`
-- **[`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) commit `d47b15f`**, built with Vulkan and linked statically into `bin/sd-worker`
-- Linux x86-64 only (Vulkan GPU via `sd-worker`, or CPU-only SDXL Turbo via `omega-sd-worker`). No macOS or Windows builds.
-- `sd-worker` is a C++ wrapper around `stable-diffusion.cpp`, not pure-Omega GPU kernels.
-- A cold FLUX.3 Klein start takes about 15.5 s; about 13.1 s of that is the FLUX.2 VAE upload on Vulkan.
-
-</details>
+- **`v0.1.0`** — Pure-Omega CLI, warm Vulkan GPU (`sd-worker`) and CPU (`omega-sd-worker`) workers over pipes, interactive REPL, `recipes.tsv`, FLUX.3 Klein & SDXL Turbo presets, `--ref` / `:edit`, `--lora`, `--neg`, and inline terminal previews.
+- **`v0.2.0`** — Optional SDL3 + Dear ImGui desktop UI (`./sigmapulsar-ui`) with live step progress, keyboard-driven `Options` panel, filmstrip browsing, and reference editing.
+- **Next** — Highlight-to-fix masked editing (`--mask` / `--region` + UI brush), agent-first structured CLI output (`--json`, `--models`, `--recipe`), and prebuilt Linux x86-64 releases.
 
 ## License
 
