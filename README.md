@@ -1,6 +1,6 @@
 # SigmaPulsar
 
-Fast local AI image generation and editing for Linux. Open source, self-contained, no Python or browser bloat — zero telemetry, zero ads. Licensed under SRCL-1.3.
+Local AI image generation studio. Fast, private, offline generation and editing on Linux. No node graphs, no config or UI maze — no runtime, containers, or web server needed. Open source, self-contained, zero telemetry, zero ads. Licensed under SRCL-1.3.
 
 ![SigmaPulsar desktop UI](docs/ui-main.png)
 
