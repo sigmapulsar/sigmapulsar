@@ -111,7 +111,7 @@ mkdir -p bin && cp ../sd-worker-build/sd-worker bin/sd-worker
 
 **Desktop UI `./sigmapulsar-ui`** (native Wayland): built by the same `make OMC=./omc-x86_64` command above; no SDL3 or Dear ImGui needed.
 
-UI shortcuts: `Ctrl+L` or `/` focuses the prompt, `Ctrl+Enter` generates, `Ctrl+B` toggles `Options` (`Up`/`Down` or `Tab` to move, `Left`/`Right` to nudge values, `Esc` to close), `Left`/`Right` browses the filmstrip, `Tab` toggles full-screen canvas, scroll zooms (`1x–8x`), drag pans when zoomed (middle-drag in Mask mode), `0` or double-click resets zoom, right-click filmstrip thumbnails to delete, and dropping an image sets the reference.
+UI shortcuts: `Ctrl+L` or `/` focuses the prompt, `Ctrl+Enter` generates, `Ctrl+B` toggles `Options`, `Ctrl+E` toggles `Edit` (mask / reference image), `Tab` cycles `Options` fields when focused or toggles full-screen canvas elsewhere, hover-scroll / drag / type on dials (or `Up`/`Down`/`+`/`-` when focused), `Esc` closes one layer per press (popup, field edit, generation, mask, or `Options`), `Left`/`Right` browses the filmstrip, scroll zooms (`1x–8x`), drag pans when zoomed (middle-drag in Mask mode), `0` or double-click resets zoom, right-click filmstrip thumbnails to delete, and dropping an image sets the reference.
 
 ## Models
 
@@ -126,8 +126,8 @@ Model page: [Black Forest Labs FLUX.3 Image Klein](https://huggingface.co/black-
 
 ## Editing (Mask & Image Ref)
 
-- **Mask only** (leave **Image Ref** empty): Select an image in the filmstrip, toggle **Mask**, paint with **Brush** or **Box**, and prompt what should go inside the mask. Pixels outside the mask stay untouched, size locks to the selected image, default strength is `0.95`, and the mask clears when done. To remove an object, mask slightly past its edges and describe the replacement background (not *"remove X"*).
-- **Image Ref only** (no mask): Drop an image into **Image Ref** to guide a new generation's subject, character, or style — or run whole-image instruction edits on models that support them (such as FLUX.3 Klein). Uses your current Options `Width` and `Height`.
+- **Mask only** (leave **Image Ref** empty): Select an image in the filmstrip, turn on mask mode with **Edit** (`Ctrl+E`) → **Mask area** or `H`, paint with **Brush** or **Box**, and prompt what should go inside the mask. Pixels outside the mask stay untouched, size locks to the selected image, default strength is `0.95`, and the mask clears when done. To remove an object, mask slightly past its edges and describe the replacement background (not *"remove X"*).
+- **Image Ref only** (no mask): Set a reference from **Edit** (`Ctrl+E`) with **Use current as reference** or **Choose reference image...**, or drop an image onto the window, to guide a new generation's subject, character, or style — or run whole-image instruction edits on models that support them (such as FLUX.3 Klein). Uses your current Options `Width` and `Height`.
 - **Both (Mask + Image Ref)**: Edit only the masked region using the reference image for what goes inside the mask.
 - **Options persistence**: All Options (`steps`, `cfg`, `seed`, `batch`, `neg`, `lora`, `Image Ref`) apply to every run until you change or clear them. Zoom with the mouse wheel (`1x–8x`), pan with left-drag (or middle-drag while masking), and reset with `0` or double-click.
 
@@ -252,7 +252,7 @@ omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sig
 - **`0.2.0`** — Optional SDL3 + Dear ImGui desktop UI (`./sigmapulsar-ui`) with live step progress, keyboard-driven `Options` panel, filmstrip browsing, and reference editing.
 - **`0.3.0`** — Masked editing (`--init`, `--mask`, `--region`, `--strength`, feathered blend, UI `Brush` / `Box` mask bar), agent-first plain-text block CLI (`--agent`, `--models`, `--recipe`, `--notes`, `AGENTS.md`), cancel + error banner, `4096` size cap, ratio frame preview, and UI polish.
 - **`0.3.1`** — Portable Linux x86-64 tarball, automatic VAE tiling above 4 MP, `9,437,184` pixel cap, default masked strength `0.95`, edit fields in `recipes.tsv`, `--help` exit `0`, UI zoom/pan, `Edit Masked` button, filmstrip delete, and `Unload VRAM`.
-- **`0.4.0`** — Pure-Omega native Wayland UI and PNG/QOI codec replacing SDL3/Dear ImGui, zero UI runtime deps, partial redraws + lazy gallery thumbnails, hover-scroll/drag/type dials, area-preserving aspect presets, and `Ctrl+B`/`Ctrl+E`/single-layer `Esc`.
+- **`0.4.0`** — Pure-Omega native Wayland UI and PNG/QOI codec replacing SDL3/Dear ImGui, zero UI runtime deps, partial redraws + lazy gallery thumbnails, hover-scroll/drag/type dials, area-preserving aspect presets, `Ctrl+B`/`Ctrl+E`/single-layer `Esc`, and crop-to-mask inpainting with seam color matching.
 - **Next** — Optional `Guide` drawer for SI + human collaboration.
 
 ## License
