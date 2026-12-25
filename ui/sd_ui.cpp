@@ -461,7 +461,7 @@ int main() {
   if (selected >= 0) {
     if (recipes[selected].w > 0 && recipes[selected].h > 0) { width = recipes[selected].w; height = recipes[selected].h; }
     for (size_t i = 0; i < presets.size(); ++i)
-      if (presets[i].name == recipes[selected].model) model_idx = static_cast<int>(i);
+      if (presets[i].name == recipes[selected].model) { model_idx = static_cast<int>(i); steps = presets[i].steps; cfg = presets[i].cfg; }
   }
   worker.start(presets.empty() ? "" : presets[model_idx].name);
   TexCache cache{ren};
