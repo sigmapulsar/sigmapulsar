@@ -567,6 +567,16 @@ if eq arg_eq t_fagent 1
 i = add i 1
 continue
 end
+if eq arg_eq t_fhelp 1
+put g_query 0 5
+i = add i 1
+continue
+end
+if eq arg_eq t_fh 1
+put g_query 0 5
+i = add i 1
+continue
+end
 if eq arg_eq t_fmodels 1
 put g_query 0 1
 i = add i 1

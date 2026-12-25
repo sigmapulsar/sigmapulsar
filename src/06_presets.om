@@ -518,6 +518,10 @@ pa = parse_args
 if ne pa 0
 ret 1
 end
+if eq get g_query 0 5
+ignh = write 1 t_usage 0 len t_usage
+ret 0
+end
 if eq get g_query 0 1
 ret list_models
 end

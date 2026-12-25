@@ -175,6 +175,8 @@ text t_ein " in "
 
 text t_devnull "/dev/null"
 text t_fmodels "--models"
+text t_fhelp "--help"
+text t_fh "-h"
 text t_frecipe "--recipe"
 text t_fnotes "--notes"
 text t_fnotedone "--note-done"

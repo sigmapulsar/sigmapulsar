@@ -1121,6 +1121,7 @@ int main() {
       if (!ready && !unloaded) std::snprintf(gl, sizeof(gl), "Loading model...");
       else if (busy && gen_step > 0) std::snprintf(gl, sizeof(gl), "%d/%d · %s", gen_step, gen_steps, tl);
       else if (busy) std::snprintf(gl, sizeof(gl), "Loading · %s", tl);
+      else if (ready && mask_any && selected >= 0 && selected < static_cast<int>(recipes.size()) && mask_for == recipes[selected].path) std::snprintf(gl, sizeof(gl), "Edit Masked");
       else std::snprintf(gl, sizeof(gl), "Generate");
       bool lit = prompt[0] || busy;
       float gw = std::max(104.0f * S, ImGui::CalcTextSize(gl).x + 36.0f * S);

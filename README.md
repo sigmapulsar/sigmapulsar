@@ -10,9 +10,27 @@ Local AI image generation studio. Fast, private, offline generation and editing 
 - **Warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker** (or optional Pure-Omega CPU worker) over plain stdin/stdout pipes — zero HTTP ports, zero daemons, instant VRAM release on exit.
 - **Self-contained** — models, outputs, and `recipes.tsv` stay together with no dotfiles or scattered state.
 
+## Download (Linux x86-64)
+
+Get `sigmapulsar-0.3.1-linux-x86_64.tar.gz` from [GitHub Releases](https://github.com/sigmapulsar/sigmapulsar/releases/latest), then:
+
+```bash
+tar -xzf sigmapulsar-0.3.1-linux-x86_64.tar.gz
+cd sigmapulsar
+```
+
+Requires Linux x86-64, glibc 2.35+, an x86-64-v2+ CPU, a Vulkan driver, and `libgomp`. No compiling needed; add [models](#models) and run.
+
+**Verified**
+
+| | Tested |
+|---|---|
+| Distros | Arch Linux (live Vulkan GPU, UI, and editing); Rocky Linux 9 and Debian 12 (clean-container CLI and offscreen UI) |
+| Models | `flux3-klein` (txt2img, `--ref`, masked edits, up to `3072×3072` / `3840×2176`); `sdxl-turbo` (txt2img, fast 4-step) |
+
 ## Quick Start
 
-Run from the studio folder, after [building](#build) and adding [models](#models).
+Run from the studio folder, after [downloading](#download-linux-x86-64) or [building](#build-from-source) and adding [models](#models).
 
 ```bash
 ./sigmapulsar-ui                                          # desktop UI
@@ -61,7 +79,10 @@ Measured on a 24 GB Vulkan GPU with `stable-diffusion.cpp` commit `d47b15f`. "Wa
 | FLUX.3 Image Klein Q8_0 | one-shot `--ref` | 1024×576 | 16 | `8.66 s` |
 | FLUX.3 Image Klein Q8_0 | `:edit`, cold | 1024×576 | 16 | `32.90 s` (incl. `13.14 s` VAE upload) |
 
-## Build
+<details>
+<summary>Build from source (Linux)</summary>
+
+## Build from source
 
 Neither worker is needed to build `./sigmapulsar` or `./sigmapulsar-ui`; at runtime you need **one** worker in `bin/`. Keep upstream clones and CMake build directories outside the studio folder.
 
@@ -110,6 +131,13 @@ Layout: `models/{diffusion,llm,vae,lora}` for split weights and LoRAs, plus `.ts
 | `models/flux3-klein.tsv` | [`flux3-image-klein-Q8_0.gguf`](https://huggingface.co/leejet/flux-3-image-klein-GGUF) → `models/diffusion/`, [`Qwen3VL-4B-Instruct-Q4_K_M.gguf`](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF) → `models/llm/`, [`flux2-vae.safetensors`](https://huggingface.co/Comfy-Org/Flux-2-Klein-4B) → `models/vae/` (steps 16, cfg 1.0, sampler `euler`) |
 
 Model page: [Black Forest Labs FLUX.3 Image Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein).
+
+## Editing (Mask & Image Ref)
+
+- **Mask only** (leave **Image Ref** empty): Select an image in the filmstrip, toggle **Mask**, paint with **Brush** or **Box**, and prompt what should go inside the mask. Pixels outside the mask stay untouched, size locks to the selected image, default strength is `0.95`, and the mask clears when done. To remove an object, mask slightly past its edges and describe the replacement background (not *"remove X"*).
+- **Image Ref only** (no mask): Drop an image into **Image Ref** to guide a new generation's subject, character, or style — or run whole-image instruction edits on models that support them (such as FLUX.3 Klein). Uses your current Options `Width` and `Height`.
+- **Both (Mask + Image Ref)**: Edit only the masked region using the reference image for what goes inside the mask.
+- **Options persistence**: All Options (`steps`, `cfg`, `seed`, `batch`, `neg`, `lora`, `Image Ref`) apply to every run until you change or clear them. Zoom with the mouse wheel (`1x–8x`), pan with left-drag (or middle-drag while masking), and reset with `0` or double-click.
 
 ## Reference
 
@@ -223,12 +251,15 @@ omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sig
 
 </details>
 
+</details>
+
 ## Milestones
 
 - **`0.1.0`** — Pure-Omega CLI, warm Vulkan GPU (`sd-worker`) and CPU (`omega-sd-worker`) workers over pipes, interactive REPL, `recipes.tsv`, FLUX.3 Klein & SDXL Turbo presets, `--ref` / `:edit`, `--lora`, `--neg`, and inline terminal previews.
 - **`0.2.0`** — Optional SDL3 + Dear ImGui desktop UI (`./sigmapulsar-ui`) with live step progress, keyboard-driven `Options` panel, filmstrip browsing, and reference editing.
 - **`0.3.0`** — Masked editing (`--init`, `--mask`, `--region`, `--strength`, feathered blend, UI `Brush` / `Box` mask bar), agent-first plain-text block CLI (`--agent`, `--models`, `--recipe`, `--notes`, `AGENTS.md`), cancel + error banner, `4096` size cap, ratio frame preview, and UI polish.
-- **Next** — Optional `Guide` drawer for SI + human collaboration and prebuilt Linux x86-64 releases.
+- **`0.3.1`** — Portable Linux x86-64 tarball, automatic VAE tiling above 4 MP, `9,437,184` pixel cap, default masked strength `0.95`, edit fields in `recipes.tsv`, `--help` exit `0`, UI zoom/pan, `Edit Masked` button, filmstrip delete, and `Unload VRAM`.
+- **Next** — Optional `Guide` drawer for SI + human collaboration.
 
 ## License
 
