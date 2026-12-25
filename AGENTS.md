@@ -65,7 +65,7 @@ Keep the model loaded across multiple generations:
 
 1. Wait for `READY` on stdout.
 2. Send one command or prompt per line on stdin.
-3. Read responses: `PROG <step>/<steps>`, `OK\t<id>\t<path>\t<ms>\t<seed>`, or `ERR <message>`.
+3. Read responses: `PROG <step> <steps>`, `OK\t<id>\t<path>\t<ms>\t<seed>`, or `ERR <message>`.
 
 Pipe commands (send with no argument to clear `ref`, `init`, `mask`, `strength`, `neg`, or `lora`):
 - `:model <id>` `:size WxH` `:steps N` `:cfg F` `:seed <N|random>` `:n N`

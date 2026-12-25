@@ -21,6 +21,7 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <poll.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <thread>
@@ -77,22 +78,31 @@ struct TexCache {
   }
 };
 
+static std::string clean_err(std::string s) {
+  while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' ')) s.pop_back();
+  for (const char* p : {"ERR ", "ERR\t", "sigmapulsar: ", "sd-worker: "})
+    if (s.rfind(p, 0) == 0) { s.erase(0, std::char_traits<char>::length(p)); break; }
+  return s;
+}
+
 struct PipeWorker {
   pid_t pid = -1;
-  int in_fd = -1, out_fd = -1;
+  int in_fd = -1, out_fd = -1, err_fd = -1;
   std::thread reader;
   std::mutex mu;
   std::deque<std::string> lines;
 
   bool start(const std::string& initial_model) {
-    int p_in[2], p_out[2];
-    if (pipe(p_in) != 0 || pipe(p_out) != 0) return false;
+    int p_in[2], p_out[2], p_err[2];
+    if (pipe(p_in) != 0 || pipe(p_out) != 0 || pipe(p_err) != 0) return false;
     pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
+      setpgid(0, 0);
       dup2(p_in[0], STDIN_FILENO);
       dup2(p_out[1], STDOUT_FILENO);
-      close(p_in[0]); close(p_in[1]); close(p_out[0]); close(p_out[1]);
+      dup2(p_err[1], STDERR_FILENO);
+      close(p_in[0]); close(p_in[1]); close(p_out[0]); close(p_out[1]); close(p_err[0]); close(p_err[1]);
       std::vector<char*> argv = {const_cast<char*>("./sigmapulsar"), const_cast<char*>("--pipe")};
       if (!initial_model.empty()) {
         argv.push_back(const_cast<char*>("--model"));
@@ -102,20 +112,45 @@ struct PipeWorker {
       execv("./sigmapulsar", argv.data());
       _exit(127);
     }
-    close(p_in[0]); close(p_out[1]);
-    in_fd = p_in[1]; out_fd = p_out[0];
+    setpgid(pid, pid);
+    close(p_in[0]); close(p_out[1]); close(p_err[1]);
+    in_fd = p_in[1]; out_fd = p_out[0]; err_fd = p_err[0];
     reader = std::thread([this]() {
-      std::string buf; char tmp[1024]; ssize_t n;
-      while ((n = read(out_fd, tmp, sizeof(tmp))) > 0) {
-        buf.append(tmp, static_cast<size_t>(n));
-        for (size_t pos; (pos = buf.find('\n')) != std::string::npos;) {
-          std::lock_guard<std::mutex> lk(mu);
-          lines.push_back(buf.substr(0, pos));
-          buf.erase(0, pos + 1);
+      std::string obuf, ebuf, last_err_line;
+      char tmp[1024];
+      bool out_open = true, err_open = true;
+      auto push_err_line = [&](std::string s) {
+        s = clean_err(std::move(s));
+        if (!s.empty()) last_err_line = std::move(s);
+      };
+      while (out_open || err_open) {
+        struct pollfd fds[2] = {{out_open ? out_fd : -1, POLLIN, 0}, {err_open ? err_fd : -1, POLLIN, 0}};
+        if (::poll(fds, 2, 100) < 0) { if (errno == EINTR) continue; break; }
+        if (out_open && (fds[0].revents & (POLLIN | POLLHUP | POLLERR))) {
+          ssize_t n = read(out_fd, tmp, sizeof(tmp));
+          if (n > 0) {
+            obuf.append(tmp, static_cast<size_t>(n));
+            for (size_t pos; (pos = obuf.find('\n')) != std::string::npos;) {
+              std::lock_guard<std::mutex> lk(mu);
+              lines.push_back(obuf.substr(0, pos));
+              obuf.erase(0, pos + 1);
+            }
+          } else out_open = false;
+        }
+        if (err_open && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
+          ssize_t n = read(err_fd, tmp, sizeof(tmp));
+          if (n > 0) {
+            ebuf.append(tmp, static_cast<size_t>(n));
+            for (size_t pos; (pos = ebuf.find('\n')) != std::string::npos;) {
+              push_err_line(ebuf.substr(0, pos));
+              ebuf.erase(0, pos + 1);
+            }
+          } else err_open = false;
         }
       }
+      if (!ebuf.empty()) push_err_line(ebuf);
       std::lock_guard<std::mutex> lk(mu);
-      lines.push_back("__EOF__");
+      lines.push_back(last_err_line.empty() ? "__EOF__" : "__EOF__:" + last_err_line);
     });
     return true;
   }
@@ -137,11 +172,23 @@ struct PipeWorker {
     return out;
   }
 
-  void stop() {
-    if (in_fd >= 0) { send(":quit"); close(in_fd); in_fd = -1; }
-    if (pid > 0) { waitpid(pid, nullptr, 0); pid = -1; }
-    if (out_fd >= 0) { close(out_fd); out_fd = -1; }
+  void stop(bool force = false) {
+    if (in_fd >= 0) { if (!force) send(":quit"); close(in_fd); in_fd = -1; }
+    if (pid > 0) {
+      if (force) kill(-pid, SIGTERM);
+      bool reaped = false;
+      for (int i = 0; i < 50; ++i) {
+        if (waitpid(pid, nullptr, WNOHANG) == pid) { reaped = true; break; }
+        usleep(10000);
+      }
+      if (!reaped) { kill(-pid, SIGKILL); waitpid(pid, nullptr, 0); }
+      pid = -1;
+    }
     if (reader.joinable()) reader.join();
+    if (out_fd >= 0) { close(out_fd); out_fd = -1; }
+    if (err_fd >= 0) { close(err_fd); err_fd = -1; }
+    std::lock_guard<std::mutex> lk(mu);
+    lines.clear();
   }
 };
 
@@ -366,7 +413,7 @@ int main() {
   };
   auto save_note = [&](const Recipe& r) {
     std::string mp = save_mask(r.id);
-    if (mp.empty()) { last_err = "ERR cannot write mask"; return; }
+    if (mp.empty()) { last_err = "Cannot write mask image"; return; }
     int x0 = mw, y0 = mh, x1 = -1, y1 = -1;
     for (int y = 0; y < mh; ++y)
       for (int x = 0; x < mw; ++x)
@@ -440,7 +487,7 @@ int main() {
     worker.send(std::string(":ref ") + ref_path);
     if (medit) {
       std::string mp = save_mask(mc->id);
-      if (mp.empty()) { last_err = "ERR cannot write mask"; return; }
+      if (mp.empty()) { last_err = "Cannot write mask image"; return; }
       char sb[48];
       std::snprintf(sb, sizeof(sb), ":strength %.2f", strength);
       worker.send(":init " + mc->path);
@@ -451,6 +498,15 @@ int main() {
     worker.send(p);
     busy = true; pending_jobs = batch_n; last_err.clear(); status_msg = "Generating...";
     busy_t0 = SDL_GetTicks(); gen_step = gen_steps = 0;
+  };
+  auto cancel_generation = [&]() {
+    if (!busy) return;
+    worker.stop(true);
+    busy = false; pending_jobs = 0; ready = false; gen_step = gen_steps = 0; edit_pending = false;
+    last_err.clear();
+    status_msg = "Canceled · Reloading model...";
+    toast = "Canceled"; toast_until = SDL_GetTicks() + 2500;
+    worker.start(presets.empty() ? "" : presets[model_idx].name);
   };
 
   while (running && !g_quit) {
@@ -470,6 +526,8 @@ int main() {
           } else if (!ev.key.repeat && ((ctrl && ev.key.key == SDLK_B) || (!io.WantTextInput && ev.key.key == SDLK_GRAVE))) {
             tuning_open = !tuning_open;
             if (tuning_open) { full_canvas = false; insp_focus_req = true; }
+          } else if (!ev.key.repeat && ev.key.key == SDLK_ESCAPE && busy) {
+            cancel_generation();
           } else if (!ev.key.repeat && ev.key.key == SDLK_ESCAPE && tuning_open && !io.WantTextInput) {
             tuning_open = false;
           } else if (!ev.key.repeat && ctrl && ev.key.key == SDLK_S && mask_any && selected >= 0) {
@@ -498,10 +556,15 @@ int main() {
         if (--pending_jobs <= 0) { busy = false; pending_jobs = 0; status_msg.clear(); if (edit_pending) { mask_reset(); edit_pending = false; } }
         gen_step = gen_steps = 0;
       } else if (line.rfind("ERR", 0) == 0) {
-        last_err = line; busy = false; pending_jobs = 0; status_msg.clear(); gen_step = gen_steps = 0; edit_pending = false;
-      } else if (line == "__EOF__") {
-        if (running && !g_quit) last_err = "ERR worker exited unexpectedly";
-        busy = false; ready = false;
+        last_err = clean_err(line);
+        if (last_err.empty()) last_err = "Generation failed";
+        busy = false; pending_jobs = 0; status_msg.clear(); gen_step = gen_steps = 0; edit_pending = false;
+      } else if (line.rfind("__EOF__", 0) == 0) {
+        if (running && !g_quit) {
+          std::string detail = line.size() > 8 ? line.substr(8) : "";
+          last_err = detail.empty() ? "Worker exited unexpectedly" : detail;
+        }
+        busy = false; ready = false; pending_jobs = 0; gen_step = gen_steps = 0; edit_pending = false;
       }
     }
 
@@ -734,8 +797,21 @@ int main() {
       else std::snprintf(gl, sizeof(gl), "%s", ref_path.empty() && !mask_any ? "Generate" : "Edit");
       bool lit = prompt[0] || busy;
       float gw = std::max(104.0f * S, ImGui::CalcTextSize(gl).x + 36.0f * S);
+      if (busy) {
+        float cw = ImGui::CalcTextSize("Cancel").x + 28.0f * S;
+        ImGui::SameLine(card_w - pad - gw - cw - 8.0f * S);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 999.0f);
+        ImGui::PushStyleColor(ImGuiCol_Button, hex(0x1E1F24));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.95f, 0.45f, 0.45f, 0.22f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.95f, 0.45f, 0.45f, 0.34f));
+        ImGui::PushStyleColor(ImGuiCol_Text, hex(0xF27373));
+        if (ImGui::Button("Cancel", ImVec2(cw, 0))) cancel_generation();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Cancel generation (Esc)");
+        ImGui::PopStyleColor(4);
+        ImGui::PopStyleVar();
+      }
       ImGui::SameLine(card_w - pad - gw);
-      ImGui::BeginDisabled(!ready);
+      ImGui::BeginDisabled(!ready || busy);
       ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 999.0f);
       ImGui::PushStyleColor(ImGuiCol_Button, lit ? hex(0xFFFFFF) : ImVec4(1, 1, 1, 0.20f));
       ImGui::PushStyleColor(ImGuiCol_ButtonHovered, lit ? hex(0xE6E6E6) : ImVec4(1, 1, 1, 0.24f));
@@ -766,15 +842,43 @@ int main() {
       ImGui::PopStyleVar(2);
       ImGui::PopStyleColor(2);
 
-      // Status pill above the composer for errors and model loading
-      std::string msg = !last_err.empty() ? last_err : !ready ? status_msg : SDL_GetTicks() < toast_until ? toast : "";
-      if (!msg.empty()) {
-        ImVec2 ts = ImGui::CalcTextSize(msg.c_str());
-        float pw = ts.x + 28.0f * S, ph = ts.y + 12.0f * S;
-        ImVec2 a((W - pw) * 0.5f, card_y - ph - 8.0f * S), b(a.x + pw, a.y + ph);
-        dl->AddRectFilled(a, b, ImGui::GetColorU32(kCard), ph * 0.5f);
-        dl->AddRect(a, b, ImGui::GetColorU32(kLine), ph * 0.5f);
-        dl->AddText(ImVec2(a.x + 14.0f * S, a.y + 6.0f * S), ImGui::GetColorU32(last_err.empty() ? kText : hex(0xF27373)), msg.c_str());
+      // Dismissible inline error banner (or status/toast pill) above the composer
+      if (!last_err.empty()) {
+        float xw = ImGui::CalcTextSize("×").x + 16.0f * S;
+        float max_tw = std::max(120.0f * S, card_w - 44.0f * S - xw);
+        ImVec2 ts = ImGui::CalcTextSize(last_err.c_str(), nullptr, false, max_tw);
+        float pw = std::min(card_w, ts.x + 42.0f * S + xw), ph = std::max(ts.y + 16.0f * S, 32.0f * S);
+        float bx = card_x + (card_w - pw) * 0.5f, by = card_y - ph - 10.0f * S;
+        ImGui::SetCursorPos(ImVec2(bx, by));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, kCard);
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.95f, 0.45f, 0.45f, 0.45f));
+        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 12.0f * S);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * S, 7.0f * S));
+        ImGui::BeginChild("##err_banner", ImVec2(pw, ph), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
+        ImDrawList* ed = ImGui::GetWindowDrawList();
+        ed->AddCircleFilled(ImVec2(bx + 14.0f * S, by + ph * 0.5f), 3.5f * S, ImGui::GetColorU32(hex(0xF27373)));
+        ImGui::SetCursorPosX(24.0f * S);
+        ImGui::PushTextWrapPos(pw - xw - 10.0f * S);
+        ImGui::PushStyleColor(ImGuiCol_Text, hex(0xF27373));
+        ImGui::TextUnformatted(last_err.c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopTextWrapPos();
+        ImGui::SameLine(pw - xw - 6.0f * S);
+        ImGui::SetCursorPosY((ph - ImGui::GetFrameHeight()) * 0.5f);
+        if (pill("×##err_dismiss", kNone, kMuted, 6.0f * S)) last_err.clear();
+        ImGui::EndChild();
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor(2);
+      } else {
+        std::string msg = !ready ? status_msg : SDL_GetTicks() < toast_until ? toast : "";
+        if (!msg.empty()) {
+          ImVec2 ts = ImGui::CalcTextSize(msg.c_str());
+          float pw = ts.x + 28.0f * S, ph = ts.y + 12.0f * S;
+          ImVec2 a(card_x + (card_w - pw) * 0.5f, card_y - ph - 8.0f * S), b(a.x + pw, a.y + ph);
+          dl->AddRectFilled(a, b, ImGui::GetColorU32(kCard), ph * 0.5f);
+          dl->AddRect(a, b, ImGui::GetColorU32(kLine), ph * 0.5f);
+          dl->AddText(ImVec2(a.x + 14.0f * S, a.y + 6.0f * S), ImGui::GetColorU32(kText), msg.c_str());
+        }
       }
 
       // Right inspector panel (Options + selected Recipe prompt/Copy/Reuse)

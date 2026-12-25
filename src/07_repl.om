@@ -1078,7 +1078,11 @@ if eq sok 1
 copy_bytes M_VAL M_STR get g_valn 0
 put g_strn 0 get g_valn 0
 else
+if eq get g_pipe 0 1
+ign = write 1 t_err_str 0 len t_err_str
+else
 ign = write 2 t_estr 0 len t_estr
+end
 end
 ret 0
 end
