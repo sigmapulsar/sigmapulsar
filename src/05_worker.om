@@ -429,7 +429,11 @@ buf_text 1 t_tab
 if gt get g_strn 0 0
 buf_add 1 M_STR get g_strn 0
 else
+if gt get g_maskn 0 0
+buf_text 1 t_smdef
+else
 buf_text 1 t_sdef
+end
 end
 end
 buf_putc 1 10

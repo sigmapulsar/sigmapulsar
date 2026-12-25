@@ -109,6 +109,9 @@ static int write_png(const char* path, const sd_tensor_t* image) {
     const uint8_t* src = (const uint8_t*)sd_tensor_data(image);
     if (!src) return 0;
     size_t n = (size_t)c * (size_t)w * (size_t)h;
+    int same = 1;
+    for (size_t i = 1; i < n && same; ++i) same = (src[i] == src[0]);
+    if (same) return 0;
     uint8_t* rgb = (uint8_t*)malloc(n);
     if (!rgb) return 0;
     for (int64_t y = 0; y < h; ++y)
@@ -183,7 +186,7 @@ static const char* set_edit(sd_img_gen_opt_t* opt, const char* initp, const char
         if (!*mt || sd_opt_set_tensor(opt, "mask_image", *mt) != SD_STATUS_OK) return "ERR cannot use mask\n";
     }
     if (!*it || sd_opt_set_tensor(opt, "init_image", *it) != SD_STATUS_OK) return "ERR cannot use init image\n";
-    if (sd_opt_set_float(opt, "strength", strp[0] ? atof(strp) : 0.75) != SD_STATUS_OK) return "ERR bad strength\n";
+    if (sd_opt_set_float(opt, "strength", strp[0] ? atof(strp) : (maskp[0] ? 0.95 : 0.75)) != SD_STATUS_OK) return "ERR bad strength\n";
     return NULL;
 }
 
@@ -264,12 +267,15 @@ static int handle_line(sd_ctx_t* ctx, char* line) {
             lora_item.multiplier = w;
         }
     }
+    int w = atoi(ws), h = atoi(hs);
+    bool tile = ((int64_t)w * (int64_t)h > 4194304LL) || w > 2048 || h > 2048;
     if (!opt ||
         (lora && lora[0] && sd_opt_set_loras(opt, "loras", &lora_item, 1) != SD_STATUS_OK) ||
         sd_opt_set_string(opt, "prompt", prompt) != SD_STATUS_OK ||
         (neg[0] && sd_opt_set_string(opt, "negative_prompt", neg) != SD_STATUS_OK) ||
-        sd_opt_set_int(opt, "width", atoi(ws)) != SD_STATUS_OK ||
-        sd_opt_set_int(opt, "height", atoi(hs)) != SD_STATUS_OK ||
+        sd_opt_set_int(opt, "width", w) != SD_STATUS_OK ||
+        sd_opt_set_int(opt, "height", h) != SD_STATUS_OK ||
+        (tile && sd_opt_set_bool(opt, "vae_tiling.enabled", true) != SD_STATUS_OK) ||
         sd_opt_set_int(opt, "sample.steps", atoi(ss)) != SD_STATUS_OK ||
         sd_opt_set_float(opt, "sample.guidance.txt_cfg", atof(cs)) != SD_STATUS_OK ||
         sd_opt_set_int(opt, "seed", atoll(zs)) != SD_STATUS_OK ||

@@ -219,6 +219,9 @@ put_col ls lend 10 t_b_ref
 put_col ls lend 12 t_b_neg
 put_col ls lend 13 t_b_lora
 put_col ls lend 14 t_b_ts
+put_col ls lend 15 t_b_init
+put_col ls lend 16 t_b_mask
+put_col ls lend 17 t_b_str
 end
 put_col ls lend pc t_b_prompt
 ret 0

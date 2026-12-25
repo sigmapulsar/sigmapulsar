@@ -72,6 +72,12 @@ struct TexCache {
     e = {t, w, h, ++clock};
     return t ? &e : nullptr;
   }
+  void erase(const std::string& path) {
+    if (auto it = map.find(path); it != map.end()) {
+      if (it->second.tex) SDL_DestroyTexture(it->second.tex);
+      map.erase(it);
+    }
+  }
   void clear() {
     for (auto& kv : map) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
     map.clear();
@@ -383,8 +389,9 @@ int main() {
     if (presets[i].name == "sdxl-turbo") model_idx = static_cast<int>(i);
 
   int width = 512, height = 512, steps = presets.empty() ? 4 : presets[model_idx].steps, batch_n = 1;
-  float cfg = presets.empty() ? 1.0f : presets[model_idx].cfg, zoom = 1.0f;
-  bool ready = false, busy = false, full_canvas = false, tuning_open = false, insp_focused = false, insp_focus_req = false, prompt_focus_req = false, running = true;
+  float cfg = presets.empty() ? 1.0f : presets[model_idx].cfg, zoom = 1.0f, pan_x = 0.0f, pan_y = 0.0f;
+  bool ready = false, busy = false, unloaded = false, pending_gen = false, full_canvas = false, tuning_open = false, insp_focused = false, insp_focus_req = false, prompt_focus_req = false, running = true;
+  auto reset_view = [&]() { zoom = 1.0f; pan_x = pan_y = 0.0f; };
   char prompt[4096] = "", neg[1024] = "", lora[512] = "", seed_buf[32] = "";
   std::string ref_path, status_msg = "Loading model...", last_err, time_path, time_str;
   int pending_jobs = 0;
@@ -394,7 +401,7 @@ int main() {
   std::vector<uint8_t> mask;
   int mw = 0, mh = 0;
   std::string mask_for;
-  float brush = 6.0f, strength = 0.85f, mask_hue = 0.0f, last_ix = 0, last_iy = 0, box_x0 = 0, box_y0 = 0, box_x1 = 0, box_y1 = 0;
+  float brush = 6.0f, strength = 0.95f, mask_hue = 0.0f, last_ix = 0, last_iy = 0, box_x0 = 0, box_y0 = 0, box_x1 = 0, box_y1 = 0;
   bool mask_box = false, boxing = false;
   bool stroke_erase = false;
   SDL_Texture* mask_tex = nullptr;
@@ -475,25 +482,63 @@ int main() {
     ref_path = r.ref;
     for (int i = 0; i < static_cast<int>(presets.size()); ++i)
       if (presets[i].name == r.model && i != model_idx && !busy) {
-        model_idx = i; worker.send(":model " + presets[i].name);
+        model_idx = i; if (!unloaded) worker.send(":model " + presets[i].name);
       }
     toast = "Loaded #" + r.id; toast_until = SDL_GetTicks() + 2000;
   };
   const SDL_DialogFileFilter img_filters[] = {{"Images", "png;jpg;jpeg;webp"}};
 
+  auto delete_recipe = [&](int idx) {
+    if (idx < 0 || idx >= static_cast<int>(recipes.size())) return;
+    std::string id = recipes[idx].id, path = recipes[idx].path;
+    std::error_code ec;
+    fs::remove(path, ec);
+    cache.erase(path);
+    if (ref_path == path) ref_path.clear();
+    if (mask_for == path) { mask_for.clear(); mask.clear(); mw = mh = 0; mask_reset(); }
+    {
+      std::ifstream in("recipes.tsv");
+      std::ofstream out("recipes.tsv.tmp", std::ios::trunc);
+      std::string line;
+      while (std::getline(in, line)) {
+        size_t tab = line.find('\t');
+        if (tab != std::string::npos && line.compare(0, tab, id) == 0) continue;
+        out << line << '\n';
+      }
+    }
+    fs::rename("recipes.tsv.tmp", "recipes.tsv", ec);
+    struct stat st{};
+    if (stat("recipes.tsv", &st) == 0) { rec_mtime = st.st_mtime; rec_size = st.st_size; }
+    recipes = load_recipes();
+    selected = recipes.empty() ? -1 : std::clamp(idx, 0, static_cast<int>(recipes.size()) - 1);
+    reset_view();
+    toast = "Deleted #" + id; toast_until = SDL_GetTicks() + 2000;
+  };
+
   auto trigger_generate = [&]() {
     const Recipe* mc = (selected >= 0 && selected < static_cast<int>(recipes.size())) ? &recipes[selected] : nullptr;
     const bool medit = mask_any && mc && mask_for == mc->path;
-    if (!ready || busy || !prompt[0]) return;
+    if (busy || !prompt[0]) return;
     std::string p(prompt);
     for (char& ch : p) if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
     if (p.find_first_not_of(' ') == std::string::npos) return;
+    if (unloaded) {
+      unloaded = false; ready = false; pending_gen = true;
+      status_msg = "Loading model...";
+      worker.start(presets.empty() ? "" : presets[model_idx].name);
+      return;
+    }
+    if (!ready) return;
     width = std::clamp((width / 64) * 64, 64, 4096);
     height = std::clamp((height / 64) * 64, 64, 4096);
     steps = std::clamp(steps, 1, 100);
     cfg = std::clamp(cfg, 0.0f, 30.0f);
     batch_n = std::clamp(batch_n, 1, 16);
     if (medit) { width = mw; height = mh; }
+    if (static_cast<long long>(width) * height > 9437184LL) {
+      last_err = "Size exceeds safe pixel limit (max 9437184 px, e.g. 3072x3072 or 3840x2176)";
+      return;
+    }
     char b[96];
     std::snprintf(b, sizeof(b), ":size %dx%d", width, height); worker.send(b);
     std::snprintf(b, sizeof(b), ":steps %d", steps); worker.send(b);
@@ -523,7 +568,7 @@ int main() {
   auto cancel_generation = [&]() {
     if (!busy) return;
     worker.stop(true);
-    busy = false; pending_jobs = 0; ready = false; gen_step = gen_steps = 0; edit_pending = false;
+    busy = false; pending_jobs = 0; ready = false; unloaded = false; pending_gen = false; gen_step = gen_steps = 0; edit_pending = false;
     last_err.clear();
     status_msg = "Canceled · Reloading model...";
     toast = "Canceled"; toast_until = SDL_GetTicks() + 2500;
@@ -582,8 +627,9 @@ int main() {
             if (hl && ev.key.key == SDLK_LEFTBRACKET) brush = std::max(2.0f, brush - 2.0f);
             if (hl && ev.key.key == SDLK_RIGHTBRACKET) brush = std::min(100.0f, brush + 2.0f);
             if (ev.key.key == SDLK_TAB && !ev.key.repeat) full_canvas = !full_canvas;
-            if (!recipes.empty() && ev.key.key == SDLK_LEFT && selected + 1 < static_cast<int>(recipes.size())) { ++selected; zoom = 1.0f; }
-            if (!recipes.empty() && ev.key.key == SDLK_RIGHT && selected > 0) { --selected; zoom = 1.0f; }
+            if ((ev.key.key == SDLK_0 || ev.key.key == SDLK_KP_0) && !ev.key.repeat) reset_view();
+            if (!recipes.empty() && ev.key.key == SDLK_LEFT && selected + 1 < static_cast<int>(recipes.size())) { ++selected; reset_view(); }
+            if (!recipes.empty() && ev.key.key == SDLK_RIGHT && selected > 0) { --selected; reset_view(); }
           }
         }
       } while (SDL_PollEvent(&ev));
@@ -593,7 +639,7 @@ int main() {
       if (!picker.pending.empty()) { ref_path = std::move(picker.pending); picker.pending.clear(); }
     }
     for (const auto& line : worker.poll()) {
-      if (line == "READY") { ready = true; status_msg.clear(); }
+      if (line == "READY") { ready = true; status_msg.clear(); if (pending_gen) { pending_gen = false; trigger_generate(); } }
       else if (line.rfind("PROG ", 0) == 0) std::sscanf(line.c_str(), "PROG %d %d", &gen_step, &gen_steps);
       else if (line.rfind("OK\t", 0) == 0) {
         recipes = load_recipes();
@@ -623,7 +669,7 @@ int main() {
       if (!painting && !mask_any && stat("recipes.tsv", &st) == 0 && (st.st_mtime != rec_mtime || st.st_size != rec_size)) {
         rec_mtime = st.st_mtime; rec_size = st.st_size;
         recipes = load_recipes();
-        if (!recipes.empty()) { selected = static_cast<int>(recipes.size()) - 1; zoom = 1.0f; }
+        if (!recipes.empty()) { selected = static_cast<int>(recipes.size()) - 1; reset_view(); }
       }
     }
     ImGui_ImplSDLRenderer3_NewFrame();
@@ -716,7 +762,7 @@ int main() {
             dl->AddRectFilled(a, b, ImGui::GetColorU32(ImGui::IsItemHovered() ? kChipHi : kChip), zh * 0.5f);
             dl->AddRect(a, b, IM_COL32(255, 255, 255, 22), zh * 0.5f, 0, 1.0f);
             dl->AddText(fs, ss, ImVec2(a.x + 9.0f * S, cy - zs.y * 0.5f), ImGui::GetColorU32(kText), buf);
-            if (hit) zoom = 1.0f;
+            if (hit) reset_view();
             hover_tip("Reset zoom");
           }
         }
@@ -732,20 +778,37 @@ int main() {
       ImGui::SetCursorPos(ImVec2(0, y0));
       ImGui::BeginChild("##canvas", ImVec2(CW, y1 - y0), ImGuiChildFlags_None,
                         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+      ImVec2 avail = ImGui::GetContentRegionAvail();
+      ImVec2 o = ImGui::GetCursorScreenPos();
       if (ImGui::IsWindowHovered()) {
         if (io.MouseWheel != 0.0f && hl && io.KeyCtrl) brush = std::clamp(brush + io.MouseWheel * 2.0f, 2.0f, 100.0f);
-        else if (io.MouseWheel != 0.0f) zoom = std::clamp(zoom * (io.MouseWheel > 0 ? 1.12f : 0.89f), 0.5f, 4.0f);
-        if (ImGui::IsMouseDoubleClicked(0)) zoom = 1.0f;
+        else if (io.MouseWheel != 0.0f) {
+          float old_z = zoom;
+          zoom = std::clamp(zoom * (io.MouseWheel > 0 ? 1.15f : 1.0f / 1.15f), 1.0f, 8.0f);
+          if (zoom <= 1.001f) reset_view();
+          else {
+            float cx = o.x + avail.x * 0.5f, cy = o.y + avail.y * 0.5f, r = zoom / old_z;
+            pan_x = (io.MousePos.x - cx) * (1.0f - r) + pan_x * r;
+            pan_y = (io.MousePos.y - cy) * (1.0f - r) + pan_y * r;
+          }
+        }
+        if (zoom > 1.0f && (ImGui::IsMouseDragging(2, 0.0f) || (!hl && ImGui::IsMouseDragging(0, 0.0f)))) {
+          pan_x += io.MouseDelta.x;
+          pan_y += io.MouseDelta.y;
+        }
+        if (!hl && ImGui::IsMouseDoubleClicked(0)) reset_view();
       }
       if (cur && mask_for != cur->path) { mask_for = cur->path; mask.clear(); mw = mh = 0; mask_reset(); }
       if (cur) {
         if (TexEntry* te = cache.get(cur->path)) {
-          ImVec2 avail = ImGui::GetContentRegionAvail();
           float m = full_canvas ? 0.0f : 16.0f * S;
           float scale = std::min((avail.x - 2 * m) / te->w, (avail.y - 2 * m) / te->h) * zoom;
           ImVec2 sz(te->w * scale, te->h * scale);
-          ImVec2 o = ImGui::GetCursorScreenPos();
-          ImVec2 a(o.x + (avail.x - sz.x) * 0.5f, o.y + (avail.y - sz.y) * 0.5f);
+          float max_px = std::max(0.0f, (sz.x - avail.x) * 0.5f + m);
+          float max_py = std::max(0.0f, (sz.y - avail.y) * 0.5f + m);
+          pan_x = std::clamp(pan_x, -max_px, max_px);
+          pan_y = std::clamp(pan_y, -max_py, max_py);
+          ImVec2 a(o.x + (avail.x - sz.x) * 0.5f + pan_x, o.y + (avail.y - sz.y) * 0.5f + pan_y);
           ImDrawList* cd = ImGui::GetWindowDrawList();
           cd->AddImageRounded(reinterpret_cast<ImTextureID>(te->tex), a, ImVec2(a.x + sz.x, a.y + sz.y),
                               ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, full_canvas ? 0.0f : 8.0f * S);
@@ -990,12 +1053,26 @@ int main() {
         if (font_small) ImGui::PushFont(font_small);
         for (int i = 0; i < static_cast<int>(presets.size()); ++i) {
           bool sel = (i == model_idx);
-          if (ImGui::Selectable(presets[i].name.c_str(), sel) && i != model_idx && !busy) {
+          if (ImGui::Selectable(presets[i].name.c_str(), sel) && (i != model_idx || unloaded) && !busy) {
             model_idx = i; steps = presets[i].steps; cfg = presets[i].cfg;
-            worker.send(":model " + presets[i].name);
+            if (unloaded) {
+              unloaded = false; ready = false; status_msg = "Loading model...";
+              worker.start(presets[i].name);
+            } else {
+              worker.send(":model " + presets[i].name);
+            }
           }
           if (sel) ImGui::SetItemDefaultFocus();
         }
+        ImGui::Separator();
+        ImGui::BeginDisabled(busy || unloaded);
+        if (ImGui::Selectable("Unload VRAM")) {
+          worker.stop();
+          ready = false; unloaded = true; pending_gen = false;
+          status_msg = "VRAM unloaded";
+          toast = "VRAM unloaded"; toast_until = SDL_GetTicks() + 2500;
+        }
+        ImGui::EndDisabled();
         if (font_small) ImGui::PopFont();
         ImGui::EndCombo();
       }
@@ -1041,7 +1118,7 @@ int main() {
       // Generate / Edit: inverted white pill; dim while the prompt is empty
       char gl[48], tl[16];
       std::snprintf(tl, sizeof(tl), "%.1fs", (SDL_GetTicks() - busy_t0) / 1000.0);
-      if (!ready) std::snprintf(gl, sizeof(gl), "Loading model...");
+      if (!ready && !unloaded) std::snprintf(gl, sizeof(gl), "Loading model...");
       else if (busy && gen_step > 0) std::snprintf(gl, sizeof(gl), "%d/%d · %s", gen_step, gen_steps, tl);
       else if (busy) std::snprintf(gl, sizeof(gl), "Loading · %s", tl);
       else std::snprintf(gl, sizeof(gl), "Generate");
@@ -1061,7 +1138,7 @@ int main() {
         ImGui::PopStyleVar();
       }
       ImGui::SameLine(card_w - pad - gw);
-      ImGui::BeginDisabled(!ready || busy);
+      ImGui::BeginDisabled((!ready && !unloaded) || busy);
       ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 999.0f);
       ImGui::PushStyleColor(ImGuiCol_Button, lit ? hex(0xFFFFFF) : ImVec4(1, 1, 1, 0.20f));
       ImGui::PushStyleColor(ImGuiCol_ButtonHovered, lit ? hex(0xE6E6E6) : ImVec4(1, 1, 1, 0.24f));
@@ -1148,7 +1225,7 @@ int main() {
           width = 512; height = 512;
           steps = presets.empty() ? 4 : presets[model_idx].steps;
           cfg = presets.empty() ? 1.0f : presets[model_idx].cfg;
-          strength = 0.85f; brush = 6.0f; mask_hue = 0.0f; mask_dirty = true; batch_n = 1;
+          strength = 0.95f; brush = 6.0f; mask_hue = 0.0f; mask_dirty = true; batch_n = 1;
           seed_buf[0] = neg[0] = lora[0] = '\0';
           ref_path.clear();
           toast = "Options reset"; toast_until = SDL_GetTicks() + 2500;
@@ -1300,6 +1377,7 @@ int main() {
       }
 
       // Filmstrip
+      int del_idx = -1;
       ImGui::SetCursorPos(ImVec2(0, H - strip_h));
       ImGui::BeginChild("##strip", ImVec2(CW, strip_h), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
       if (ImGui::IsWindowHovered() && io.MouseWheel != 0.0f) ImGui::SetScrollX(ImGui::GetScrollX() - io.MouseWheel * 120.0f * S);
@@ -1313,7 +1391,7 @@ int main() {
         bool vis = ImGui::IsRectVisible(pos, ImVec2(pos.x + th, pos.y + th));
         bool clicked = ImGui::InvisibleButton("##th", ImVec2(th, th));
         bool hov = ImGui::IsItemHovered(), sel = (i == selected);
-        if (clicked) { selected = i; zoom = 1.0f; }
+        if (clicked) { selected = i; reset_view(); }
         if (vis) {
           ImVec2 q(pos.x + th, pos.y + th);
           int v = sel || hov ? 255 : 184;
@@ -1326,6 +1404,8 @@ int main() {
         if (ImGui::BeginPopupContextItem()) {
           if (ImGui::MenuItem("Use as reference")) ref_path = r.path;
           if (ImGui::MenuItem("Use prompt")) apply_recipe(r, false);
+          ImGui::Separator();
+          if (ImGui::MenuItem("Delete")) del_idx = i;
           ImGui::EndPopup();
         } else if (hov) {
           char tip[160];
@@ -1336,6 +1416,7 @@ int main() {
         if (i > 0) ImGui::SameLine(0, 10.0f * S);
       }
       ImGui::EndChild();
+      if (del_idx >= 0) delete_recipe(del_idx);
     }
     ImGui::End();
 

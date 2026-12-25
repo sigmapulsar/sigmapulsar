@@ -98,7 +98,7 @@ cmake --build ../sigmapulsar-ui-build -j
 cp ../sigmapulsar-ui-build/sigmapulsar-ui ./sigmapulsar-ui
 ```
 
-UI shortcuts: `Ctrl+L` or `/` focuses the prompt, `Ctrl+Enter` generates, `` ` `` or `Ctrl+B` toggles `Options` (`Up`/`Down` or `Tab` to move, `Left`/`Right` to nudge values, `Esc` to close), `Left`/`Right` browses the filmstrip, `Tab` toggles full-screen canvas, scroll zooms (`0.5x–4.0x`), double-click resets zoom, and dropping an image sets the reference.
+UI shortcuts: `Ctrl+L` or `/` focuses the prompt, `Ctrl+Enter` generates, `` ` `` or `Ctrl+B` toggles `Options` (`Up`/`Down` or `Tab` to move, `Left`/`Right` to nudge values, `Esc` to close), `Left`/`Right` browses the filmstrip, `Tab` toggles full-screen canvas, scroll zooms (`1x–8x`), drag pans when zoomed (middle-drag in Mask mode), `0` or double-click resets zoom, right-click filmstrip thumbnails to delete, and dropping an image sets the reference.
 
 ## Models
 
@@ -124,7 +124,7 @@ With a prompt, SigmaPulsar makes one image, prints `out/NNNN.png (X.XXs)`, and e
 |---|---|
 | `--model <name-or-path>` | Checkpoint or preset (see [Models](#models)). |
 | `--worker <path>` | Override the worker binary path. When omitted, SigmaPulsar uses `./bin/sd-worker` if executable, otherwise falls back to `./bin/omega-sd-worker`. |
-| `--size WxH` | Width and height, each 64 to 4096 and a multiple of 64 (default `512x512`). |
+| `--size WxH` | Width and height, each 64 to 4096 (multiple of 64), max 9,437,184 px (default `512x512`; VAE tiling auto-enables above 4 MP). |
 | `--steps N` | Sampling steps, 1 to 100 (default `4`, or the preset default). |
 | `--cfg <float>` | Guidance scale, 0.0 to 30.0 (default `1.0`, or the preset default). |
 | `--seed N` | Fixed seed, 0 to 2147483647. Without it, each image gets a new random seed from `/dev/urandom`. |
@@ -135,7 +135,7 @@ With a prompt, SigmaPulsar makes one image, prints `out/NNNN.png (X.XXs)`, and e
 | `--init <image>` | Base image for masked inpainting (paired with `--mask` or `--region`). |
 | `--mask <png>` | Grayscale mask PNG (white = edit, black = keep) for masked editing. |
 | `--region x,y,w,h` | Rectangular mask region in pixels for masked editing. |
-| `--strength F` | Masked edit strength, 0.0 to 1.0 (default `0.85`). |
+| `--strength F` | Edit strength, 0.0 to 1.0 (default `0.95` for masked edits, `0.75` for img2img). |
 | `--models` | List available presets and checkpoints and exit. |
 | `--recipe <id>` | Print a saved recipe from `recipes.tsv` (`last` for latest). |
 | `--notes` / `--note-done <id>` | List open UI correction notes from `notes.txt`, or mark one done. |
@@ -184,7 +184,7 @@ For each image, the CLI sends the worker one 9-column tab-separated line (or 11 
 out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<prompt>
 out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	<prompt>	<lora>
 ```
-`<ref_path>` is empty for text-to-image. During sampling the worker may report `PROG <step> <steps>`; it finishes with `OK` or `ERR <reason>`. Each successful run appends one 15-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty; `<ts>` is UTC ISO `YYYY-MM-DDTHH:MM:SSZ`):
+`<ref_path>` is empty for text-to-image. During sampling the worker may report `PROG <step> <steps>`; it finishes with `OK` or `ERR <reason>`. Each successful run appends one 15-column row to `recipes.tsv` (18 columns when `--init` is used, appending `init`, `mask`, `strength`) and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty; `<ts>` is UTC ISO `YYYY-MM-DDTHH:MM:SSZ`):
 ```
 <NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>	<neg>	<lora>	<ts>
 ```
@@ -228,7 +228,7 @@ omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sig
 - **`0.1.0`** — Pure-Omega CLI, warm Vulkan GPU (`sd-worker`) and CPU (`omega-sd-worker`) workers over pipes, interactive REPL, `recipes.tsv`, FLUX.3 Klein & SDXL Turbo presets, `--ref` / `:edit`, `--lora`, `--neg`, and inline terminal previews.
 - **`0.2.0`** — Optional SDL3 + Dear ImGui desktop UI (`./sigmapulsar-ui`) with live step progress, keyboard-driven `Options` panel, filmstrip browsing, and reference editing.
 - **`0.3.0`** — Masked editing (`--init`, `--mask`, `--region`, `--strength`, feathered blend, UI `Brush` / `Box` mask bar), agent-first plain-text block CLI (`--agent`, `--models`, `--recipe`, `--notes`, `AGENTS.md`), cancel + error banner, `4096` size cap, ratio frame preview, and UI polish.
-- **Next** — Optional `Guide` drawer for SI + human collaboration, canvas pan while zoomed, and prebuilt Linux x86-64 releases.
+- **Next** — Optional `Guide` drawer for SI + human collaboration and prebuilt Linux x86-64 releases.
 
 ## License
 

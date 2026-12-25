@@ -162,6 +162,9 @@ end
 if eq dim_ok h 0
 ret 0
 end
+if gt mul w h 9437184
+ret 0
+end
 put g_cw 0 w
 put g_ch 0 h
 put g_sizeset 0 1
@@ -478,6 +481,9 @@ if eq dim_ok w 0
 ret 0
 end
 if eq dim_ok h 0
+ret 0
+end
+if gt mul w h 9437184
 ret 0
 end
 put g_cw 0 w

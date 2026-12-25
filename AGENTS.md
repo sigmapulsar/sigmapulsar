@@ -43,17 +43,18 @@ message <reason>
 # One-shot generation (prompt is positional)
 ./sigmapulsar --agent --model <id> [--size WxH] [--steps N] [--cfg F] [--seed N] [--n N] "<prompt>"
 
-# Masked edit with a PNG mask (white = edit, black = keep)
-./sigmapulsar --agent --model <id> --init out/0001.png --mask out/0001_mask.png --strength 0.75 "<prompt>"
+# Masked edit with a PNG mask (white = edit, black = keep; default strength 0.95)
+./sigmapulsar --agent --model <id> --init out/0001.png --mask out/0001_mask.png --strength 0.95 "<prompt>"
 
 # Masked edit with a rectangle (x,y,w,h)
-./sigmapulsar --agent --model <id> --init out/0001.png --region 64,64,256,256 --strength 0.75 "<prompt>"
+./sigmapulsar --agent --model <id> --init out/0001.png --region 64,64,256,256 --strength 0.95 "<prompt>"
 ```
 
 Notes:
 - `--mask` also accepts `region:x,y,w,h`.
-- `--init` inherits the image's width and height when `--size` is omitted (must be 64..2048 and a multiple of 64).
-- Masked edits use a 12 px feathered blend; pixels outside the feathered border stay unchanged.
+- `--size` and `--init` allow dimensions `64..4096` (multiples of 64) up to `9437184` total pixels (e.g. `3840x2176`, `3072x3072`); VAE tiling auto-enables above 4 MP.
+- Masked edits default to `--strength 0.95` (`0.75` for unmasked `--init`), use a 12 px feathered blend, and record `init`, `mask`, and `strength` in `recipes.tsv` (printed by `--recipe <id>`).
+- `ms` reports generation compute time in milliseconds (excluding model load).
 
 ## Warm-VRAM sessions (`--pipe`)
 

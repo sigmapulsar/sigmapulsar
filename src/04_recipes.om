@@ -399,6 +399,22 @@ ni = add ni 1
 end
 buf_text 0 t_tab
 buf_utc
+if gt get g_initn 0 0
+buf_text 0 t_tab
+buf_add 0 M_INIT get g_initn 0
+buf_text 0 t_tab
+buf_add 0 M_MASK get g_maskn 0
+buf_text 0 t_tab
+if gt get g_strn 0 0
+buf_add 0 M_STR get g_strn 0
+else
+if gt get g_maskn 0 0
+buf_text 0 t_smdef
+else
+buf_text 0 t_sdef
+end
+end
+end
 buf_text 0 t_nl
 end
 
