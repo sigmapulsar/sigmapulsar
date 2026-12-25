@@ -1,49 +1,32 @@
-![Creating the @sigmapulsar profile image locally with SigmaPulsar 0.0.1 (Omega 1.6.0) and FLUX.3 Klein.](docs/hero.png)
-
-*Creating the @sigmapulsar profile image locally with SigmaPulsar 0.0.1 (Omega 1.6.0) and FLUX.3 Klein.*
-
 # SigmaPulsar
 
-**SigmaPulsar** is a minimal, self-contained local image studio for Linux, with a terminal CLI and an optional SDL3/Dear ImGui desktop UI. Its core is a single Pure-Omega static x86-64 binary (no Python, libc, `.sh` scripts, or dotfiles) talking to a warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker (or an optional Pure-Omega CPU worker) over plain stdin/stdout pipes. It generates and edits images 100% offline under SRCL-1.3 — zero API calls, zero telemetry, zero network sockets — with inline previews in Konsole, Kitty, Ghostty, or WezTerm, or in `./sigmapulsar-ui`.
+A minimal, 100% offline Linux image studio: a Pure-Omega static x86-64 core, a warm-VRAM Vulkan worker, an optional SDL3/Dear ImGui desktop UI, licensed under SRCL-1.3.
 
-Pinned stack:
+![SigmaPulsar desktop UI](docs/ui-main.png)
 
-- **Pure Omega `v1.7.1`** (`omc-x86_64`, Drake Stapleton's [`drakestapleton/omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)), SHA-256 `c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b`
-- **[`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) commit `d47b15f`**, built with Vulkan and linked statically into `bin/sd-worker`
-- **Models:** FLUX.3 Image Klein (`flux3-image-klein-Q8_0.gguf` + `Qwen3VL-4B-Instruct-Q4_K_M.gguf` + `flux2-vae.safetensors`) and SDXL Turbo 1.0 fp16 (`sd_xl_turbo_1.0_fp16.safetensors`)
+![SigmaPulsar Options panel](docs/ui-options.png)
 
-[Quick Start](#quick-start) · [Showcase](#showcase) · [How it works](#how-it-works-in-3-ideas) · [Benchmarks](#benchmarks) · [Models & presets](#models-and-presets) · [Usage](#usage) · [Build](#build) · [Honest scope](#honest-scope-what-is-not-done-yet)
+- **Pure-Omega static x86-64 binary** (`src/*.om` via [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)) — no Python, libc, `.sh` scripts, or dotfiles.
+- **Warm-VRAM [`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) GPU worker** (or optional Pure-Omega CPU worker) over plain stdin/stdout pipes — zero HTTP ports, zero daemons, instant VRAM release on exit.
+- **Self-contained single folder** (`models/`, `out/`, `recipes.tsv`).
 
 ## Quick Start
 
-Run from the studio folder, after [building](#build) and adding [models](#models-and-presets).
+Run from the studio folder, after [building](#build) and adding [models](#models).
 
 ```bash
-./sigmapulsar --model sdxl-turbo "a lighthouse on a rocky coast at dusk"
-./sigmapulsar --model flux3-klein --size 1024x576
+./sigmapulsar-ui                                          # desktop UI
+./sigmapulsar --model sdxl-turbo "a lighthouse on a rocky coast at dusk"   # one-shot
+./sigmapulsar --model flux3-klein --size 1024x576          # interactive session
+:edit out/0001.png make the sky purple                    # inside the interactive session
 ```
 
-Then, inside the interactive session:
+## Samples
 
-```
-:edit out/0001.png make the sky purple
-```
-
-## Showcase
-
-Two text-to-image renders made locally with SigmaPulsar. Settings and prompts are from their `recipes.tsv` rows.
-
-| Red fox in snow | Sailboat at sunset |
-|---|---|
-| ![A red fox in snow](docs/showcase-fox.png) | ![A sailboat at sunset](docs/showcase-sailboat.png) |
-| FLUX.3 Klein · 512×512 · 16 steps · cfg 1.0 · seed 42 · 1555 ms (1.56 s) | FLUX.3 Klein · 512×512 · 16 steps · cfg 1.0 · seed 42 · 1653 ms (1.65 s) |
-| Prompt: `a red fox in snow` | Prompt: `a sailboat at sunset` |
-
-## How it works in 3 ideas
-
-1. **Pure-Omega static ELF CLI.** The `src/*.om` modules are compiled with Drake Stapleton's [`omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1) into one static x86-64 Linux binary.
-2. **Warm-VRAM `sd-worker` over plain pipes.** The CLI starts `./bin/sd-worker` once and talks to it over stdin/stdout. The model stays loaded in VRAM between prompts. There are no HTTP ports and no background daemons; `:q` stops the worker and frees VRAM immediately.
-3. **One self-contained folder.** Code, worker, models, images, and the `recipes.tsv` ledger live in one folder.
+<table><tr>
+<td><img src="docs/sample-0089.png" alt="Christmas Eve watercolor (1024x576, flux3-klein)"></td>
+<td><img src="docs/sample-0108.png" alt="Stylized fox illustration (512x512, sdxl-turbo)"></td>
+</tr></table>
 
 ## Benchmarks
 
@@ -57,54 +40,68 @@ Measured on a 24 GB Vulkan GPU with `stable-diffusion.cpp` commit `d47b15f`. "Wa
 | FLUX.3 Image Klein Q8_0 | one-shot `--ref` | 1024×576 | 16 | `8.66 s` |
 | FLUX.3 Image Klein Q8_0 | `:edit`, cold | 1024×576 | 16 | `32.90 s` (incl. `13.14 s` VAE upload) |
 
-## Models and presets
+## Build
 
-`--model` accepts a single-file checkpoint or a `.tsv` preset.
+Neither worker is needed to build `./sigmapulsar` or `./sigmapulsar-ui`; at runtime you need **one** worker in `bin/`. Keep upstream clones and CMake build directories outside the studio folder.
 
-- A bare name `<name>` loads `models/<name>.tsv` if it exists, otherwise `models/<name>`.
-- A value ending in `.tsv` is loaded as a preset; a value containing `/` is used as given.
-- The default is SDXL Turbo 1.0 fp16, `models/sd_xl_turbo_1.0_fp16.safetensors`.
-
-A preset is a list of `key<TAB>value` lines. Path keys: `model`, `diffusion`, `llm`, `llm_vision`, `clip_l`, `clip_g`, `t5xxl`, `vae`, `taesd`. Optional defaults: `steps`, `cfg`, `sampler` (default `euler_a`). `--steps` and `--cfg` override preset defaults.
-
-`models/sdxl-turbo.tsv` (SDXL Turbo 1.0 fp16):
-
-```
-model	models/sd_xl_turbo_1.0_fp16.safetensors
-steps	4
-cfg	1.0
-sampler	euler_a
+```bash
+git clone https://github.com/sigmapulsar/sigmapulsar.git && cd sigmapulsar
+curl -fsSLO https://github.com/drakestapleton/omega-mv/releases/download/v1.7.1/omc-x86_64
+echo "c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b  omc-x86_64" | sha256sum -c
+chmod +x omc-x86_64
+make OMC=./omc-x86_64
 ```
 
-`models/flux3-klein.tsv` (FLUX.3 Image Klein Q8_0 + Qwen3-VL-4B text encoder + FLUX.2 VAE):
+**GPU worker `bin/sd-worker`** (recommended; FLUX.3 Klein, SDXL Turbo, `--ref`/`:edit`, `--neg`, `--lora`):
 
+```bash
+sudo pacman -S --needed cmake gcc vulkan-headers vulkan-icd-loader shaderc
+git clone --recursive https://github.com/leejet/stable-diffusion.cpp.git ../stable-diffusion.cpp
+git -C ../stable-diffusion.cpp checkout d47b15f && git -C ../stable-diffusion.cpp submodule update --init --recursive
+cmake -S ../stable-diffusion.cpp -B ../sd-cpp-build -DSD_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build ../sd-cpp-build -j
+cmake -S worker -B ../sd-worker-build -DSD_CPP_ROOT="$PWD/../stable-diffusion.cpp" -DSD_CPP_BUILD="$PWD/../sd-cpp-build" -DCMAKE_BUILD_TYPE=Release
+cmake --build ../sd-worker-build -j
+mkdir -p bin && cp ../sd-worker-build/sd-worker bin/sd-worker
 ```
-diffusion	models/diffusion/flux3-image-klein-Q8_0.gguf
-llm	models/llm/Qwen3VL-4B-Instruct-Q4_K_M.gguf
-vae	models/vae/flux2-vae.safetensors
-steps	16
-cfg	1.0
-sampler	euler
+
+**CPU worker `bin/omega-sd-worker`** (optional, Pure-Omega SDXL Turbo text-to-image from [`omega-mv` `apps/omega-diffusion`](https://github.com/drakestapleton/omega-mv/tree/main/apps/omega-diffusion); used when `bin/sd-worker` is absent or via `--worker`): build it from an `omega-mv` checkout (commands in [Reference](#reference)). It needs `models/clip_bpe.bin` (packed OpenAI CLIP BPE merge table).
+
+**Desktop UI `./sigmapulsar-ui`** (optional):
+
+```bash
+sudo pacman -S --needed sdl3
+git clone --depth 1 --branch v1.92.9b https://github.com/ocornut/imgui.git ../imgui
+cmake -S ui -B ../sigmapulsar-ui-build -DCMAKE_BUILD_TYPE=Release -DIMGUI_ROOT="$PWD/../imgui" -DSD_CPP_ROOT="$PWD/../stable-diffusion.cpp"
+cmake --build ../sigmapulsar-ui-build -j
+cp ../sigmapulsar-ui-build/sigmapulsar-ui ./sigmapulsar-ui
 ```
 
-FLUX.3 Klein weights:
+UI shortcuts: `Ctrl+L` or `/` focuses the prompt, `Ctrl+Enter` generates, `` ` `` or `Ctrl+B` toggles `Options` (`Up`/`Down` or `Tab` to move, `Left`/`Right` to nudge values, `Esc` to close), `Left`/`Right` browses the filmstrip, `Tab` toggles full-screen canvas, scroll zooms (`0.5x–4.0x`), double-click resets zoom, and dropping an image sets the reference.
 
-- [Black Forest Labs FLUX.3 Image Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein)
-- FLUX.3 Klein GGUF: [`flux3-image-klein-Q8_0.gguf`](https://huggingface.co/leejet/flux-3-image-klein-GGUF) → `models/diffusion/`
-- Text encoder: [`Qwen3VL-4B-Instruct-Q4_K_M.gguf`](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF) → `models/llm/`
-- VAE: [`flux2-vae.safetensors`](https://huggingface.co/Comfy-Org/Flux-2-Klein-4B) → `models/vae/`
+## Models
 
-## Usage
+Layout: `models/{diffusion,llm,vae,lora}` for split weights and LoRAs, plus `.tsv` presets in `models/`. `--model` takes a preset or checkpoint name: a bare `<name>` loads `models/<name>.tsv` if it exists, otherwise `models/<name>`; a value ending in `.tsv` is a preset; a value containing `/` is used as given. The default is SDXL Turbo 1.0 fp16, `models/sd_xl_turbo_1.0_fp16.safetensors`.
+
+| Preset | Files |
+|---|---|
+| `models/sdxl-turbo.tsv` | `models/sd_xl_turbo_1.0_fp16.safetensors` (steps 4, cfg 1.0, sampler `euler_a`) |
+| `models/flux3-klein.tsv` | [`flux3-image-klein-Q8_0.gguf`](https://huggingface.co/leejet/flux-3-image-klein-GGUF) → `models/diffusion/`, [`Qwen3VL-4B-Instruct-Q4_K_M.gguf`](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF) → `models/llm/`, [`flux2-vae.safetensors`](https://huggingface.co/Comfy-Org/Flux-2-Klein-4B) → `models/vae/` (steps 16, cfg 1.0, sampler `euler`) |
+
+Model page: [Black Forest Labs FLUX.3 Image Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein).
+
+## Reference
+
+<details>
+<summary>CLI options and interactive commands</summary>
 
 ```
 Usage: ./sigmapulsar [--model <name-or-path>] [--worker <path>] [--cfg <float>] [--size WxH] [--steps N] [--seed N] [--n N] [--neg <text>] [--lora <name[:weight]>] [--ref <image>] ["<prompt>"]
 ```
-
 With a prompt, SigmaPulsar makes one image, prints `out/NNNN.png (X.XXs)`, and exits `0`. Without a prompt, it starts interactive mode. An invalid option or value prints an error and exits `1`.
-
 | Option | Meaning |
 |---|---|
-| `--model <name-or-path>` | Checkpoint or preset (see [Models and presets](#models-and-presets)). |
+| `--model <name-or-path>` | Checkpoint or preset (see [Models](#models)). |
 | `--worker <path>` | Override the worker binary path. When omitted, SigmaPulsar uses `./bin/sd-worker` if executable, otherwise falls back to `./bin/omega-sd-worker`. |
 | `--size WxH` | Width and height, each 64 to 2048 and a multiple of 64 (default `512x512`). |
 | `--steps N` | Sampling steps, 1 to 100 (default `4`, or the preset default). |
@@ -115,13 +112,7 @@ With a prompt, SigmaPulsar makes one image, prints `out/NNNN.png (X.XXs)`, and e
 | `--lora <name[:weight]>` | Apply one LoRA (weight defaults to `1.0`). A bare name loads `models/lora/<name>`, trying `.safetensors` then `.gguf` if needed; a path with `/` is used as given. |
 | `--ref <image>` | One-shot only: edit this image, with the prompt as the instruction. Needs a model with native image editing, such as FLUX.3 Klein. In interactive mode use `:edit`. |
 | `--pipe` | Machine-readable stdin/stdout mode used by `./sigmapulsar-ui` (`READY`, `OK\t<id>\t<path>\t<ms>\t<seed>`, `ERR <msg>`). |
-
-Interactive mode prints one hint line, then a status bar and a `> ` prompt before each input:
-
-`type a prompt, or :size :steps :cfg :seed :n :neg :lora :model :edit :replay :history :open :help :q`, then e.g. `sigmapulsar · flux3-klein · 1024x576 · 16 steps · cfg 1.0 · seed random` above each `> `.
-
-Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each success prints `  out/NNNN.png (X.XXs · seed N)`, followed by an inline preview when the terminal supports it. A line starting with `:` is a command:
-
+Interactive mode prints a hint line, then a status bar (e.g. `sigmapulsar · flux3-klein · 1024x576 · 16 steps · cfg 1.0 · seed random`) and a `> ` prompt before each input. Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each success prints `  out/NNNN.png (X.XXs · seed N)`, followed by an inline preview in Konsole, Kitty, Ghostty, or WezTerm.
 | Command | Effect |
 |---|---|
 | `:size WxH` | Change the size (same rules as `--size`). |
@@ -139,38 +130,53 @@ Empty lines are ignored. `quit`, `exit`, or Ctrl+D ends the session. Each succes
 | `:help` | List these commands. |
 | `:quit` / `:q` | Unload the model and exit. |
 
-## Build
+</details>
 
-Neither worker is needed to **build** `./sigmapulsar` or `./sigmapulsar-ui`. You only need **one** worker in `bin/` at runtime (`bin/sd-worker` for GPU, `bin/omega-sd-worker` for CPU, or both with `--worker <path>`). Keep upstream clones and CMake build directories outside `sigmapulsar/` if you want the studio folder clean.
+<details>
+<summary>Preset keys</summary>
 
-### 1. Core CLI (`./sigmapulsar`)
-
-Compile with Pure Omega `v1.7.1` (`omc-x86_64` from [`drakestapleton/omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/releases/tag/v1.7.1)):
-
-```bash
-git clone https://github.com/sigmapulsar/sigmapulsar.git && cd sigmapulsar
-curl -fsSLO https://github.com/drakestapleton/omega-mv/releases/download/v1.7.1/omc-x86_64
-echo "c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b  omc-x86_64" | sha256sum -c
-chmod +x omc-x86_64
-make OMC=./omc-x86_64
+A preset is a list of `key<TAB>value` lines. Path keys: `model`, `diffusion`, `llm`, `llm_vision`, `clip_l`, `clip_g`, `t5xxl`, `vae`, `taesd`. Optional defaults: `steps`, `cfg`, `sampler` (default `euler_a`). `--steps` and `--cfg` override preset defaults.
+```
+diffusion	models/diffusion/flux3-image-klein-Q8_0.gguf
+llm	models/llm/Qwen3VL-4B-Instruct-Q4_K_M.gguf
+vae	models/vae/flux2-vae.safetensors
+steps	16
+cfg	1.0
+sampler	euler
 ```
 
-### 2. Runtime worker (pick GPU, CPU, or both)
+</details>
 
-**Option A — GPU worker (`bin/sd-worker`, recommended):** Vulkan `stable-diffusion.cpp` (`d47b15f`), statically linked. Supports FLUX.3 Klein, SDXL Turbo, `--ref`/`:edit`, `--neg`, and `--lora`.
+<details>
+<summary>Wire protocol, <code>recipes.tsv</code>, and folder layout</summary>
 
-```bash
-sudo pacman -S --needed cmake gcc vulkan-headers vulkan-icd-loader shaderc
-git clone --recursive https://github.com/leejet/stable-diffusion.cpp.git ../stable-diffusion.cpp
-git -C ../stable-diffusion.cpp checkout d47b15f && git -C ../stable-diffusion.cpp submodule update --init --recursive
-cmake -S ../stable-diffusion.cpp -B ../sd-cpp-build -DSD_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build ../sd-cpp-build -j
-cmake -S worker -B ../sd-worker-build -DSD_CPP_ROOT="$PWD/../stable-diffusion.cpp" -DSD_CPP_BUILD="$PWD/../sd-cpp-build" -DCMAKE_BUILD_TYPE=Release
-cmake --build ../sd-worker-build -j
-mkdir -p bin && cp ../sd-worker-build/sd-worker bin/sd-worker
+For each image, the CLI sends the worker one 9-column tab-separated line (or 11 columns when `--neg` or `--lora` is set; `sd-worker` accepts both):
+```
+out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<prompt>
+out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	<prompt>	<lora>
+```
+`<ref_path>` is empty for text-to-image. During sampling the worker may report `PROG <step> <steps>`; it finishes with `OK` or `ERR <reason>`. Each successful run appends one 15-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty; `<ts>` is UTC ISO `YYYY-MM-DDTHH:MM:SSZ`):
+```
+<NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>	<neg>	<lora>	<ts>
+```
+```
+sigmapulsar/
+  Makefile              builds ./sigmapulsar from src/*.om
+  src/*.om              Pure Omega CLI source modules
+  worker/               sd_worker.cpp, CMakeLists.txt
+  ui/                   sd_ui.cpp, CMakeLists.txt (optional SDL3 + Dear ImGui frontend)
+  bin/sd-worker         static Vulkan worker (default when present)
+  bin/omega-sd-worker   optional Pure-Omega CPU worker (fallback or via --worker)
+  models/               checkpoints, .tsv presets, diffusion/, llm/, vae/, lora/
+  out/                  generated PNG files (out/0001.png, …)
+  cache/                local Vulkan shader cache
+  recipes.tsv           one tab-separated row per successful run
 ```
 
-**Option B — CPU-only worker (`bin/omega-sd-worker`, zero C++/Vulkan):** Pure-Omega SDXL Turbo text-to-image worker from [`drakestapleton/omega-mv` `main` (`apps/omega-diffusion`)](https://github.com/drakestapleton/omega-mv/tree/main/apps/omega-diffusion). Auto-selected when `bin/sd-worker` is absent, or forced via `--worker ./bin/omega-sd-worker`. Requires `models/clip_bpe.bin` (`195,832` B packed OpenAI CLIP BPE merge table) next to the SDXL Turbo checkpoint.
+</details>
+
+<details>
+<summary>CPU worker build (<code>bin/omega-sd-worker</code>)</summary>
 
 ```bash
 # Inside a checkout of drakestapleton/omega-mv (main, x86-64 Linux):
@@ -185,66 +191,21 @@ mkdir -p bin && cp ../sd-worker-build/sd-worker bin/sd-worker
 omc < omega-sd-worker.om > ../sigmapulsar/bin/omega-sd-worker && chmod +x ../sigmapulsar/bin/omega-sd-worker
 ```
 
-### 3. Optional Desktop UI (`./sigmapulsar-ui`)
+</details>
 
-Minimal SDL3 + Dear ImGui frontend talking to `./sigmapulsar --pipe` (zero browser, zero HTTP, zero `imgui.ini`, shaders cached in `./cache`):
+<details>
+<summary>Pinned stack and scope</summary>
 
-```bash
-sudo pacman -S --needed sdl3
-git clone --depth 1 --branch v1.92.9b https://github.com/ocornut/imgui.git ../imgui
-cmake -S ui -B ../sigmapulsar-ui-build -DCMAKE_BUILD_TYPE=Release -DIMGUI_ROOT="$PWD/../imgui" -DSD_CPP_ROOT="$PWD/../stable-diffusion.cpp"
-cmake --build ../sigmapulsar-ui-build -j
-cp ../sigmapulsar-ui-build/sigmapulsar-ui ./sigmapulsar-ui
-./sigmapulsar-ui
-```
-
-Shortcuts: `Ctrl+Enter` generates, `Tab` toggles full-screen canvas, scroll zooms (`0.5x–4.0x`), double-click resets zoom, and dropping an image sets the reference.
-
-![Desktop UI, default view, showing #0105, a red fox sitting in fresh snow](docs/ui-main.png)
-
-| Desktop UI (Tuning expanded) | Desktop UI (full-screen canvas, Tab) |
-|---|---|
-| ![Desktop UI with the Tuning menu expanded](docs/ui-tuning.png) | ![Desktop UI in full-screen canvas mode](docs/ui-fullscreen.png) |
-
-### Internals
-
-```
-sigmapulsar/
-  Makefile              builds ./sigmapulsar from src/*.om
-  src/*.om              Pure Omega CLI source modules
-  worker/               sd_worker.cpp, CMakeLists.txt
-  ui/                   sd_ui.cpp, CMakeLists.txt (optional SDL3 + Dear ImGui frontend)
-  bin/sd-worker         static Vulkan worker (default when present)
-  bin/omega-sd-worker   optional Pure-Omega CPU worker (fallback or via --worker)
-  models/               checkpoints, .tsv presets, and diffusion/, llm/, vae/ for split models, lora/ for LoRAs
-  out/                  generated PNG files (out/0001.png, …)
-  cache/                local Vulkan shader cache
-  recipes.tsv           one tab-separated row per successful run
-  sigmapulsar           compiled CLI binary
-  sigmapulsar-ui        optional compiled desktop UI binary
-```
-
-For each image, the CLI sends the worker one 9-column tab-separated line (or 11 columns when `--neg` or `--lora` is set; `sd-worker` accepts both):
-
-```
-out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<prompt>
-out/<NNNN>.png	<width>	<height>	<steps>	<cfg>	<seed>	<sampler>	<ref_path>	<neg>	<prompt>	<lora>
-```
-
-`<ref_path>` is empty for text-to-image. The worker answers `OK` or `ERR <reason>`. Each successful run appends one 15-column row to `recipes.tsv` and `fsync`s it (`<model>` is the preset name without `.tsv`, or the checkpoint file name; unused fields are empty; `<ts>` is UTC ISO `YYYY-MM-DDTHH:MM:SSZ`):
-
-```
-<NNNN>	<model>	<width>	<height>	<steps>	<cfg>	<seed>	out/<NNNN>.png	<duration_ms>	<prompt>	<ref_path>	<sampler>	<neg>	<lora>	<ts>
-```
-
-## Honest scope: what is not done yet
-
+- **Pure Omega `v1.7.1`** (`omc-x86_64`, [`drakestapleton/omega-mv` v1.7.1](https://github.com/drakestapleton/omega-mv/tree/v1.7.1)), SHA-256 `c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b`
+- **[`stable-diffusion.cpp`](https://github.com/leejet/stable-diffusion.cpp/tree/d47b15f) commit `d47b15f`**, built with Vulkan and linked statically into `bin/sd-worker`
 - Linux x86-64 only (Vulkan GPU via `sd-worker`, or CPU-only SDXL Turbo via `omega-sd-worker`). No macOS or Windows builds.
-- `sd-worker` is a 284-line C++ wrapper around `stable-diffusion.cpp`, not pure-Omega GPU kernels.
+- `sd-worker` is a C++ wrapper around `stable-diffusion.cpp`, not pure-Omega GPU kernels.
 - A cold FLUX.3 Klein start takes about 15.5 s; about 13.1 s of that is the FLUX.2 VAE upload on Vulkan.
+
+</details>
 
 ## License
 
 SigmaPulsar is licensed under the Sovereign Resource Commons License 1.3 (`LicenseRef-SRCL-1.3`). See [LICENSE](LICENSE).
 
-`stable-diffusion.cpp` and Dear ImGui are MIT licensed; SDL3 is zlib licensed. The optional `omega-sd-worker` in `drakestapleton/omega-mv` (`apps/omega-diffusion`) is also licensed under `LicenseRef-SRCL-1.3`. Downloaded model weights are governed by each model's own license.
+`stable-diffusion.cpp` and Dear ImGui are MIT licensed; SDL3 is zlib licensed. The optional `omega-sd-worker` in `drakestapleton/omega-mv` is also `LicenseRef-SRCL-1.3`. Model weights are governed by each model's own license.
