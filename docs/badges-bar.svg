@@ -54,8 +54,8 @@
   <rect x="222" y="72" width="50" height="26" rx="5" fill="#0F172A" stroke="#334155" stroke-width="1"/>
   <rect x="268" y="72" width="322" height="26" rx="5" fill="#4338CA"/>
   <rect x="268" y="72" width="6" height="26" fill="#4338CA"/>
-  <text x="245" y="89" text-anchor="middle" fill="#E2E8F0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">GPUs</text>
-  <text x="429" y="89" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">RTX 3000 · 5000 · RDNA 3/4 · Xe2 · AGX · VK 1.1</text>
+  <text x="245" y="89" text-anchor="middle" fill="#E2E8F0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Host</text>
+  <text x="429" y="89" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">RTX 3000 · 5000 · RDNA 3/4 · Xe2 · AGX</text>
 
   <!-- Pill C: OS | Linux x86/ARM64 · macOS ARM64 · WSL2 (w=240, x=600) -->
   <rect x="600" y="72" width="34" height="26" rx="5" fill="#0F172A" stroke="#334155" stroke-width="1"/>

@@ -125,7 +125,7 @@
   <rect x="28" y="148" width="824" height="3" rx="1.5" fill="url(#gCyanTeal)"/>
 
   <text x="44" y="173" fill="#67E8F9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.5">OMEGAPULSAR 1.8.0</text>
-  <text x="836" y="173" text-anchor="end" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">1.4 MB TARBALL · 8,500× SMALLER · 0 SHARED LIBS</text>
+  <text x="836" y="173" text-anchor="end" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">1.4 MiB TARBALL · 8,500× SMALLER · 0 SHARED LIBS</text>
 
   <!-- Left Sub-Card: Pure-Omega Static ELFs + Official OmegaPulsar Emblem -->
   <rect x="44" y="186" width="366" height="48" rx="8" fill="url(#boxCyan)" stroke="#38BDF8" stroke-width="1.4"/>
