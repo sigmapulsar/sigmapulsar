@@ -57,11 +57,11 @@
   <rect x="132" y="227" width="9" height="18" rx="4" fill="url(#barPTc)"/>
   <text x="149" y="240" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">0.73s</text>
 
-  <text x="24" y="276" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">1.1.0 S10 QKV</text>
+  <text x="24" y="276" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">1.8.0 S10 QKV</text>
   <rect x="132" y="263" width="8" height="18" rx="4" fill="url(#barPFin)"/>
   <text x="148" y="276" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">0.66s (--daemon)</text>
 
-  <text x="24" y="310" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">1024² warm: 48.00s (S0) → 3.06s (S7) → 2.47s (1.1.0)</text>
+  <text x="24" y="310" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">1024² warm: 48.00s (S0) → 3.06s (S7) → 2.45s (1.8.0)</text>
 
   <!-- Right Card: LTX-2.5 22B Video Progression -->
   <rect x="449" y="1" width="430" height="328" rx="16" fill="url(#bgP)" stroke="#1F2937" stroke-width="1.5"/>
@@ -69,7 +69,7 @@
 
   <text x="472" y="36" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15.5" font-weight="700">LTX-2.5 22B (9f Video)</text>
   <rect x="732" y="19" width="124" height="22" rx="11" fill="url(#pillP)" stroke="#22D3EE" stroke-opacity="0.5" stroke-width="1"/>
-  <text x="794" y="34" text-anchor="middle" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">76.5× SPEEDUP</text>
+  <text x="794" y="34" text-anchor="middle" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">77.9× SPEEDUP</text>
   <text x="472" y="55" fill="#94A3B8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">8-step 22B DiT + 3D VAE · Stock RTX 4090</text>
   <line x1="472" y1="68" x2="856" y2="68" stroke="#1E293B" stroke-width="1"/>
 
@@ -94,9 +94,9 @@
   <rect x="580" y="227" width="8" height="18" rx="4" fill="url(#barPTc)"/>
   <text x="596" y="240" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">3.32s (warm)</text>
 
-  <text x="472" y="276" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">1.1.0 S10 All</text>
+  <text x="472" y="276" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">1.8.0 S10 All</text>
   <rect x="580" y="263" width="6" height="18" rx="3" fill="url(#barPFin)"/>
-  <text x="594" y="276" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">2.25s (new prompt: 4.75s)</text>
+  <text x="594" y="276" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">2.21s (new prompt: 4.75s)</text>
 
   <text x="472" y="310" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Cold start: 29.63s (S7) → 13.71s (1.0) → 8.46s (1.1.0)</text>
 </svg>

@@ -99,20 +99,19 @@
     <rect x="150" y="102" width="294" height="2.2" rx="1.1" fill="url(#ogBeamLine)" filter="url(#ogGlow)"/>
     <circle cx="304" cy="103.1" r="8.5" fill="url(#ogHalo)" opacity="0.78"/>
     <circle cx="304" cy="103.1" r="2.1" fill="#FFFFFF"/>
-    <text x="292" y="124" text-anchor="end" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.4" font-weight="600" letter-spacing="1.65">DIRECT-TO-SILICON</text>
-    <circle cx="304" cy="120.2" r="1.4" fill="#94A3B8"/>
-    <text x="316" y="124" text-anchor="start" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.4" font-weight="600" letter-spacing="1.85">100% PURE OMEGA</text>
+    <text x="301.5" y="128" text-anchor="middle" fill="#E2E8F0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.2" font-weight="700" letter-spacing="1.05">0 PYTHON · 0 CUDA · 100% PURE OMEGA</text>
+    <text x="301.5" y="149" text-anchor="middle" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="700" letter-spacing="0.85">LOCAL IMAGE, VIDEO &amp; AUDIO STUDIO · 1.4 MiB</text>
   </g>
 
   <!-- Hero subtitle -->
   <text x="640" y="424" text-anchor="middle" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="500" letter-spacing="0.2">
-    0 Python · 0 PyTorch · 0 CUDA · 0 Vulkan · 0 libc · 0 ffmpeg
+    Warm generation on a stock RTX 4090
   </text>
 
   <!-- 4 Telemetry Pills -->
   <g transform="translate(154, 472)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">
     <rect x="0" y="0" width="226" height="44" rx="22" fill="#0F172A" fill-opacity="0.85" stroke="#38BDF8" stroke-opacity="0.38" stroke-width="1.2"/>
-    <text x="113" y="27" text-anchor="middle" fill="#E0F2FE">143.2 TFLOPs sm_89</text>
+    <text x="113" y="27" text-anchor="middle" fill="#E0F2FE">OmegaPulsar 1.8.0</text>
 
     <rect x="248" y="0" width="226" height="44" rx="22" fill="#0F172A" fill-opacity="0.85" stroke="#6366F1" stroke-opacity="0.42" stroke-width="1.2"/>
     <text x="361" y="27" text-anchor="middle" fill="#E0E7FF">0.66s FLUX.3 Image</text>
@@ -121,6 +120,6 @@
     <text x="609" y="27" text-anchor="middle" fill="#F3E8FF">2.21s 22B Video</text>
 
     <rect x="744" y="0" width="226" height="44" rx="22" fill="#0F172A" fill-opacity="0.85" stroke="#D946EF" stroke-opacity="0.4" stroke-width="1.2"/>
-    <text x="857" y="27" text-anchor="middle" fill="#FAE8FF">1.6 MB Static ELFs</text>
+    <text x="857" y="27" text-anchor="middle" fill="#FAE8FF">1.4 MiB tarball</text>
   </g>
 </svg>

@@ -84,7 +84,7 @@
 
   <!-- OmegaPulsar 1.8.0 Pure Omega -->
   <text x="472" y="182" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700">OmegaPulsar 1.8.0 (Pure Omega Static ELFs)</text>
-  <text x="856" y="182" text-anchor="end" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="700">1.4 MB</text>
+  <text x="856" y="182" text-anchor="end" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="700">1.4 MiB</text>
   <rect x="472" y="192" width="384" height="26" rx="6" fill="#1E293B" opacity="0.6"/>
   <rect x="472" y="192" width="6" height="26" rx="3" fill="url(#barOmega2)" filter="url(#glow2)"/>
   <text x="488" y="209.5" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" font-weight="700">not a dynamic executable · 0% idle GPU · 0 MiB VRAM</text>
