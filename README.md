@@ -28,7 +28,7 @@
 
 <br/>
 
-![OmegaPulsar — Pulsar Cosmic Studio UI](docs/ui-pulsar.png)
+![OmegaPulsar — Pulsar Bokeh Studio UI](docs/ui-pulsar.png)
 
 </div>
 
