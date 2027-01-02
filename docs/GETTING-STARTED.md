@@ -1,14 +1,14 @@
 # Getting Started with OmegaPulsar (60-Second Setup)
 
-OmegaPulsar ships as a `~1.8 MB` bundle of **8 static Linux x86-64 binaries** (`0` Python, `0` CUDA, `0` Vulkan, `0` `libc`). Because OmegaPulsar is 100% air-gapped and never phones home, you place model weights locally under `models/`. (Want to understand how the pieces fit together? See [ARCHITECTURE.md](ARCHITECTURE.md).)
+OmegaPulsar ships as a `1.4 MiB` static Linux x86-64 release tarball (`4.7 MB` unpacked) of **8 static binaries** (`0` Python, `0` CUDA, `0` Vulkan, `0` `libc`). Because OmegaPulsar is 100% air-gapped and never phones home, you place model weights locally under `models/`. (Want to understand how the pieces fit together? See [ARCHITECTURE.md](ARCHITECTURE.md).)
 
 ---
 
 ## 1. Extract the Release (or Build from Source)
 
 ```bash
-tar -xzf omegapulsar-linux-x86_64.tar.gz
-cd omegapulsar
+echo "cf70a1876815e5573fc06477cac8679883a85fd907c28ee04a4d71a752a2bf48  omegapulsar-1.8.0-linux-x86_64.tar.gz" | sha256sum -c
+tar -xzf omegapulsar-1.8.0-linux-x86_64.tar.gz
 ```
 
 To build from source instead (only dependency is `omc` `2.1.7`):
