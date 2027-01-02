@@ -6,25 +6,19 @@
 
 ### **0 Python. 0 PyTorch. 0 C/C++. 0 Rust. 0 CUDA. 0 Vulkan. 0 libc. 0 FFmpeg.**
 
-*A local AI image, video, audio studio in a `1.4 MiB` static Pure-Omega release tarball (`4.7 MB` unpacked across 8 ELFs, `not a dynamic executable`) — talking straight to `/dev/nvidia*`, `/dev/dri/card*`, and `/dev/snd/pcm*`.*
+*A local AI image, video, and audio studio in a `1.4 MiB` static Pure-Omega release tarball (`4.7 MB` unpacked). Verified on Linux x86-64 with a stock RTX 4090.*
 
-<p>
-  <img alt="OmegaPulsar 1.8.0 Badges: Pure Omega 2.1.7, MIT License, Zero Dependencies, RTX 4090 243.04 TFLOPs, Formats, GPUs, and OS Targets" src="docs/badges-bar.svg" width="100%">
-</p>
-
-**[Download `1.8.0`](https://github.com/chungpulsar/omega-pulsar/releases/tag/1.8.0)** · **[60-Second Setup](docs/GETTING-STARTED.md)** · **[WSL2 Quickstart](docs/WSL2-QUICKSTART.md)** · **[Test Your GPU (3 min)](docs/HARDWARE-TESTING.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Docs Hub](docs/README.md)**
-
-[chungpulsar.com](https://chungpulsar.com/) · [X (@chungpulsar)](https://x.com/chungpulsar) · [GitHub Sponsors](https://github.com/sponsors/chungpulsar) · **Ω** Built in [Omega `2.1.7`](https://omegese.com/) ([`omega-compiler`](https://github.com/drakestapleton/omega-compiler) by [Drake Stapleton](https://x.com/drakestapleton))
+**[Download 1.8.0](https://github.com/chungpulsar/omega-pulsar/releases/tag/1.8.0)** · **[Getting Started](docs/GETTING-STARTED.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Showcase](https://chungpulsar.com/omega-pulsar/)**
 
 <br/>
 
-![OmegaPulsar — Golden-Hour Kyoto Garden generated locally by ltx25-22b (22B Video + Stereo Audio, 100% Pure Omega)](docs/hero-kyoto.webp)
+![OmegaPulsar — Golden-Hour Kyoto Garden generated locally by ltx25-22b](docs/hero-kyoto.webp)
 
-*Generated locally on a stock RTX 4090 with `ltx25-22b` (`100%` Pure Omega: `0` Python, `0` PyTorch, `0` CUDA, `0` FFmpeg, `0` `.sh`, `0` `Makefile`).*
+*Generated locally on a stock RTX 4090 with `ltx25-22b`.*
 
-<br/>
-
-![Zero-Layer Architecture: Typical 12 GB AI Stack vs OmegaPulsar 1.8.0 Static ELFs](docs/stack-compare.svg)
+| **0.66 s** | **2.21 s** | **1.4 MiB** |
+|:---:|:---:|:---:|
+| FLUX.3 Klein 512² warm | LTX-2.5 22B video warm | static release tarball |
 
 <br/>
 
@@ -34,17 +28,33 @@
 
 ---
 
+## Quick start
+
+Download [`omegapulsar-1.8.0-linux-x86_64.tar.gz`](https://github.com/chungpulsar/omega-pulsar/releases/download/1.8.0/omegapulsar-1.8.0-linux-x86_64.tar.gz) from the [1.8.0 release](https://github.com/chungpulsar/omega-pulsar/releases/tag/1.8.0), check the SHA-256, then place the local weights named in [Getting Started](docs/GETTING-STARTED.md).
+
+```bash
+echo "cf70a1876815e5573fc06477cac8679883a85fd907c28ee04a4d71a752a2bf48  omegapulsar-1.8.0-linux-x86_64.tar.gz" | sha256sum -c
+tar -xzf omegapulsar-1.8.0-linux-x86_64.tar.gz
+./omegapulsar --check
+./omegapulsar-ui
+./omegapulsar --model flux3-klein --size 1024x576 "a red fox in snow"
+```
+
+Verified path: Linux x86-64 with a stock RTX 4090. Other GPUs and operating systems stay listed in the [compatibility docs](docs/COMPATIBILITY.md) until they are tested on real hardware.
+
+---
+
 ## Benchmarks (Stock RTX 4090, `sm_89`)
 
-Silicon-verified on one stock `NVIDIA GeForce RTX 4090` (`24 GiB`, Linux x86-64, driver `620.85.02`, `ZERO_XID`) · Clean-commit receipt [`evidence/gpu-gate-d62e316.14f6f29fb2b7.tsv`](evidence/gpu-gate-d62e316.14f6f29fb2b7.tsv) (`dirty=0`, `9/9` runnable `PASS`, `08_f3_lora` `BLOCKED_HARDWARE`) · `./bin/gpu-bench` (`12/12` `PASS`).
+Warm times stay `0.66 s` and `2.21 s`. Cold CLI times for `1.8.0` are `5.11 s` for FLUX.3 Klein `512²` and `22.66 s` for LTX-2.5 text-to-video. The charts compare warm runs with `0.8.0`.
 
 <div align="center">
+
+![OmegaPulsar 0.8.0 vs 1.8.0 Inference Latency on RTX 4090](docs/bench-latency.svg)
 
 ![OmegaPulsar 1.8.0 Stock RTX 4090 Benchmark Overview](docs/bench-overview.svg)
 
 ![OmegaPulsar 1.8.0 Kernel and Memory Gains on RTX 4090](docs/bench-kernels-170.svg)
-
-![OmegaPulsar 0.8.0 vs 1.8.0 Inference Latency on RTX 4090](docs/bench-latency.svg)
 
 ![OmegaPulsar Energy Efficiency and CUDA vs Pure Omega Footprint](docs/bench-energy.svg)
 
@@ -52,34 +62,60 @@ Silicon-verified on one stock `NVIDIA GeForce RTX 4090` (`24 GiB`, Linux x86-64,
 
 </div>
 
-### `0.8.0 → 1.8.0` Release Progression (RTX 4090, `bench/HISTORY.tsv` & `evidence/`)
-
-| Version | Commit | `flux3-klein` `512²` | `flux3-klein` `1024²` | `ltx25-22b` `t2v` / `i2v` | Key Milestones & Live GPU Verification |
-|---|---|---:|---:|---:|---|
-| **`0.8.0`** | `105686a` | `27.33 s` *(cold)* | — | `172.19 s` *(i2v)* | First zero-`.so` direct `sm_89` NVRM/QMDv3/SASS static ELFs |
-| **`1.0.0`** | `2abfac6` | `2.93 s` | `4.57 s` | `13.84 s` / `15.36 s` | Async `STAGE` DMA, full-VRAM residency, DRM UI, `om-media`, `ADR-0007` freeze |
-| **`1.1.0`** | `cb684fc` | `3.06 s` *(`0.66 s` warm)* | `4.58 s` *(`2.45 s` warm)* | `11.21 s` / `12.37 s` *(`2.21 s` warm)* | `omc 2.1.7`, Step 9–10 fusions (`143.24 TF`, `908.5 GB/s`), `--daemon`, Pulsar UI |
-| **`1.2.0`** | `63db666` | `3.05 s` | `4.56 s` | `19.79 s` / `21.11 s` | `8–24 GB` VRAM tiers, `--backend vk`, Export MP4, multi-arch host foundations |
-| **`1.3.0`** | `ec0189d` | `5.05 s` *(cold CLI)* | `6.59 s` | `21.95 s` / `23.12 s` | Pure-Omega `om-media` audio/mastering, `6/6` Drake's Laws `PASS` |
-| **`1.4.0`** | `547857a` | `5.05 s` | `6.59 s` | `22.06 s` / `23.23 s` | Studio UI Accept/Reject proposal queue, GPU JPEG init decode |
-| **`1.5.0`** | `1e0b90f` | `5.12 s` | `6.74 s` | `22.68 s` / `23.78 s` | `6/6` live GPU suites (`FP8`, `NVFP4`, `FA2`, `DiT Ops`), prompt cache, Kokoro-82M |
-| **`1.6.0`** | `dcd5fb1` | *(kernel verified)* | *(kernel verified)* | *(kernel verified)* | `8/8` GPU suites, embedded `8.3 KB` Bezier font, `6/6` `omega-space` practices, zero-wake UI |
-| **`1.7.0`** | `373d3ca` | `5.19 s` *(`0.66 s` warm)* | `6.75 s` *(`2.45 s` warm)* | `22.74 s` / `23.86 s` *(`2.21 s` warm)* | `13/13` live GPU suites + `FP8_LOADER_TEST`, `38/38` REQS, HMMA FA2 (`19.3×`), E2E FP8/NVFP4, Stream-DMA (`1.28×`), `--auto-tune`, UI TTS/mux |
-| **`1.8.0`** | `d62e316` | `5.11 s` *(`0.66 s` warm)* | `6.75 s` *(`2.45 s` warm)* | `22.66 s` / `24.05 s` *(`2.21 s` warm)* | **`243.04 TF` 1-cycle `HMMA F16`, `85.92 TF` `FP8`, `72.49 TF` `NVFP4`, `HMMA` VAE (`60.7–62.2 dB`), live `ltx25` Stream-DMA (`1.42–2.40×`), `20/20` GPU suites, `47/47` REQS** |
+Silicon-verified on one stock `NVIDIA GeForce RTX 4090` (`24 GiB`, Linux x86-64, driver `620.85.02`, `ZERO_XID`) · Clean-commit receipt [`evidence/gpu-gate-d62e316.14f6f29fb2b7.tsv`](evidence/gpu-gate-d62e316.14f6f29fb2b7.tsv) (`dirty=0`, `9/9` runnable `PASS`, `08_f3_lora` `BLOCKED_HARDWARE`) · `./bin/gpu-bench` (`12/12` `PASS`).
 
 > Cold CLI matrix timings from `1.3.0+` include fresh process startup + disk weight load + prompt encode; persistent `--daemon` / REPL warm latency remains **`0.66 s`** (`flux3-klein 512²`), **`2.45 s`** (`1024²`), and **`2.21 s`** (`ltx25-22b` video). Full ablation & `SM_89` ISA breakdown: [docs/SM89-BENCHMARKS-AND-POSTMORTEM.md](docs/SM89-BENCHMARKS-AND-POSTMORTEM.md) · Hardware receipt: [evidence/gpu-gate-d62e316.14f6f29fb2b7.tsv](evidence/gpu-gate-d62e316.14f6f29fb2b7.tsv).
 
 ---
 
-## Quick Start
+## Samples
 
-OmegaPulsar binaries are 100% offline. Download the static tarball from [**`1.8.0`**](https://github.com/chungpulsar/omega-pulsar/releases/tag/1.8.0) (or build from source below), place local weights under `models/{diffusion,llm,vae,ltx2.5}` matching `models/*.tsv` (verified by `WEIGHT_SHA_TEST`), and run from the repo root:
+Generated locally on stock RTX 4090 with `flux3-klein`:
+
+![GT endurance race car in pouring rain (1600x896, flux3-klein)](docs/sample-0113.webp)
+
+`flux3-klein` · `1600×896` · `24 steps` · `cfg 1.0` · `seed 720368322`
+<details>
+<summary>Prompt</summary>
+
+`dramatic low-angle motorsport photography of a carbon-black and silver GT endurance race car tearing through pouring rain on a wet circuit at twilight, massive rooster-tail water spray exploding off slick tires, blazing yellow LED headlights cutting through rain mist, glowing red-hot brake discs, drenched asphalt reflecting trackside floodlights, crisp panning motion blur, 70mm telephoto lens, no text`
+</details>
+
+![Rocket booster descending at golden sunrise (1600x896, flux3-klein)](docs/sample-0119.webp)
+
+`flux3-klein` · `1600×896` · `24 steps` · `cfg 1.0` · `seed 298426078`
+<details>
+<summary>Prompt</summary>
+
+`dramatic aerospace photography of a tall scorched stainless-steel rocket booster descending vertically on a bright orange-blue hover-slam engine flame through coastal morning fog toward a towering steel catch tower at golden sunrise, warm low sunlight piercing misty air, crisp metallic soot texture and grid fins, 200mm telephoto compression, authentic documentary clarity, no text or logos`
+</details>
+
+![Christmas Eve watercolor storybook illustration (1024x576, flux3-klein)](docs/sample-0089.webp)
+
+`flux3-klein` · `1024×576` · `16 steps` · `cfg 1.0` · `seed 566351697`
+<details>
+<summary>Prompt</summary>
+
+`minimal watercolor and delicate ink storybook illustration of Christmas Eve in Bethlehem, loose velvety washes of deep midnight blue and subtle cyan-violet starlight across a vast quiet sky, a radiant Star of Bethlehem glowing brightly at top center with a gentle beam falling onto a tiny humble stone stable and glowing manger on a curved olive hillside, two simple sheep resting nearby, soft textured watercolor paper, light minimal linework, poetic and serene, no text`
+</details>
+
+![Futuristic sunlit megacity promenade with humanoid companion robot (1920x1088, flux3-klein)](docs/sample-0127.webp)
+
+`flux3-klein` · `1920×1088` · `28 steps` · `cfg 1.0` · `seed 319845656`
+<details>
+<summary>Prompt</summary>
+
+`35mm Leica candid documentary street photography on a sunlit multi-level futuristic megacity promenade in bright golden-morning light, a smiling young woman in structured sand-and-graphite futuristic street fashion walking casually beside a sleek articulated white-ceramic and brushed-titanium humanoid companion robot with warm amber optical sensors, other stylish pedestrians strolling past cantilevered glass skywalks, colossal terraced megastructures rising into a pale blue sky, and silent streamlined maglev pods gliding overhead, crisp natural sunlight reflecting off brushed metal and glass, real skin pores and fabric weave, shallow depth of field, authentic 35mm film grain, no text or floating holograms`
+</details>
+
+---
+
+## More commands
+
+OmegaPulsar binaries are 100% offline. After the weights from [Getting Started](docs/GETTING-STARTED.md) are in place, these extra commands cover the Studio UIs, VRAM tiers, video, and the warm REPL:
 
 ```bash
-./omegapulsar --check                                                            # verify GPU nodes, binaries & weights
-./omegapulsar-ui                                                                 # desktop Studio UI (Wayland)
 ./omegapulsar-drm                                                                # zero-socket DRM/KMS + ALSA UI (VT)
-./omegapulsar --model flux3-klein --size 1024x576 "a red fox in snow"            # one-shot image
 ./omegapulsar --model flux3-klein --init out/0001.png --refine-2x "crisp fur"    # 2x tiled AI refine
 ./omegapulsar --model flux3-klein --vram 8192 --size 1024x576 "misty cedar wood" # 8 GB VRAM tier cap
 ./omegapulsar --model ltx25-22b --size 512x320 --frames 9 --audio "rain on neon" # 22B video + stereo audio
@@ -121,7 +157,30 @@ OMC=./omc-x86_64 ./build test
 
 ---
 
+## `0.8.0 → 1.8.0` Release Progression (RTX 4090, `bench/HISTORY.tsv` & `evidence/`)
+
+| Version | Commit | `flux3-klein` `512²` | `flux3-klein` `1024²` | `ltx25-22b` `t2v` / `i2v` | Key Milestones & Live GPU Verification |
+|---|---|---:|---:|---:|---|
+| **`0.8.0`** | `105686a` | `27.33 s` *(cold)* | — | `172.19 s` *(i2v)* | First zero-`.so` direct `sm_89` NVRM/QMDv3/SASS static ELFs |
+| **`1.0.0`** | `2abfac6` | `2.93 s` | `4.57 s` | `13.84 s` / `15.36 s` | Async `STAGE` DMA, full-VRAM residency, DRM UI, `om-media`, `ADR-0007` freeze |
+| **`1.1.0`** | `cb684fc` | `3.06 s` *(`0.66 s` warm)* | `4.58 s` *(`2.45 s` warm)* | `11.21 s` / `12.37 s` *(`2.21 s` warm)* | `omc 2.1.7`, Step 9–10 fusions (`143.24 TF`, `908.5 GB/s`), `--daemon`, Pulsar UI |
+| **`1.2.0`** | `63db666` | `3.05 s` | `4.56 s` | `19.79 s` / `21.11 s` | `8–24 GB` VRAM tiers, `--backend vk`, Export MP4, multi-arch host foundations |
+| **`1.3.0`** | `ec0189d` | `5.05 s` *(cold CLI)* | `6.59 s` | `21.95 s` / `23.12 s` | Pure-Omega `om-media` audio/mastering, `6/6` Drake's Laws `PASS` |
+| **`1.4.0`** | `547857a` | `5.05 s` | `6.59 s` | `22.06 s` / `23.23 s` | Studio UI Accept/Reject proposal queue, GPU JPEG init decode |
+| **`1.5.0`** | `1e0b90f` | `5.12 s` | `6.74 s` | `22.68 s` / `23.78 s` | `6/6` live GPU suites (`FP8`, `NVFP4`, `FA2`, `DiT Ops`), prompt cache, Kokoro-82M |
+| **`1.6.0`** | `dcd5fb1` | *(kernel verified)* | *(kernel verified)* | *(kernel verified)* | `8/8` GPU suites, embedded `8.3 KB` Bezier font, `6/6` `omega-space` practices, zero-wake UI |
+| **`1.7.0`** | `373d3ca` | `5.19 s` *(`0.66 s` warm)* | `6.75 s` *(`2.45 s` warm)* | `22.74 s` / `23.86 s` *(`2.21 s` warm)* | `13/13` live GPU suites + `FP8_LOADER_TEST`, `38/38` REQS, HMMA FA2 (`19.3×`), E2E FP8/NVFP4, Stream-DMA (`1.28×`), `--auto-tune`, UI TTS/mux |
+| **`1.8.0`** | `d62e316` | `5.11 s` *(`0.66 s` warm)* | `6.75 s` *(`2.45 s` warm)* | `22.66 s` / `24.05 s` *(`2.21 s` warm)* | **`243.04 TF` 1-cycle `HMMA F16`, `85.92 TF` `FP8`, `72.49 TF` `NVFP4`, `HMMA` VAE (`60.7–62.2 dB`), live `ltx25` Stream-DMA (`1.42–2.40×`), `20/20` GPU suites, `47/47` REQS** |
+
+---
+
 ## What's Inside
+
+<div align="center">
+
+![Zero-Layer Architecture: Typical 12 GB AI Stack vs OmegaPulsar 1.8.0 Static ELFs](docs/stack-compare.svg)
+
+</div>
 
 | Dimension | Verified Scale | Enforcement |
 |---|---|---|
@@ -153,6 +212,10 @@ OMC=./omc-x86_64 ./build test
 ---
 
 ## GPU & Platform Support
+
+<p align="center">
+  <img alt="OmegaPulsar 1.8.0 Badges: Pure Omega 2.1.7, MIT License, Zero Dependencies, RTX 4090 243.04 TFLOPs, Formats, GPUs, and OS Targets" src="docs/badges-bar.svg" width="100%">
+</p>
 
 | Platform / Subsystem | Status | Notes |
 |---|---|---|
@@ -190,46 +253,6 @@ Layout: `models/{diffusion,llm,vae,ltx2.5,lora}` for local weights, plus `.tsv` 
 | **24 GB** | `11296 MiB` full-resident · `0.66 s` warm `512²` | `20585 MiB` full-resident + stereo audio (`2.21 s` warm video) |
 
 Controls: `--vram <MiB>` (`2048..131072`), `--backend <auto|ada|vk>` (`auto` uses direct Ada on NVIDIA and falls back to `./bin/omega-*-vk-worker`), and clickable Studio UI `VRAM: Auto / 16 GB / 12 GB / 8 GB` + `Export MP4`.
-
-## Samples
-
-Generated locally on stock RTX 4090 with `flux3-klein`:
-
-![GT endurance race car in pouring rain (1600x896, flux3-klein)](docs/sample-0113.webp)
-
-`flux3-klein` · `1600×896` · `24 steps` · `cfg 1.0` · `seed 720368322`
-<details>
-<summary>Prompt</summary>
-
-`dramatic low-angle motorsport photography of a carbon-black and silver GT endurance race car tearing through pouring rain on a wet circuit at twilight, massive rooster-tail water spray exploding off slick tires, blazing yellow LED headlights cutting through rain mist, glowing red-hot brake discs, drenched asphalt reflecting trackside floodlights, crisp panning motion blur, 70mm telephoto lens, no text`
-</details>
-
-![Rocket booster descending at golden sunrise (1600x896, flux3-klein)](docs/sample-0119.webp)
-
-`flux3-klein` · `1600×896` · `24 steps` · `cfg 1.0` · `seed 298426078`
-<details>
-<summary>Prompt</summary>
-
-`dramatic aerospace photography of a tall scorched stainless-steel rocket booster descending vertically on a bright orange-blue hover-slam engine flame through coastal morning fog toward a towering steel catch tower at golden sunrise, warm low sunlight piercing misty air, crisp metallic soot texture and grid fins, 200mm telephoto compression, authentic documentary clarity, no text or logos`
-</details>
-
-![Christmas Eve watercolor storybook illustration (1024x576, flux3-klein)](docs/sample-0089.webp)
-
-`flux3-klein` · `1024×576` · `16 steps` · `cfg 1.0` · `seed 566351697`
-<details>
-<summary>Prompt</summary>
-
-`minimal watercolor and delicate ink storybook illustration of Christmas Eve in Bethlehem, loose velvety washes of deep midnight blue and subtle cyan-violet starlight across a vast quiet sky, a radiant Star of Bethlehem glowing brightly at top center with a gentle beam falling onto a tiny humble stone stable and glowing manger on a curved olive hillside, two simple sheep resting nearby, soft textured watercolor paper, light minimal linework, poetic and serene, no text`
-</details>
-
-![Futuristic sunlit megacity promenade with humanoid companion robot (1920x1088, flux3-klein)](docs/sample-0127.webp)
-
-`flux3-klein` · `1920×1088` · `28 steps` · `cfg 1.0` · `seed 319845656`
-<details>
-<summary>Prompt</summary>
-
-`35mm Leica candid documentary street photography on a sunlit multi-level futuristic megacity promenade in bright golden-morning light, a smiling young woman in structured sand-and-graphite futuristic street fashion walking casually beside a sleek articulated white-ceramic and brushed-titanium humanoid companion robot with warm amber optical sensors, other stylish pedestrians strolling past cantilevered glass skywalks, colossal terraced megastructures rising into a pale blue sky, and silent streamlined maglev pods gliding overhead, crisp natural sunlight reflecting off brushed metal and glass, real skin pores and fabric weave, shallow depth of field, authentic 35mm film grain, no text or floating holograms`
-</details>
 
 ## Reference
 
@@ -310,4 +333,4 @@ OmegaPulsar is **100% MIT open-source**. Issues, hardware reports, and PRs are w
 
 OmegaPulsar's entire source tree (`src/`, `build.om`, `tests/`, `tools/`) is licensed under the MIT License ([LICENSE](LICENSE)). The only build dependency is `omc` (`2.1.7`). Local model weights are governed by their respective upstream licenses.
 
-- X: [@chungpulsar](https://x.com/chungpulsar) · Website: [chungpulsar.com](https://chungpulsar.com/)
+- X: [@chungpulsar](https://x.com/chungpulsar) · Website: [chungpulsar.com](https://chungpulsar.com/) · [GitHub Sponsors](https://github.com/sponsors/chungpulsar) · Built in [Omega `2.1.7`](https://omegese.com/) ([`omega-compiler`](https://github.com/drakestapleton/omega-compiler) by [Drake Stapleton](https://x.com/drakestapleton))
