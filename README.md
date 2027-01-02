@@ -8,7 +8,7 @@
 
 *A local AI image, video, and audio studio in a `1.4 MiB` static Pure-Omega release tarball (`4.7 MB` unpacked). Verified on Linux x86-64 with a stock RTX 4090.*
 
-**[Download 1.8.0](https://github.com/chungpulsar/omega-pulsar/releases/tag/1.8.0)** · **[Getting Started](docs/GETTING-STARTED.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Showcase](https://chungpulsar.com/omega-pulsar/)**
+**[Download 1.8.0](https://github.com/chungpulsar/omega-pulsar/releases/tag/1.8.0)** · **[GitHub Sponsors](https://github.com/sponsors/chungpulsar)** · **[Getting Started](docs/GETTING-STARTED.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Showcase](https://chungpulsar.com/omega-pulsar/)**
 
 <br/>
 
